@@ -1,0 +1,12 @@
+{
+ "_about": "WRITTEN BY HAND from Mailgun's public documentation (Receive HTTP: fields of a Route's forward() POST), 4.12.2026. Not a recording: Mailgun was never called. timestamp / token / signature are added by the test with a fake key. The X-Mailgun-Spf / X-Mailgun-Dkim-Check-Result headers are NOT confirmed by the pages read.",
+ "fields": {
+  "sender": "bounce+7f3a@water.example.test",
+  "from": "מי הדוגמה <bills@water.example.test>",
+  "subject": "חשבון תקופתי",
+  "body-plain": "שלום,\nמצורף החשבון התקופתי.\n",
+  "stripped-text": "שלום,\nמצורף החשבון התקופתי.",
+  "attachment-count": "1",
+  "message-headers": "[[\"Received\", \"by mxa.mailgun.org with ESMTP id synthetic\"], [\"X-Mailgun-Spf\", \"Pass\"], [\"X-Mailgun-Dkim-Check-Result\", \"Pass\"], [\"Message-Id\", \"<20261204.663300917@water.example.test>\"], [\"From\", \"מי הדוגמה <bills@water.example.test>\"], [\"Subject\", \"חשבון תקופתי\"], [\"Content-Type\", \"multipart/mixed\"]]"
+ }
+}

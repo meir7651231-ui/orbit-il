@@ -10,7 +10,15 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
-from app.adapters.base import InvoiceProvider, LLMProvider, MessagingProvider, PaymentProvider, VoiceProvider
+from app.adapters.base import (
+    InboundEmailProvider,
+    InvoiceProvider,
+    LLMProvider,
+    MessagingProvider,
+    PaymentProvider,
+    VoiceProvider,
+    WeatherWarningProvider,
+)
 from app.core.config import get_settings
 
 # kind -> (mock module, mock class, live module, live class)
@@ -20,6 +28,9 @@ _REGISTRY: dict[str, tuple[str, str, str, str]] = {
     "invoices": ("app.adapters.mock_invoices", "MockInvoices", "app.adapters.morning_invoices", "MorningInvoices"),
     "voice": ("app.adapters.mock_voice", "MockVoice", "app.adapters.twilio_voice", "TwilioVoice"),
     "llm": ("app.adapters.mock_llm", "MockLLM", "app.adapters.anthropic_llm", "AnthropicLLM"),
+    # ADDITIONS (package 10): bills by e-mail, official weather warnings
+    "inbound_email": ("app.adapters.mock_inbound_email", "MockInboundEmail", "app.adapters.mailgun_inbound", "MailgunInboundEmail"),
+    "weather": ("app.adapters.mock_weather", "MockWeather", "app.adapters.ims_weather", "ImsWeather"),
 }
 
 _instances: dict[str, Any] = {}
@@ -68,6 +79,14 @@ def get_voice() -> VoiceProvider:
 
 def get_llm() -> LLMProvider:
     return _get("llm")
+
+
+def get_inbound_email() -> InboundEmailProvider:
+    return _get("inbound_email")
+
+
+def get_weather() -> WeatherWarningProvider:
+    return _get("weather")
 
 
 def override(kind: str, instance: Any) -> None:

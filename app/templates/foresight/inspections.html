@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% macro status_chip(s) %}{% if s == 'valid' %}{{ ui.chip('good', status_he[s]) }}{% elif s == 'due_soon' %}{{ ui.chip('warn', status_he[s]) }}{% elif s == 'overdue' %}{{ ui.chip('bad', status_he[s]) }}{% elif s == 'unknown' %}{{ ui.chip('info', status_he[s]) }}{% else %}{{ ui.chip('plain', status_he[s]) }}{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>לוח בדיקות</h1><p>בדיקות תקופתיות שחוק, תקן או ספק דורשים. המערכת מזכירה מראש, פותחת קריאה לתיאום, ומבקשת את האישור. בדיקה מסומנת "בתוקף" רק לפי תאריך שאדם הזין כאן.</p></div></div>
+<div class="notice warn" role="status"><strong>הלוח הוא כלי מעקב, לא אישור עמידה בדרישות החוק.</strong> רשימת הבדיקות והמרווחים נלקחו ממקורות ציבוריים שמצוינים ליד כל בדיקה, ו<strong>לא נבדקו בידי עורך דין</strong>. ייתכן שחלות על הבניין בדיקות שאינן ברשימה. האחריות לביצוע הבדיקות נשארת של הנציגות ושל הספקים המוסמכים.</div>
+{% for r in rows %}
+<section class="card" aria-labelledby="i-{{ r.inspection_id }}">
+  <div class="card-head"><h2 id="i-{{ r.inspection_id }}">{{ r.title }}</h2><span>{{ status_chip(r.status) }}{% if r.awaiting_certificate %} {{ ui.chip('warn', 'ממתין לתאריך ולאישור') }}{% endif %}{% if r.applicable and r.last_done_on and not r.has_certificate %} {{ ui.chip('plain', 'בלי אישור בקובץ') }}{% endif %}</span></div>
+  <dl class="facts">
+    <dt>בדיקה אחרונה</dt><dd>{% if r.last_done_on %}{{ r.last_done_on|d }}{% else %}לא הוזן תאריך{% endif %}</dd>
+    <dt>המועד הבא</dt><dd>{% if r.next_due %}{{ r.next_due|d }}{% if r.days_left is not none and r.days_left >= 0 %} <span class="muted">(בעוד {{ r.days_left }} ימים)</span>{% elif r.days_left is not none %} <span class="muted">(לפני {{ -r.days_left }} ימים)</span>{% endif %}{% else %}לא ידוע עד שיוזן תאריך הבדיקה האחרונה{% endif %}</dd>
+    <dt>כל כמה זמן</dt><dd>{{ r.interval_months }} חודשים{% if r.interval_months != r.default_interval_months %} <span class="muted">(ברירת המחדל: {{ r.default_interval_months }})</span>{% endif %}</dd>
+    <dt>מי מבצע</dt><dd>{{ r.vendor_name or r.who }}</dd>
+    <dt>על מה מבוסס המרווח</dt><dd>{{ r.source }}{% if r.source_url %} (<a href="{{ r.source_url }}" rel="noopener noreferrer" target="_blank">המקור</a>){% endif %} <span class="muted">רמת הביטחון במקור: {{ r.confidence }}.</span></dd>
+    <dt>נבדק בידי עורך דין</dt><dd>{{ 'כן' if r.verified_by_lawyer else 'לא' }}</dd>
+    {% if r.note %}<dt>הערה</dt><dd>{{ r.note }}</dd>{% endif %}
+    {% if r.open_ticket_id %}<dt>קריאה פתוחה</dt><dd><a href="{{ base }}/tickets/{{ r.open_ticket_id }}">קריאה {{ r.open_ticket_id }}</a></dd>{% endif %}
+    {% if records[r.inspection_id] %}<dt>רישומים</dt><dd>{% for rec in records[r.inspection_id] %}{{ rec.done_on|d }}{% if rec.certificate_file_path %} (<a href="{{ base }}/inspections/records/{{ rec.id }}/certificate">האישור</a>){% else %} <span class="muted">(בלי אישור)</span>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</dd>{% endif %}
+  </dl>
+  <details class="sub"><summary>רישום בדיקה שבוצעה</summary>
+    <form method="post" action="{{ base }}/inspections/{{ r.inspection_id }}/record" enctype="multipart/form-data">{{ ui.csrf() }}
+      <div class="fields">
+        <div class="field"><label for="i{{ r.inspection_id }}-date">תאריך הבדיקה</label><input id="i{{ r.inspection_id }}-date" name="done_on" type="date" max="{{ today.isoformat() }}" required></div>
+        <div class="field"><label for="i{{ r.inspection_id }}-file">אישור הבדיקה <span class="hint">PDF או תמונה, עד 15MB</span></label><input id="i{{ r.inspection_id }}-file" name="certificate" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic"></div>
+        <div class="field"><label for="i{{ r.inspection_id }}-notes">הערה <span class="hint">רשות</span></label><input id="i{{ r.inspection_id }}-notes" name="notes" type="text" maxlength="300"></div>
+      </div>
+      <button class="btn" type="submit">רישום הבדיקה</button>
+    </form></details>
+  <details class="sub"><summary>הגדרות</summary>
+    <form method="post" action="{{ base }}/inspections/{{ r.inspection_id }}/configure">{{ ui.csrf() }}
+      <div class="fields">
+        <div class="field"><label for="c{{ r.inspection_id }}-app">רלוונטי לבניין</label><select id="c{{ r.inspection_id }}-app" name="applicable"><option value="1"{% if r.applicable %} selected{% endif %}>כן</option><option value="0"{% if not r.applicable %} selected{% endif %}>לא (אין בבניין מערכת כזאת)</option></select></div>
+        <div class="field"><label for="c{{ r.inspection_id }}-int">מרווח בחודשים</label><input class="ltr" id="c{{ r.inspection_id }}-int" name="interval_months" type="number" min="1" max="120" value="{{ r.interval_months }}"></div>
+        <div class="field"><label for="c{{ r.inspection_id }}-vendor">בעל המקצוע <span class="hint">מהספקים של הבניין; רשות</span></label><select id="c{{ r.inspection_id }}-vendor" name="vendor_id"><option value="">בלי</option>{% for v in vendors %}<option value="{{ v.id }}"{% if r.vendor_id == v.id %} selected{% endif %}>{{ v.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="c{{ r.inspection_id }}-notes">הערות</label><input id="c{{ r.inspection_id }}-notes" name="notes" type="text" maxlength="1000" value="{{ r.notes or '' }}"></div>
+      </div>
+      <button class="btn secondary" type="submit">שמירה</button>
+    </form></details>
+</section>
+{% endfor %}
+{% endblock %}

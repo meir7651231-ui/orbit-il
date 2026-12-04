@@ -97,6 +97,24 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "claude-opus-5-5"
     SENTRY_DSN: str = ""
 
+    # --- bills and notices by e-mail (package 10, feature 1; docs/wp10-handoff.md) ---
+    INBOUND_EMAIL_DOMAIN: str = ""          # the domain of the buildings' inbound addresses (<token>@<domain>); empty = feature off
+    INBOUND_EMAIL_SIGNING_KEY: str = ""     # live: Mailgun's "HTTP webhook signing key" (verifies POST /webhooks/inbound-email)
+    INBOUND_EMAIL_WEBHOOK_SECRET: str = ""  # mock mode only: when set, the JSON body must carry X-Signature (HMAC-SHA256)
+    INBOUND_EMAIL_MAX_BYTES: int = 26_214_400       # a larger webhook body is refused (413)
+    INBOUND_EMAIL_TIMESTAMP_TOLERANCE_SECONDS: int = 32_400   # a signed timestamp older than this is refused (Mailgun retries for 8 hours)
+    MAIL_BILL_AUTO_RECORD: bool = False     # true: a bill read with high confidence and no open question becomes an expense by itself
+    MAIL_BILL_MIN_CONFIDENCE: int = 85      # ...when its confidence is at least this (0-100). Below it a person confirms
+    MAIL_LLM_EXTRACTION: bool = False       # true: text the fixed parsers could not read is sent to the LLM provider (no tools). Ask the lawyer first
+    UTILITY_ANOMALY_RATIO_PCT: int = 150    # a bill above this percent of the building's own median is "clearly above the pattern"
+    UTILITY_ANOMALY_MIN_HISTORY: int = 3    # ...judged only when at least this many earlier confirmed bills exist
+
+    # --- the building warns in advance (package 10, feature 2) ---
+    WEATHER_POLL_ENABLED: bool = False      # true: the job weather_warnings_poll reads the warnings feed every 15 minutes
+    IMS_FEED_URLS: str = "https://ims.gov.il/sites/default/files/ims_data/rss/alert/rssAlert_general_country_he.xml"   # comma-separated
+    INSPECTION_REMIND_DAYS: int = 30        # the committee and the tradesperson are reminded this many days before an inspection is due
+    INSPECTION_OPEN_DAYS: int = 14          # the inspection's ticket opens this many days before it is due
+
     # --- data lifecycle (package 8; plan 2.6, 4.8) ---
     OFFBOARDING_NOTICE_DAYS: int = 30       # a building's service ends this many days after the committee's notice
     ANONYMIZE_AFTER_DAYS: int = 90          # residents' personal data is anonymised this long after the service ended

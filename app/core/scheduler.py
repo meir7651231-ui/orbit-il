@@ -123,6 +123,11 @@ def _hourly(now: datetime) -> str:
     return to_local(now).strftime("%Y-%m-%dT%H")
 
 
+def _quarter_hour(now: datetime) -> str:
+    local = to_local(now)
+    return f"{local:%Y-%m-%dT%H}:{local.minute // 15 * 15:02d}"
+
+
 def _weekly(now: datetime) -> str:
     year, week, _ = to_local(now).isocalendar()
     return f"{year}-W{week:02d}"
@@ -158,6 +163,11 @@ SCHEDULE: list[JobSpec] = [
     # ADDITION to plan 5.4 by package 8 (docs/changes.md): the landing page's privacy notice promises
     # that a lead's details are deleted after LEAD_RETENTION_MONTHS (07-sales/landing/privacy.html).
     JobSpec("purge_expired_leads", {"hour": 3, "minute": 30}, _daily),
+    # ADDITIONS to plan 5.4 by package 10 (docs/changes.md): the official weather-warning feed is read every
+    # 15 minutes (its own refresh time), and the periodic-inspection calendar is checked every morning after
+    # recurring_tasks_open. Bodies: app/foresight/jobs.py.
+    JobSpec("weather_warnings_poll", {"minute": "*/15"}, _quarter_hour),
+    JobSpec("inspection_calendar_watch", {"hour": 7, "minute": 15}, _daily),
 ]
 SPECS: dict[str, JobSpec] = {spec.name: spec for spec in SCHEDULE}
 

@@ -50,6 +50,8 @@ ESSENTIAL_TEMPLATES = frozenset({
     # ADDITION (package 8): the two fallback templates of the real WhatsApp adapter (a free text or a
     # document that Meta refuses outside the 24-hour window). They carry a message that was already let through.
     "service_message", "document_delivery",
+    # ADDITION (package 10): the reminder to a tradesperson about a periodic inspection and its certificate.
+    "vendor_inspection_reminder",
 })
 # resident_welcome is NOT in the list: it is not a billing message. app.dashboard.lifecycle sends it once,
 # with essential=True, to people who have not written to us yet (nobody can have asked for "הסר" before it).

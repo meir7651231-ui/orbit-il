@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% macro bill_form(b) %}
+<form method="post" action="{{ base }}/mail/bills/{{ b.bill_id }}">{{ ui.csrf() }}
+  <div class="fields">
+    <div class="field"><label for="b{{ b.bill_id }}-utility">סוג</label><select id="b{{ b.bill_id }}-utility" name="utility">{% for u in utilities %}<option value="{{ u }}"{% if b.utility == u %} selected{% endif %}>{{ utility_he[u] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="b{{ b.bill_id }}-supplier">ספק</label><input id="b{{ b.bill_id }}-supplier" name="supplier_name" type="text" maxlength="200" value="{{ b.supplier_name or '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-num">מספר החשבונית</label><input class="ltr" id="b{{ b.bill_id }}-num" name="document_number" type="text" maxlength="60" value="{{ b.document_number or '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-amount">לתשלום, כולל מע"מ</label><input class="ltr" id="b{{ b.bill_id }}-amount" name="amount" type="text" inputmode="decimal" value="{{ b.amount_ils or '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-net">לפני מע"מ <span class="hint">רשות</span></label><input class="ltr" id="b{{ b.bill_id }}-net" name="amount_net" type="text" inputmode="decimal" value="{{ b.amount_net_agorot|ils if b.amount_net_agorot is not none else '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-vat">מע"מ <span class="hint">רשות</span></label><input class="ltr" id="b{{ b.bill_id }}-vat" name="vat" type="text" inputmode="decimal" value="{{ b.vat_agorot|ils if b.vat_agorot is not none else '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-ps">תחילת התקופה</label><input id="b{{ b.bill_id }}-ps" name="period_start" type="date" value="{{ b.period_start.isoformat() if b.period_start else '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-pe">סוף התקופה</label><input id="b{{ b.bill_id }}-pe" name="period_end" type="date" value="{{ b.period_end.isoformat() if b.period_end else '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-issue">תאריך החשבונית</label><input id="b{{ b.bill_id }}-issue" name="issue_date" type="date" value="{{ b.issue_date.isoformat() if b.issue_date else '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-due">לתשלום עד</label><input id="b{{ b.bill_id }}-due" name="due_date" type="date" value="{{ b.due_date.isoformat() if b.due_date else '' }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-cons">צריכה <span class="hint">רשות</span></label><input class="ltr" id="b{{ b.bill_id }}-cons" name="consumption" type="text" inputmode="decimal" value="{{ (b.consumption or '')|replace(',', '') }}"></div>
+    <div class="field"><label for="b{{ b.bill_id }}-unit">יחידה</label><select id="b{{ b.bill_id }}-unit" name="consumption_unit"><option value="">בלי</option>{% for key, text in unit_he.items() %}<option value="{{ key }}"{% if b.consumption_unit == key %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="b{{ b.bill_id }}-meter">מספר מונה <span class="hint">רשות</span></label><input class="ltr" id="b{{ b.bill_id }}-meter" name="meter_number" type="text" maxlength="60" value="{{ b.meter_number or '' }}"></div>
+  </div>
+  <div class="actions">
+    <button class="btn" type="submit" name="action" value="confirm">אישור ורישום כהוצאה</button>
+    <button class="btn secondary" type="submit" name="action" value="save">שמירת תיקונים בלבד</button>
+    <button class="btn danger" type="submit" name="action" value="reject">דחיית החשבון</button>
+  </div>
+</form>
+{% endmacro %}
+{% macro message_card(m) %}
+<section class="card" aria-labelledby="m-{{ m.message_id }}">
+  <div class="card-head"><h2 id="m-{{ m.message_id }}">{{ m.subject or 'בלי נושא' }}</h2>
+    <span>{% if m.status == 'quarantined' %}{{ ui.chip('bad', message_status_he[m.status]) }}{% elif m.status == 'needs_review' %}{{ ui.chip('warn', message_status_he[m.status]) }}{% elif m.status == 'rejected' %}{{ ui.chip('plain', message_status_he[m.status]) }}{% else %}{{ ui.chip('good', message_status_he.get(m.status, m.status)) }}{% endif %}{% if m.kind %} {{ ui.chip('plain', kind_he.get(m.kind, m.kind)) }}{% endif %}</span></div>
+  <dl class="facts">
+    <dt>שולח</dt><dd><span class="ltr">{{ m.from_address or '—' }}</span>{% if m.from_name %} <span class="muted">({{ m.from_name }})</span>{% endif %}</dd>
+    <dt>התקבלה</dt><dd>{{ m.received_at|dt }}</dd>
+    <dt>אימות השולח</dt><dd>SPF: <span class="ltr">{{ m.auth.spf or 'לא התקבל' }}</span> · DKIM: <span class="ltr">{{ m.auth.dkim or 'לא התקבל' }}</span></dd>
+    {% if m.reason %}<dt>למה ההודעה ממתינה</dt><dd>{{ m.reason }}</dd>{% endif %}
+    <dt>קבצים</dt><dd>{% for a in m.attachments %}{% if a.stored %}<a href="{{ base }}/mail/attachments/{{ a.attachment_id }}">{{ a.filename }}</a>{% else %}{{ a.filename }} <span class="muted">(לא נשמר: {{ a.refused_reason }})</span>{% endif %}{% if not loop.last %} · {% endif %}{% else %}אין{% endfor %}</dd>
+  </dl>
+  {% if m.status == 'quarantined' %}
+  <div class="notice warn" role="status">ההודעה בהסגר: דבר לא נקרא ממנה ודבר לא נרשם. אפשר לפתוח את הקבצים, ואז לבחור: לקרוא אותה פעם אחת (חשבון שיימצא ימתין לאישור), לדחות אותה, או לאשר את השולח לבניין בטופס שבתחתית הדף.</div>
+  <div class="actions">
+    <form method="post" action="{{ base }}/mail/messages/{{ m.message_id }}/release">{{ ui.csrf() }}<button class="btn secondary small" type="submit">קריאת ההודעה פעם אחת</button></form>
+    <form method="post" action="{{ base }}/mail/messages/{{ m.message_id }}/reject">{{ ui.csrf() }}<button class="btn danger small" type="submit">דחיית ההודעה</button></form>
+  </div>
+  {% endif %}
+  {% for b in m.bills %}
+  <details class="sub"{% if b.status == 'pending_review' %} open{% endif %}><summary>חשבון {{ b.document_number or 'בלי מספר' }} · {{ utility_he.get(b.utility, b.utility) }} · {{ bill_status_he.get(b.status, b.status) }}{% if b.amount_ils %} · {{ b.amount_ils }} ₪{% endif %}</summary>
+    <p class="muted">רמת הביטחון בקריאה: {{ b.confidence }} מתוך 100 · שיטת הקריאה: <span class="ltr">{{ b.method or '—' }}</span>{% if b.expense_id %} · <a href="{{ base }}/expenses">הוצאה {{ b.expense_id }}</a>{% endif %}</p>
+    {% if b.issues %}<div class="notice warn" role="status">יש לבדוק מול הקובץ: {% for issue in b.issues %}{{ issue }} {% endfor %}</div>{% endif %}
+    {% if b.status == 'pending_review' %}{{ bill_form(b) }}{% endif %}
+  </details>
+  {% endfor %}
+  {% if m.status == 'needs_review' and not m.bills %}
+  <div class="actions"><form method="post" action="{{ base }}/mail/messages/{{ m.message_id }}/reject">{{ ui.csrf() }}<button class="btn secondary small" type="submit">סימון כטופלה (בלי רישום)</button></form></div>
+  {% endif %}
+</section>
+{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>דואר נכנס</h1><p>חשבונות והודעות של ספקים שמגיעים לכתובת הדוא"ל של הבניין. חשבון נרשם כהוצאה רק אחרי אישור, ואז ממשיך במסלול הרגיל של אישור הנציגות ורשימת התשלומים. המערכת אינה משלמת ואינה משנה פרטי תשלום של ספק לפי דוא"ל.</p></div></div>
+<section class="card" aria-labelledby="addr-h">
+  <div class="card-head"><h2 id="addr-h">הכתובת של הבניין</h2></div>
+  {% if address %}
+  <p>הכתובת: <strong class="ltr">{{ address }}</strong></p>
+  <p class="muted">מוסרים אותה לחברת החשמל, לתאגיד המים, לספק הגז, לחברת המעליות ולחברת הביטוח כדי שישלחו אליה חשבונות והודעות, או מעבירים אליה דוא"ל שהגיע לנציגות. הכתובת אינה ניתנת לניחוש; אין לפרסם אותה.</p>
+  {% if is_admin %}<details class="sub"><summary>החלפת הכתובת</summary><p class="muted">רק אם הכתובת דלפה. הכתובת הקודמת תפסיק לעבוד מיד.</p>
+    <form method="post" action="{{ base }}/mail/address">{{ ui.csrf() }}<button class="btn danger small" type="submit">החלפה לכתובת חדשה</button></form></details>{% endif %}
+  {% elif has_address %}
+  <div class="notice info" role="status">לבניין הוקצה מזהה, אבל קליטת הדוא"ל עדיין לא הופעלה במערכת (מנהל החברה מגדיר את שם המתחם).</div>
+  {% else %}
+  <p class="muted">לבניין עדיין אין כתובת.</p>
+  <form method="post" action="{{ base }}/mail/address">{{ ui.csrf() }}<button class="btn" type="submit">יצירת כתובת לבניין</button></form>
+  {% endif %}
+</section>
+<h2>ממתינות לבדיקה</h2>
+{% for m in waiting %}{{ message_card(m) }}{% else %}<div class="card"><p class="empty">אין הודעות שממתינות.</p></div>{% endfor %}
+<section class="card" aria-labelledby="senders-h">
+  <div class="card-head"><h2 id="senders-h">שולחים מאושרים</h2></div>
+  <p class="muted">רק הודעה משולח שברשימה, ושהשירות אימת שהיא באמת נשלחה ממנו, מעובדת אוטומטית. כל הודעה אחרת נכנסת להסגר עם הסבר.</p>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>כתובת או מתחם</th><th>שם</th><th>סוג</th><th></th></tr></thead>
+    <tbody>
+    {% for s in senders %}
+    <tr><td class="lead ltr" data-label="כתובת או מתחם">{{ s.pattern }}</td><td data-label="שם">{{ s.label or '—' }}</td><td data-label="סוג">{{ utility_he.get(s.utility, '—') }}</td>
+      <td class="full"><form method="post" action="{{ base }}/mail/senders/{{ s.id }}/remove">{{ ui.csrf() }}<button class="btn secondary small" type="submit">הסרה</button></form></td></tr>
+    {% else %}<tr><td class="full empty" colspan="4">עוד לא אושרו שולחים. עד אז כל הודעה תיכנס להסגר.</td></tr>{% endfor %}
+    </tbody></table></div>
+  <details class="sub"><summary>אישור שולח</summary>
+    <form method="post" action="{{ base }}/mail/senders">{{ ui.csrf() }}
+      <div class="fields">
+        <div class="field"><label for="s-pattern">כתובת דוא"ל או שם מתחם <span class="hint">למשל bills@example.co.il או example.co.il</span></label><input class="ltr" id="s-pattern" name="pattern" type="text" maxlength="200" required></div>
+        <div class="field"><label for="s-label">שם הספק</label><input id="s-label" name="label" type="text" maxlength="200"></div>
+        <div class="field"><label for="s-utility">סוג</label><select id="s-utility" name="utility"><option value="">לא ידוע</option>{% for u in utilities %}<option value="{{ u }}">{{ utility_he[u] }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="s-vendor">ספק מרשימת הבניין <span class="hint">רשות</span></label><select id="s-vendor" name="vendor_id"><option value="">בלי</option>{% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn" type="submit">אישור השולח לבניין</button>
+    </form></details>
+</section>
+<details class="more"><summary>הודעות אחרונות שטופלו ({{ recent|length }})</summary><div class="body">
+  {% for m in recent %}{{ message_card(m) }}{% else %}<p class="empty">אין.</p>{% endfor %}
+</div></details>
+{% endblock %}

@@ -88,7 +88,9 @@ def test_schedule_lists_all_jobs_of_plan_5_4_and_unhandled_jobs_are_skipped(db, 
     # Edited by package 8 (docs/changes.md): one more addition, purge_expired_leads (the lead retention promised
     # on the landing page); and every job has a handler now, so "a job with no handler is skipped" is checked by
     # taking the handler of anonymize_closed_buildings away for the length of this test.
-    assert {spec.name for spec in scheduler.SCHEDULE} == expected | {"emergency_escalation_watch", "purge_expired_leads"}
+    # Edited by package 10 (docs/changes.md): two more additions, weather_warnings_poll and inspection_calendar_watch.
+    assert {spec.name for spec in scheduler.SCHEDULE} == expected | {"emergency_escalation_watch", "purge_expired_leads",
+                                                                    "weather_warnings_poll", "inspection_calendar_watch"}
     assert "outbox_dispatch" in scheduler.registered_jobs()
     assert set(scheduler.registered_jobs()) == {spec.name for spec in scheduler.SCHEDULE}, "every scheduled job has a body"
     monkeypatch.delitem(scheduler._handlers, "anonymize_closed_buildings")

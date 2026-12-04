@@ -41,6 +41,10 @@ EXTENSION_MODULES = [
     "app.dashboard.owner_push",            # package 8: WhatsApp alerts to the owner (new lead, failed job, blocked step)
     "app.dashboard.routes_setup",          # package 9: master-data screens of a building (units, people, tasks)
     "app.dashboard.routes_admin_setup",    # package 9: the owner's screens (building, committee, vendors, go-live, offboarding)
+    "app.intake.webhook",                  # package 10: POST /webhooks/inbound-email (bills and notices by e-mail)
+    "app.intake.routes",                   # package 10: a building's mail queue and utilities history
+    "app.foresight.jobs",                  # package 10: weather warnings and the inspection calendar (jobs)
+    "app.foresight.routes",                # package 10: inspection calendar and weather-preparation screens
 ]
 
 

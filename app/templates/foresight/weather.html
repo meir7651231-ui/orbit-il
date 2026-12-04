@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>הכנה למזג אוויר</h1><p>כשהשירות המטאורולוגי מפרסם אזהרה לאזור הבניין, המערכת מודיעה לנציגות ולמנהל החברה ופותחת את משימות ההכנה שנבחרו כאן. כל משימה היא קריאת שירות רגילה: עד התקרה המיידית של הבניין או במסגרת חוזה שירות היא יוצאת לבעל המקצוע, ומעבר לכך היא ממתינה להצעת מחיר ולאישור הנציגות.</p></div></div>
+<div class="notice info" role="status">אזהרת מזג אוויר היא תחזית, לא אירוע חירום. ההודעות נשלחות בשעות הרגילות (לא בלילה ולא בשבת ובחג). התרעות פיקוד העורף אינן מועברות דרך המערכת: לשם כך יש להשתמש ביישומון הרשמי של פיקוד העורף.</div>
+{% if config.areas_source == 'none' %}<div class="notice bad" role="alert">לא ידוע לאיזה אזור אזהרות שייך הבניין (העיר "{{ building.city }}" אינה ברשימה). עד שמנהל החברה יבחר אזור, אזהרות לא יפעילו דבר בבניין הזה.</div>{% endif %}
+<form method="post" action="{{ base }}/weather">{{ ui.csrf() }}
+<section class="card" aria-labelledby="w-main">
+  <div class="card-head"><h2 id="w-main">הגדרות</h2></div>
+  <div class="fields">
+    <div class="field"><label for="w-enabled">הכנה אוטומטית לפני מזג אוויר קיצוני</label><select id="w-enabled" name="enabled"><option value="1"{% if config.enabled %} selected{% endif %}>פעילה</option><option value="0"{% if not config.enabled %} selected{% endif %}>כבויה</option></select></div>
+    <div class="field"><label for="w-level">מאיזו רמת אזהרה</label><select id="w-level" name="min_level">{% for key, text in level_he.items() %}<option value="{{ key }}"{% if config.min_level == key %} selected{% endif %}>{{ text }} ומעלה</option>{% endfor %}</select></div>
+    <div class="field"><label for="w-res">הודעה לכל הדיירים <span class="hint">כבוי אלא אם הנציגות החליטה אחרת</span></label><select id="w-res" name="notify_residents"><option value="0"{% if not config.notify_residents %} selected{% endif %}>לא לשלוח</option><option value="1"{% if config.notify_residents %} selected{% endif %}>לשלוח לדיירים הודעה קצרה</option></select></div>
+  </div>
+  <dl class="facts"><dt>אזור האזהרות של הבניין</dt><dd>{{ config.areas_he or 'לא ידוע' }} <span class="muted">({% if config.areas_source == 'owner' %}נקבע בידי מנהל החברה{% elif config.areas_source == 'city' %}לפי העיר {{ building.city }}{% else %}לא נקבע{% endif %})</span></dd></dl>
+  {% if is_admin %}
+  <details class="sub"><summary>תיקון אזור האזהרות (מנהל החברה)</summary>
+    <label class="check" for="w-set"><input id="w-set" name="set_areas" type="checkbox" value="1"> לקבוע את האזורים המסומנים כאן במקום האזור שנגזר מהעיר</label>
+    <fieldset class="days"><legend>אזורים <span class="hint">בלי סימון: חוזר לאזור לפי העיר</span></legend>
+      {% for key, text in all_areas %}<label class="check" for="w-a-{{ key }}"><input id="w-a-{{ key }}" name="areas" type="checkbox" value="{{ key }}"{% if key in config.areas %} checked{% endif %}> {{ text }}</label>{% endfor %}
+    </fieldset></details>
+  {% endif %}
+</section>
+<section class="card" aria-labelledby="w-tasks">
+  <div class="card-head"><h2 id="w-tasks">משימות הכנה</h2></div>
+  <p class="muted">אף משימה אינה פעילה עד שמסמנים אותה. משימה שעדיין פתוחה מאזהרה קודמת אינה נפתחת שוב.</p>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>פעילה</th><th>המשימה</th><th>לפני</th><th>מי מבצע</th></tr></thead>
+    <tbody>
+    {% for t in config.tasks %}
+    <tr><td data-label="פעילה"><label class="check" for="t-{{ t.key }}"><input id="t-{{ t.key }}" name="task_{{ t.key }}" type="checkbox" value="1"{% if t.enabled %} checked{% endif %}> <span class="sr-only">{{ t.title }}</span></label></td>
+      <td class="lead" data-label="המשימה">{{ t.title }} <span class="muted">({{ t.where }})</span></td>
+      <td data-label="לפני">{{ t.hazards_he }}</td>
+      <td data-label="מי מבצע"><select name="trade_{{ t.key }}" aria-label="מי מבצע: {{ t.title }}">{% for trade in trades %}<option value="{{ trade }}"{% if t.trade == trade %} selected{% endif %}>{{ trade_he[trade] }}</option>{% endfor %}</select></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <button class="btn" type="submit">שמירת ההגדרות</button>
+</section>
+</form>
+<section class="card" aria-labelledby="w-runs">
+  <div class="card-head"><h2 id="w-runs">הפעלות אחרונות</h2></div>
+  {% for r in runs %}
+  <details class="sub"><summary>{{ r.event_date|d }} · {{ r.hazard_he }} · אזהרה {{ r.level_he }}{% if r.ticket_ids %} · {{ r.ticket_ids|length }} קריאות{% endif %}</summary>
+    <p>{{ r.summary }}</p>
+    {% for id in r.ticket_ids %}<a class="btn secondary small" href="{{ base }}/tickets/{{ id }}">קריאה {{ id }}</a> {% endfor %}
+  </details>
+  {% else %}<p class="empty">עוד לא הייתה אזהרה שהפעילה הכנה בבניין.</p>{% endfor %}
+</section>
+{% endblock %}

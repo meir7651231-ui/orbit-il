@@ -45,7 +45,7 @@ include = ["app*"]
 
 [tool.setuptools.package-data]
 app = ["static/**/*", "templates/**/*", "core/migrations/**/*", "agent/prompts/*", "agent/templates/*",
-       "dispatch/prompts/*", "dispatch/static/**/*"]
+       "dispatch/prompts/*", "dispatch/static/**/*", "intake/prompts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

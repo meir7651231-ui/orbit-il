@@ -302,3 +302,71 @@
 - `sessions_revoked.after_json.reason` חדשים: `phone_changed`, `committee_member_removed`.
 - `buildings.units_count` מתעדכן למספר הדירות שבשימוש בכל הוספה, הוצאה משימוש והחזרה.
 - `unit_persons.to_date`: היום האחרון של אדם בדירה. הרשומה אינה נמחקת. מי שעזב מסומן `is_payer=false`.
+
+## חבילה 10 (migrations `0007`, `0008`: חשבונות בדוא"ל; הבניין מזהיר מראש)
+
+המסירה המלאה: `docs/wp10-handoff.md`.
+
+### סכמה (טבלאות חדשות בלבד; אף טבלה קיימת לא שונתה)
+
+| # | שינוי | למה |
+|---|---|---|
+| 94 | migration `0007`: `mail_addresses` (כתובת הדוא"ל של בניין: `token` ייחודי), `mail_senders` (שולחים מאושרים לבניין), `mail_messages` (ייחודי לפי `building_id` + `provider_message_id`), `mail_attachments`, `utility_bills`, `utility_notices` | תכונה 1. `downgrade` מוחק את שש הטבלאות |
+| 95 | migration `0008`: `weather_settings`, `weather_warnings` (ייחודי לפי `external_id`), `weather_runs` (ייחודי לפי `building_id` + `hazard` + `event_date`), `building_inspections` (ייחודי לפי `building_id` + `type_key`), `inspection_records` | תכונה 2. `downgrade` מוחק את חמש הטבלאות |
+| 96 | הטבלאות החדשות אינן `__audited__`; כל החלטה עליהן נכתבת ל-`audit_log` ב-`audit.record()` | `tests/core/test_audit.py` בונה רשומה לכל טבלה מבוקרת אוטומטית; לא רציתי לערוך אותו. עמודות הסטטוס הן מחרוזות שנבדקות בפייתון |
+
+### ממשקי ספקים (תוספת ל-5.2; חמשת הממשקים של התוכנית לא שונו)
+
+| # | שינוי | למה |
+|---|---|---|
+| 97 | `app/adapters/base.py`: `InboundEmailProvider.parse_webhook(fields, attachments) -> InboundEmail` ו-`WeatherWarningProvider.fetch_warnings() -> list[WeatherWarningItem]`, עם `EmailAttachment`, `InboundEmail`, `WeatherWarningItem` | שתי התכונות. התוכנית עצמה (5.2) לא נערכה, לפי ההוראה; **סעיף 5.2 צריך להתעדכן** |
+| 98 | `app/adapters/factory.py`: `inbound_email` (`MockInboundEmail` / `MailgunInboundEmail`), `weather` (`MockWeather` / `ImsWeather`); `get_inbound_email()`, `get_weather()` | — |
+
+### משימות מתוזמנות (תוספת ל-5.4)
+
+| # | שינוי | למה |
+|---|---|---|
+| 99 | `app/core/scheduler.py`: `weather_warnings_poll` (כל 15 דקות, `run_key` לרבע שעה) ו-`inspection_calendar_watch` (יומי 07:15, אחרי `recurring_tasks_open`) | קריאת הזנת האזהרות; תזכורות, בקשת אישור והתראת איחור של לוח הבדיקות. **סעיף 5.4 צריך להתעדכן** |
+
+### נתיבים חדשים (תוספת ל-5.4)
+
+`POST /webhooks/inbound-email`; `/dashboard/{building_id}/mail` (וכן `/mail/address`, `/mail/senders`, `/mail/senders/{id}/remove`, `/mail/messages/{id}/release`, `/mail/messages/{id}/reject`, `/mail/attachments/{id}`, `/mail/bills/{id}`); `/dashboard/{building_id}/utilities`, `/utilities/leak-check`; `/dashboard/{building_id}/inspections` (וכן `/inspections/{id}/record`, `/inspections/{id}/configure`, `/inspections/records/{id}/certificate`); `/dashboard/{building_id}/weather`.
+
+### שינויים בקוד כספי ובכללי האישור
+
+**אין.** `app/billing/` ו-`app/dispatch/approvals.py`, `triage.py`, `completion.py` לא נערכו. חשבון מדוא"ל הופך להוצאה רק דרך `expenses.record_expense` הקיים (נולד `pending_approval`); משימות מזג אוויר, בדיקת נזילה ובדיקות תקופתיות הן קריאות רגילות דרך `tickets.create` + `jobs.intake` / `jobs.open_ticket` / המשימות התקופתיות הקיימות.
+
+### שינויים בקוד של חבילות קודמות
+
+| # | קובץ | מה | למה |
+|---|---|---|---|
+| 100 | `app/core/models.py` | 11 המודלים החדשים, בסוף הקובץ לפני `_coerce_enums_on_assignment()` | `create_all` וה-migrations קוראים את המודלים מכאן |
+| 101 | `app/core/config.py`, `.env.example` | 14 הגדרות חדשות (`INBOUND_EMAIL_*`, `MAIL_*`, `UTILITY_ANOMALY_*`, `WEATHER_POLL_ENABLED`, `IMS_FEED_URLS`, `INSPECTION_*`). אף אחת אינה ב-`LIVE_REQUIRED`: שתי התכונות רשות | — |
+| 102 | `app/core/messaging.py` | `vendor_inspection_reminder` נוסף ל-`ESSENTIAL_TEMPLATES` | תזכורת תפעולית לספק, כמו שאר תבניות הספקים |
+| 103 | `app/agent/templates/whatsapp_templates.json` | שתי תבניות חדשות: `committee_building_notice` (משתנה טקסט אחד; ייתכן ש-Meta תדרוש לפצל), `vendor_inspection_reminder` | ההודעות של שתי התכונות. הודעה לדיירים משתמשת בתבנית הקיימת `building_maintenance_notice` |
+| 104 | `app/main.py` | ארבעה מודולי הרחבה: `app.intake.webhook`, `app.intake.routes`, `app.foresight.jobs`, `app.foresight.routes` | — |
+| 105 | `pyproject.toml` | `intake/prompts/*` ב-`package-data` | פרומפט החילוץ |
+
+לא נערכו: `00-master-plan.md`, `01-legal/`, שום תבנית HTML קיימת, `app/static/app.css`, `base.html`.
+
+### בדיקות קיימות ששונו (מה שהן מוודאות נשמר)
+
+| # | קובץ | מה שונה | למה |
+|---|---|---|---|
+| 106 | `tests/core/test_scheduler.py::test_schedule_lists_all_jobs_...` | הרשימה כוללת את `weather_warnings_poll` ואת `inspection_calendar_watch` | סעיף 99 |
+
+### ערכים ופורמטים שהוגדרו בחבילה 10
+
+- כתובת בניין: `<token>@<INBOUND_EMAIL_DOMAIN>`; `token` הוא 20 תווים אקראיים (בלי 0/o/1/l/i). אין שום דרך אחרת לקשור הודעה לבניין.
+- `mail_senders.pattern`: כתובת מלאה באותיות קטנות, או `@domain` למתחם שלם (התאמה מדויקת, בלי תת-מתחמים). מתחם של דוא"ל חינמי אינו מתקבל.
+- `mail_messages.status`: `received` → `quarantined` | `needs_review` | `processed` | `rejected`. `kind`: `bill` | `notice` | `other`.
+- `utility_bills.status`: `pending_review` → `confirmed` | `rejected`, או `duplicate`. `method`: שם הפרופיל של המפענח, `llm`, `manual` או `none`. `consumption_milli`: אלפיות של `consumption_unit` (`kwh` / `m3`). `confidence`: 0 עד 100.
+- `utility_bills.anomaly_json`: `{by, per_day, pct, count, anomalous, sentence, ticket_id?}`.
+- קבצים: `buildings/<id>/mail/…` (ההודעה המקורית כ-JSON, והצרופות), `buildings/<id>/inspections/…` (אישורי בדיקה).
+- `weather_warnings.hazard`: `flood` | `storm` | `wind` | `snow` | `heat` | `cold` | `other`. `level`: `yellow` | `orange` | `red`.
+- `weather_settings.tasks_json`: `{<מפתח משימה>: {"enabled": bool, "trade": str}}`; `areas_json`: רשימת מפתחות מ-`app/foresight/areas.py` או `null` (לפי העיר).
+- אירוע `opened` של קריאה: `source` חדשים `weather`, `utility_alert`; `weather_task`, `weather_run_id`.
+- `recurring_tasks.title` של בדיקה תקופתית מתחיל ב"בדיקה תקופתית: "; `next_due` שלה הוא יום **פתיחת הקריאה** (המועד פחות `INSPECTION_OPEN_DAYS`).
+- `jobs`: שורות אידמפוטנטיות בשמות `inbound_email` (`inbound_email_token:<hash>`), `intake_notice`, `weather_upgrade`, `inspection_calendar` (`inspection:<id>:<מועד>:remind|overdue`, `inspection:<id>:ticket:<ticket>:certificate`, `inspection:building:<id>:unknown:<רבעון>`).
+- `audit_log.action` חדשים: `mail_address_created`, `mail_address_rotated`, `mail_sender_approved`, `mail_sender_removed`, `mail_received`, `mail_unknown_recipient`, `mail_quarantined`, `mail_released`, `mail_rejected`, `mail_attachment_downloaded`, `mail_payment_change_request`, `mail_waiting`, `utility_bill_duplicate`, `utility_bill_corrected`, `utility_bill_confirmed`, `utility_bill_rejected`, `utility_notice_received`, `utility_anomaly`, `utility_abnormal_notice`, `utility_planned_outage`, `leak_check_opened`, `weather_settings_saved`, `weather_preparation_run`, `weather_preparation`, `weather_area_unknown`, `weather_feed_unavailable`, `inspection_configured`, `inspection_recorded`, `inspection_overdue`, `inspection_dates_missing`, `inspection_certificate_downloaded`.
+- קובצי הקלטה: `tests/adapters/fixtures/ims/rssAlert_general_country_he.xml` (ההזנה האמיתית, נקראה פעם אחת ב-4.12.2026); `tests/adapters/fixtures/mailgun/*.json` (נכתבו ביד מהתיעוד); `tests/intake/fixtures/*.txt` (חשבונות סינתטיים).

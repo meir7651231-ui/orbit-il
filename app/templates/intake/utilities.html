@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>צריכה וחשבונות</h1><p>ההיסטוריה של חשבונות החשמל, המים, הגז ושאר הספקים שאושרו ב<a href="{{ base }}/mail">דואר הנכנס</a>. חשבון שגבוה בבירור מהרגיל של הבניין מסומן, עם המספרים.</p></div></div>
+{% for n in notices %}
+<div class="notice warn" role="status"><strong>{{ notice_type_he.get(n.notice_type, n.notice_type) }} ({{ n.utility_he }})</strong>, התקבלה {{ n.created_at|d }}{% if n.event_date %}, לתאריך {{ n.event_date|d }}{% endif %}. {{ n.summary }}
+  {% if n.notice_type == 'abnormal_consumption' and n.utility == 'water' %}
+  <form method="post" action="{{ base }}/utilities/leak-check">{{ ui.csrf() }}<input type="hidden" name="notice_id" value="{{ n.notice_id }}"><button class="btn small" type="submit">פתיחת קריאה לבדיקת נזילה</button></form>
+  {% endif %}</div>
+{% endfor %}
+{% for s in summary %}
+<section class="card" aria-labelledby="u-{{ s.utility }}">
+  <div class="card-head"><h2 id="u-{{ s.utility }}">{{ s.utility_he }}</h2><span>{% if s.alert %}{{ ui.chip('bad', 'גבוה מהרגיל') }}{% elif s.comparison %}{{ ui.chip('good', 'בטווח הרגיל') }}{% else %}{{ ui.chip('plain', 'אין מספיק היסטוריה להשוואה') }}{% endif %}</span></div>
+  <dl class="facts">
+    <dt>החשבון האחרון</dt><dd>{{ s.last.amount_ils }} ₪{% if s.last.consumption %} · {{ s.last.consumption }} {{ s.last.consumption_unit_he }}{% endif %}{% if s.last.period_start %} · {{ s.last.period_start|d }} עד {{ s.last.period_end|d }}{% endif %}</dd>
+    <dt>חשבונות שנרשמו</dt><dd>{{ s.count }}</dd>
+    <dt>חציון הסכום</dt><dd>{{ s.median_amount_ils }} ₪</dd>
+    {% if s.comparison %}<dt>השוואה</dt><dd>{{ s.comparison.sentence }}</dd>{% endif %}
+  </dl>
+  {% if s.alert and s.utility == 'water' %}
+  <div class="actions">{% if s.comparison.ticket_id %}<a class="btn secondary small" href="{{ base }}/tickets/{{ s.comparison.ticket_id }}">קריאה {{ s.comparison.ticket_id }}: בדיקת נזילה</a>{% else %}
+    <form method="post" action="{{ base }}/utilities/leak-check">{{ ui.csrf() }}<input type="hidden" name="bill_id" value="{{ s.last.bill_id }}"><button class="btn small" type="submit">פתיחת קריאה לבדיקת נזילה</button></form>{% endif %}</div>
+  <p class="muted">הקריאה מטופלת כמו כל קריאה: עד התקרה המיידית של הבניין היא יוצאת לאינסטלטור, ומעליה היא ממתינה להצעת מחיר ולאישור הנציגות.</p>
+  {% endif %}
+</section>
+{% else %}<div class="card"><p class="empty">עוד לא נרשמו חשבונות. חשבון מופיע כאן אחרי שאושר בדואר הנכנס.</p></div>{% endfor %}
+<section class="card" aria-labelledby="hist-h">
+  <div class="card-head"><h2 id="hist-h">כל החשבונות</h2></div>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>סוג</th><th>ספק</th><th>תקופה</th><th class="num">צריכה</th><th class="num">סכום</th><th>חשבונית</th></tr></thead>
+    <tbody>
+    {% for b in history %}
+    <tr><td class="lead" data-label="סוג">{{ b.utility_he }}{% if b.anomaly and b.anomaly.anomalous %} {{ ui.chip('bad', 'גבוה מהרגיל') }}{% endif %}</td>
+      <td data-label="ספק">{{ b.supplier_name or '—' }}</td>
+      <td data-label="תקופה">{% if b.period_start %}{{ b.period_start|d }} עד {{ b.period_end|d }}{% else %}{{ b.issue_date|d }}{% endif %}</td>
+      <td class="num" data-label="צריכה">{% if b.consumption %}{{ b.consumption }} {{ b.consumption_unit_he }}{% else %}—{% endif %}</td>
+      <td class="num" data-label="סכום">{{ b.amount_ils }} ₪</td>
+      <td data-label="חשבונית">{{ b.document_number or '—' }}</td></tr>
+    {% else %}<tr><td class="full empty" colspan="6">אין חשבונות.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}

@@ -2,6 +2,9 @@
 00-master-plan.md. Do not change a signature without updating the plan and
 docs/changes.md. Real implementations arrive in packages 4 and 8; mocks live next
 to this file and are selected by PROVIDER_MODE (see factory.py).
+
+ADDITION (package 10, docs/changes.md): two more interfaces at the end of the file,
+InboundEmailProvider and WeatherWarningProvider. The five of the plan are unchanged.
 """
 from __future__ import annotations
 
@@ -149,3 +152,53 @@ class VoiceProvider(Protocol):
 class LLMProvider(Protocol):
     def run_turn(self, system: str, history: list[dict], tools: list[dict]) -> LLMTurn: ...
     # LLMTurn: text|None, tool_calls: list[ToolCall], confident: bool
+
+
+# ----------------------------------------------------------------------------
+# ADDITIONS by package 10 (not in plan 5.2; docs/changes.md, docs/wp10-handoff.md)
+# ----------------------------------------------------------------------------
+@dataclass
+class EmailAttachment:
+    filename: str
+    content_type: str
+    data: bytes
+
+
+@dataclass
+class InboundEmail:
+    provider_message_id: str           # the Message-Id header; the provider's own id when there is none
+    recipient: str                     # the envelope recipient: <token>@<INBOUND_EMAIL_DOMAIN>
+    envelope_sender: str               # SMTP MAIL FROM (may differ from the From header)
+    from_header: str                   # the From header as written, e.g. 'Name <a@b.co.il>'
+    subject: str
+    text: str
+    received_at: datetime
+    attachments: list[EmailAttachment] = field(default_factory=list)
+    spf: str | None = None             # "pass" | "fail" | ... | None when the provider did not say
+    dkim: str | None = None            # "pass" | "fail" | ... | None when the provider did not say
+    headers: list[tuple[str, str]] = field(default_factory=list)
+
+
+@dataclass
+class WeatherWarningItem:
+    external_id: str                   # stable for the same published item
+    hazard: str                        # flood | storm | wind | snow | heat | cold | other
+    level: str                         # yellow | orange | red
+    advance: bool                      # True: an early notice ("התראה מוקדמת"); False: a warning in force
+    title: str
+    text: str
+    areas_text: str                    # the part of the text that names the areas, as published
+    starts_at: datetime | None
+    ends_at: datetime | None
+    published_at: datetime | None
+
+
+@runtime_checkable
+class InboundEmailProvider(Protocol):
+    def parse_webhook(self, fields: dict, attachments: list[EmailAttachment]) -> InboundEmail: ...
+    # fields: the decoded body of the provider's POST; attachments: the files that came with it
+
+
+@runtime_checkable
+class WeatherWarningProvider(Protocol):
+    def fetch_warnings(self) -> list[WeatherWarningItem]: ...

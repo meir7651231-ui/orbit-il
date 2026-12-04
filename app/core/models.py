@@ -852,6 +852,196 @@ class Job(Base):
     error: Mapped[str | None] = mapped_column(Text)
 
 
+# ----------------------------------------------------------------------------
+# ADDITIONS (package 10, migrations 0007 and 0008; docs/changes.md, docs/wp10-handoff.md)
+# Status-like columns are plain strings validated in Python (app.intake, app.foresight).
+# These tables are not __audited__: every decision on them is written with audit.record().
+# ----------------------------------------------------------------------------
+class MailAddress(Base):
+    """The inbound e-mail address of a building: <token>@<INBOUND_EMAIL_DOMAIN>."""
+    __tablename__ = "mail_addresses"
+
+    building_id: Mapped[int] = mapped_column(ForeignKey("buildings.id"), unique=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+
+
+class MailSender(Base):
+    """A sender (address) or sending domain ("@example.co.il") that the owner or the committee
+    approved for ONE building. Only mail from these is processed automatically."""
+    __tablename__ = "mail_senders"
+    __table_args__ = (UniqueConstraint("building_id", "pattern"),)
+
+    building_id: Mapped[int] = _fk("buildings.id")
+    pattern: Mapped[str] = mapped_column(String(200))             # lower case: "bills@example.co.il" or "@example.co.il"
+    label: Mapped[str | None] = mapped_column(String(200))
+    utility: Mapped[str | None] = mapped_column(String(20))       # app.intake.UTILITIES
+    vendor_id: Mapped[int | None] = _fk("vendors.id", nullable=True)
+    approved_by_person_id: Mapped[int | None] = _fk("persons.id", nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+
+
+class MailMessage(Base):
+    """One received e-mail. The original is kept as a file; nothing in it is ever executed."""
+    __tablename__ = "mail_messages"
+    __table_args__ = (UniqueConstraint("building_id", "provider_message_id"),)
+
+    building_id: Mapped[int] = _fk("buildings.id")
+    provider_message_id: Mapped[str] = mapped_column(String(300))
+    recipient: Mapped[str] = mapped_column(String(300))
+    envelope_sender: Mapped[str | None] = mapped_column(String(300))
+    from_address: Mapped[str | None] = mapped_column(String(300))
+    from_name: Mapped[str | None] = mapped_column(String(300))
+    subject: Mapped[str | None] = mapped_column(String(500))
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    original_file_path: Mapped[str | None] = mapped_column(String(500))
+    # received | quarantined | needs_review | processed | rejected
+    status: Mapped[str] = mapped_column(String(20), default="received", index=True)
+    kind: Mapped[str | None] = mapped_column(String(20))          # bill | notice | other
+    reason: Mapped[str | None] = mapped_column(Text)              # Hebrew: why it waits for a person
+    auth_json: Mapped[dict | None] = mapped_column(JSON)
+    decided_by_person_id: Mapped[int | None] = _fk("persons.id", nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class MailAttachment(Base):
+    __tablename__ = "mail_attachments"
+
+    message_id: Mapped[int] = _fk("mail_messages.id")
+    building_id: Mapped[int] = _fk("buildings.id")
+    filename: Mapped[str] = mapped_column(String(300))
+    content_type: Mapped[str | None] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    file_path: Mapped[str | None] = mapped_column(String(500))    # None: the file was refused and not stored
+    refused_reason: Mapped[str | None] = mapped_column(String(300))
+
+
+class UtilityBill(Base):
+    """A bill read out of an e-mail. It becomes an expense (app.billing.expenses) only when
+    confirmed; the row keeps the link to the source file and the confidence of the reading."""
+    __tablename__ = "utility_bills"
+
+    building_id: Mapped[int] = _fk("buildings.id")
+    message_id: Mapped[int | None] = _fk("mail_messages.id", nullable=True)
+    attachment_id: Mapped[int | None] = _fk("mail_attachments.id", nullable=True)
+    source_file_path: Mapped[str | None] = mapped_column(String(500))
+    file_sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    utility: Mapped[str] = mapped_column(String(20), default="other", index=True)
+    supplier_name: Mapped[str | None] = mapped_column(String(200))
+    vendor_id: Mapped[int | None] = _fk("vendors.id", nullable=True)
+    document_number: Mapped[str | None] = mapped_column(String(60))
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    amount_agorot: Mapped[int | None] = mapped_column(Integer)            # including VAT
+    amount_net_agorot: Mapped[int | None] = mapped_column(Integer)        # before VAT
+    vat_agorot: Mapped[int | None] = mapped_column(Integer)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    issue_date: Mapped[date | None] = mapped_column(Date)
+    consumption_milli: Mapped[int | None] = mapped_column(Integer)        # thousandths of the unit
+    consumption_unit: Mapped[str | None] = mapped_column(String(10))      # kwh | m3
+    meter_number: Mapped[str | None] = mapped_column(String(60))
+    contract_number: Mapped[str | None] = mapped_column(String(60))
+    confidence: Mapped[int] = mapped_column(Integer, default=0)           # 0-100
+    method: Mapped[str | None] = mapped_column(String(40))                # parser name | "llm" | "manual"
+    issues_json: Mapped[list | None] = mapped_column(JSON)                # Hebrew sentences: why a person must look
+    anomaly_json: Mapped[dict | None] = mapped_column(JSON)
+    # pending_review | confirmed | rejected | duplicate
+    status: Mapped[str] = mapped_column(String(20), default="pending_review", index=True)
+    expense_id: Mapped[int | None] = _fk("expenses.id", nullable=True)
+    confirmed_by_person_id: Mapped[int | None] = _fk("persons.id", nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class UtilityNotice(Base):
+    """A notice from a supplier that is not a bill: abnormal consumption, a planned outage."""
+    __tablename__ = "utility_notices"
+
+    building_id: Mapped[int] = _fk("buildings.id")
+    message_id: Mapped[int | None] = _fk("mail_messages.id", nullable=True)
+    utility: Mapped[str] = mapped_column(String(20), default="other")
+    notice_type: Mapped[str] = mapped_column(String(30))          # abnormal_consumption | planned_outage | other
+    summary: Mapped[str | None] = mapped_column(Text)
+    event_date: Mapped[date | None] = mapped_column(Date)
+    ticket_id: Mapped[int | None] = _fk("tickets.id", nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="open")       # open | handled
+
+
+class WeatherSetting(Base):
+    """A building's storm-preparation settings. No row = defaults (app.foresight.weather)."""
+    __tablename__ = "weather_settings"
+
+    building_id: Mapped[int] = mapped_column(ForeignKey("buildings.id"), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    areas_json: Mapped[list | None] = mapped_column(JSON)         # the owner's correction; None = from the city
+    min_level: Mapped[str] = mapped_column(String(10), default="orange")
+    notify_residents: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    tasks_json: Mapped[dict | None] = mapped_column(JSON)         # task key -> {"enabled": bool, "trade": str}
+
+
+class WeatherWarning(Base):
+    """One official warning as the feed carried it (not tied to a building)."""
+    __tablename__ = "weather_warnings"
+
+    external_id: Mapped[str] = mapped_column(String(100), unique=True)
+    source: Mapped[str] = mapped_column(String(20), default="ims")
+    hazard: Mapped[str] = mapped_column(String(20), index=True)
+    level: Mapped[str] = mapped_column(String(10))
+    advance: Mapped[bool] = mapped_column(Boolean, default=True)
+    title: Mapped[str | None] = mapped_column(String(300))
+    text: Mapped[str | None] = mapped_column(Text)
+    areas_json: Mapped[list | None] = mapped_column(JSON)
+    starts_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class WeatherRun(Base):
+    """The preparation checklist ran for this building, hazard and day. Unique: once per warning."""
+    __tablename__ = "weather_runs"
+    __table_args__ = (UniqueConstraint("building_id", "hazard", "event_date"),)
+
+    building_id: Mapped[int] = _fk("buildings.id")
+    hazard: Mapped[str] = mapped_column(String(20))
+    event_date: Mapped[date] = mapped_column(Date)
+    level: Mapped[str] = mapped_column(String(10))
+    warning_id: Mapped[int | None] = _fk("weather_warnings.id", nullable=True)
+    ticket_ids_json: Mapped[list | None] = mapped_column(JSON)
+    summary: Mapped[str | None] = mapped_column(Text)
+
+
+class BuildingInspection(Base):
+    """A periodic inspection of one building (catalogue: app.foresight.inspections.CATALOGUE).
+    last_done_on is only ever a date a person entered; with no date the status is "unknown"."""
+    __tablename__ = "building_inspections"
+    __table_args__ = (UniqueConstraint("building_id", "type_key"),)
+
+    building_id: Mapped[int] = _fk("buildings.id")
+    type_key: Mapped[str] = mapped_column(String(40))
+    applicable: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    interval_months: Mapped[int | None] = mapped_column(Integer)          # None = the catalogue's default
+    vendor_id: Mapped[int | None] = _fk("vendors.id", nullable=True)
+    recurring_task_id: Mapped[int | None] = _fk("recurring_tasks.id", nullable=True)
+    last_done_on: Mapped[date | None] = mapped_column(Date)
+    next_due: Mapped[date | None] = mapped_column(Date)
+    certificate_file_path: Mapped[str | None] = mapped_column(String(500))
+    awaiting_certificate_ticket_id: Mapped[int | None] = _fk("tickets.id", nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class InspectionRecord(Base):
+    """History: every inspection date a person entered, with its certificate."""
+    __tablename__ = "inspection_records"
+
+    inspection_id: Mapped[int] = _fk("building_inspections.id")
+    building_id: Mapped[int] = _fk("buildings.id")
+    done_on: Mapped[date] = mapped_column(Date)
+    certificate_file_path: Mapped[str | None] = mapped_column(String(500))
+    ticket_id: Mapped[int | None] = _fk("tickets.id", nullable=True)
+    recorded_by_person_id: Mapped[int | None] = _fk("persons.id", nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
 def _coerce_enums_on_assignment() -> None:
     """Assigning a plain string to an enum column (unit.role = "owner") stores the enum
     member right away, so code can always rely on `.value` and on identity checks, and

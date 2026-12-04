@@ -1740,6 +1740,92 @@
    ],
    "params_missing_from_sender": [],
    "note": "package 8."
+  },
+  {
+   "name": "committee_building_notice",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "עדכון לנציגות על הבניין: דואר שממתין לבדיקה, חשבון חריג, הכנה לקראת מזג אוויר, לוח הבדיקות התקופתיות (חבילה 10)",
+   "sent_by": "package 10",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nעדכון על הבניין ב{{building_address}}: {{notice_text}}\nהפרטים בלוח הבקרה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "notice_text",
+        "example": "בדיקת בודק מוסמך למעלית: לפי התאריך שהוזן, הבדיקה הבאה אמורה להתבצע עד 1.6.2027"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "notice_text",
+    "recipient_name"
+   ],
+   "params_missing_from_sender": [],
+   "note": "תבנית כללית עם משתנה טקסט אחד; ייתכן ש-Meta תדרוש לפצל אותה לפי נושא. נשלחת בחלון השליחה הרגיל, לעולם לא כחירום."
+  },
+  {
+   "name": "vendor_inspection_reminder",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "תזכורת לבעל מקצוע על בדיקה תקופתית שמתקרבת, ובקשה לשלוח את אישור הבדיקה (חבילה 10)",
+   "sent_by": "package 10",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nלגבי הבניין ב{{building_address}}: {{reminder_text}}\nתודה,\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12, רעננה"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "מעליות הצפון"
+       },
+       {
+        "param_name": "reminder_text",
+        "example": "תזכורת: בדיקת בודק מוסמך למעלית אמורה להתבצע עד 1.6.2027. נשמח לתאם מועד"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "reminder_text",
+    "vendor_name"
+   ],
+   "params_missing_from_sender": [],
+   "note": "הודעה תפעולית לספק (essential). נשלחת בחלון השליחה הרגיל."
   }
  ],
  "authentication_templates": [
