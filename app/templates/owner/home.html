@@ -1,29 +1,44 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
-<div class="page-head"><div><h1>שלום {{ user.full_name }}</h1><p>כאן רואים את הכרטסת של הדירה שלך ואת הדוחות של הבניין.</p></div></div>
-<div class="grid">
+<div class="ad-hello"><h1>שלום {{ user.full_name }}</h1><p>כאן רואים את הכרטסת של הדירה שלך ואת הדוחות של הבניין.</p></div>
+<div class="ad-units ad-rise{% if units|length > 1 %} many{% endif %}">
   {% for u in units %}
-  <section class="card tile">
-    <span class="label">{{ u.building.name }}, דירה {{ u.unit.number }}</span>
-    <span class="value">{{ ui.balance(u.balance) }}</span>
-    <a class="more" href="/owner/units/{{ u.unit.id }}">לכרטסת המלאה</a>
+  <section class="card ad-balance{% if u.balance > 0 %} debt{% endif %}" aria-labelledby="unit-{{ u.unit.id }}">
+    <span class="ad-balance-l" id="unit-{{ u.unit.id }}">{{ ad.icon('home', 'sm') }}{{ u.building.name }}, דירה {{ u.unit.number }}</span>
+    {% if u.balance > 0 %}
+    <span class="ad-balance-v" data-ad-count>{{ u.balance|ils }} <small>₪</small></span>
+    <p class="ad-balance-s">{{ ui.chip('bad', 'חוב') }} זה הסכום שנשאר לתשלום.</p>
+    <p class="ad-balance-n">משלמים דרך הקישור שנשלח אליך בוואטסאפ, או בהעברה לחשבון הבניין. אם שילמת בימים האחרונים, ייתכן שהתשלום עוד לא נרשם.</p>
+    {% elif u.balance < 0 %}
+    <span class="ad-balance-v">{{ (-u.balance)|ils }} <small>₪</small></span>
+    <p class="ad-balance-s">{{ ui.chip('info', 'זכות') }} שילמת יותר ממה שחויבת. הסכום יקוזז מהחיוב הבא.</p>
+    {% else %}
+    <span class="ad-balance-v">0.00 <small>₪</small></span>
+    <p class="ad-balance-s good">{{ ui.chip('good', 'מאוזן') }} הכול שולם. אין מה לעשות.</p>
+    {% endif %}
+    <div class="actions"><a class="btn{% if u.balance <= 0 %} secondary{% endif %}" href="/owner/units/{{ u.unit.id }}">לכרטסת המלאה{{ ad.icon('go') }}</a></div>
   </section>
   {% endfor %}
 </div>
-<section class="card" aria-labelledby="r-h">
-  <h2 id="r-h">הדוחות החודשיים של הבניין</h2>
+
+<div class="ad-section"><h2 id="r-h">הדוחות החודשיים של הבניין</h2></div>
+<section class="card ad-files" aria-labelledby="r-h">
   {% if reports %}
-  <ul class="items">{% for r in reports %}<li class="row"><span class="grow">{{ buildings[r.building_id].name }}, {{ r.period|period }}</span><a href="/owner/reports/{{ r.id }}.pdf">הורדת הדוח</a></li>{% endfor %}</ul>
-  {% else %}<p class="empty">עוד לא נשלחו דוחות.</p>{% endif %}
-  <p class="muted">בדוחות לבעלי הדירות החוב של הבניין מוצג כסכום כולל, בלי שמות ובלי מספרי דירות.</p>
+  <ul class="ad-rows">{% for r in reports %}<li><a class="ad-row" href="/owner/reports/{{ r.id }}.pdf">{{ ad.badge('doc', 'info') }}
+    <span class="ad-row-t"><strong>{{ buildings[r.building_id].name }}, {{ r.period|period }}</strong><span>הכנסות, הוצאות ומצב הקופה של הבניין</span></span>
+    <span class="ad-row-e">הורדת הדוח{{ ad.icon('download') }}</span></a></li>{% endfor %}</ul>
+  {% else %}{{ ad.calm('doc', 'עוד לא נשלחו דוחות.', 'בכל חודש נשלח דוח על ההכנסות וההוצאות של הבניין. הוא יופיע כאן.', 'plain') }}{% endif %}
 </section>
+<p class="ad-small">בדוחות לבעלי הדירות החוב של הבניין מוצג כסכום כולל, בלי שמות ובלי מספרי דירות.</p>
+
+<div class="ad-section"><h2 id="h-h">דין וחשבון כספי חצי שנתי</h2></div>
 <section class="card" aria-labelledby="h-h">
-  <h2 id="h-h">דין וחשבון כספי חצי שנתי</h2>
-  <form class="inline" method="get" action="/owner/units/{{ units[0].unit.id }}/half-year.pdf">
+  <form class="ad-half" method="get" action="/owner/units/{{ units[0].unit.id }}/half-year.pdf">
     <div class="field"><label for="hy">שנה</label><select id="hy" name="year"><option value="{{ half_year }}">{{ half_year }}</option><option value="{{ half_year - 1 }}">{{ half_year - 1 }}</option></select></div>
     <div class="field"><label for="hh">חציון</label><select id="hh" name="half"><option value="1"{% if half == 1 %} selected{% endif %}>ינואר עד יוני</option><option value="2"{% if half == 2 %} selected{% endif %}>יולי עד דצמבר</option></select></div>
-    <button class="btn secondary" type="submit">הפקה</button></form>
+    <button class="btn secondary" type="submit">{{ ad.icon('download') }}הפקה</button></form>
   <p class="muted">לעיון בפנקס, בחשבוניות ובקבלות של הבית אפשר לפנות לנציגות. החשבוניות מקושרות מתוך הדוחות החודשיים.</p>
 </section>
 {% endblock %}

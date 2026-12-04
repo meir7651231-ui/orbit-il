@@ -1,35 +1,143 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
-<div class="page-head"><div><h1>כל הבניינים</h1><p>{{ rows|length|count_he("בניין אחד", "בניינים") }}</p></div>
-  <a class="btn secondary" href="/admin/buildings/new">בניין חדש</a></div>
+{# ---- what needs the owner now: built from the same lists the other screens show ---- #}
+{% set ns = namespace(n=0, escalated=0, to_activate=0, active=0, units=0) %}
+{% for r in rows %}
+  {% if r.escalated %}{% set ns.escalated = ns.escalated + r.escalated %}{% endif %}
+  {% if r.building.status.value == 'onboarding' %}{% set ns.to_activate = ns.to_activate + 1 %}{% endif %}
+  {% if r.collection is defined %}{% set ns.active = ns.active + 1 %}{% set ns.units = ns.units + (r.building.units_count or 0) %}{% endif %}
+{% endfor %}
+{% set waiting_people = handoff_rows|selectattr('status', 'equalto', 'pending')|list %}
+{% set in_care = handoff_rows|selectattr('status', 'equalto', 'taken')|list %}
+{% set ns.n = waiting_people|length + in_care|length + (1 if ns.escalated else 0) + waiting_reports|length + (1 if problems else 0) + (1 if new_leads else 0) + ns.to_activate %}
+
+<div class="page-head"><div><span class="ad-eyebrow">שלום {{ user.full_name }}</span><h1>כל הבניינים</h1><p>{{ rows|length|count_he("בניין אחד", "בניינים") }}</p></div>
+  <a class="btn secondary" href="/admin/buildings/new">{{ ad.icon('plus') }}בניין חדש</a></div>
+
+<div class="ad-rise">
+{% if ns.n %}
+<section class="card ad-now" aria-labelledby="now-h">
+  <div class="ad-h"><h2 id="now-h">מה מחכה לך עכשיו</h2><span class="ad-count" aria-label="{{ ns.n|count_he('דבר אחד', 'דברים') }}">{{ ns.n }}</span></div>
+  <ul class="ad-rows">
+    {% for h in waiting_people %}
+    <li><a class="ad-row" href="/admin/handoff/{{ h.conversation_id }}">{{ ad.badge('chat', 'bad') }}
+      <span class="ad-row-t"><strong>{{ h.person_name or 'מספר לא מוכר' }} מחכה לתשובה ממך</strong>
+        <span>{{ h.summary or (h.topic|handoff_topic) }}</span></span>
+      <span class="ad-row-e">לענות{{ ad.icon('go') }}</span></a></li>
+    {% endfor %}
+    {% for r in rows if r.escalated %}
+    <li><a class="ad-row" href="/dashboard/{{ r.building.id }}/tickets">{{ ad.badge('wrench', 'bad') }}
+      <span class="ad-row-t"><strong>{{ r.escalated|count_he('קריאת שירות אחת הועברה', 'קריאות שירות הועברו') }} אליך</strong>
+        <span>{{ r.building.name }}. המערכת לא הצליחה לסגור אותן לבד.</span></span>
+      <span class="ad-row-e">לקריאות{{ ad.icon('go') }}</span></a></li>
+    {% endfor %}
+    {% for rep in waiting_reports %}
+    <li><a class="ad-row" href="/admin/reports">{{ ad.badge('doc', 'warn') }}
+      <span class="ad-row-t"><strong>דוח חודשי מחכה שתקרא ותאשר</strong>
+        <span>{{ rows|selectattr('building.id', 'equalto', rep.building_id)|map(attribute='building.name')|first }}, {{ rep.period|period }}. הוא לא יישלח לפני האישור שלך.</span></span>
+      <span class="ad-row-e">לבדיקה{{ ad.icon('go') }}</span></a></li>
+    {% endfor %}
+    {% if problems %}
+    <li><a class="ad-row" href="/admin/jobs">{{ ad.badge('alert', 'warn') }}
+      <span class="ad-row-t"><strong>{{ problems|count_he('משהו אחד נתקע', 'דברים נתקעו') }} בעבודה האוטומטית</strong>
+        <span>בדף מוסבר מה קרה, על מה זה משפיע ומה לעשות.</span></span>
+      <span class="ad-row-e">לבדוק{{ ad.icon('go') }}</span></a></li>
+    {% endif %}
+    {% if new_leads %}
+    <li><a class="ad-row" href="/admin/leads">{{ ad.badge('lead', 'info') }}
+      <span class="ad-row-t"><strong>{{ new_leads|length|count_he('ליד חדש אחד', 'לידים חדשים') }}: כדאי לחזור אליהם</strong>
+        <span>{% for l in new_leads[:3] %}{{ l.contact_name }}{% if l.units_count %} ({{ l.units_count }} דירות){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if new_leads|length > 3 %} ועוד{% endif %}</span></span>
+      <span class="ad-row-e">ללידים{{ ad.icon('go') }}</span></a></li>
+    {% endif %}
+    {% for r in rows if r.building.status.value == 'onboarding' %}
+    <li><a class="ad-row" href="/admin/buildings/{{ r.building.id }}/activate">{{ ad.badge('building', 'info') }}
+      <span class="ad-row-t"><strong>{{ r.building.name }} מחכה להפעלה</strong>
+        <span>הבניין בקליטה. אחרי ההפעלה מתחילים חיובים ומענה לדיירים.</span></span>
+      <span class="ad-row-e">להפעלה{{ ad.icon('go') }}</span></a></li>
+    {% endfor %}
+    {% for h in in_care %}
+    <li><a class="ad-row" href="/admin/handoff/{{ h.conversation_id }}">{{ ad.badge('chat', 'info') }}
+      <span class="ad-row-t"><strong>שיחה פתוחה אצלך: {{ h.person_name or 'מספר לא מוכר' }}</strong>
+        <span>העוזר האוטומטי שותק בשיחה עד שתחזיר אותה אליו.</span></span>
+      <span class="ad-row-e">לשיחה{{ ad.icon('go') }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<section class="card ad-now clear" aria-labelledby="now-h">
+  <h2 class="sr-only" id="now-h">מה מחכה לך עכשיו</h2>
+  {{ ad.calm('check', 'שום דבר לא מחכה לך', 'אין פניות, אין דוחות לבדיקה ואין תקלות. המערכת עובדת לבד, ונודיע לך בוואטסאפ כשיהיה צורך בך.') }}
+</section>
+{% endif %}
+
+{% if rows %}
+<div class="ad-kpis" role="group" aria-label="החברה במבט אחד">
+  <div class="ad-kpi main"><span class="ad-kpi-l">הכנסה חודשית מדמי ניהול</span>
+    <span class="ad-kpi-v num" data-ad-count>{{ income_agorot|ils }} <small>₪</small></span>
+    <span class="ad-kpi-n">{{ period|period }}, כולל מע"מ. בניין בחודש חינם אינו נספר.</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-l">בניינים פעילים</span><span class="ad-kpi-v num">{{ ns.active }}</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-l">דירות בניהול</span><span class="ad-kpi-v num">{{ ns.units }}</span></div>
+</div>
+{% endif %}
+</div>
+
+<div class="ad-section"><h2>הבניינים</h2></div>
+<div class="ad-bgrid{% if rows|length > 1 %} many{% endif %}">
 {% for r in rows %}
 {% set b = r.building %}
-<section class="card" aria-labelledby="b-{{ b.id }}">
-  <div class="card-head"><h2 id="b-{{ b.id }}"><a href="/dashboard/{{ b.id }}">{{ b.name }}</a></h2>
-    <span>{{ ui.chip('good' if b.status.value == 'active' else ('warn' if b.status.value in ('onboarding', 'offboarding') else 'plain'), b.status|building_status) }} <span class="muted">{{ b.address }}, {{ b.city }} · {{ b.units_count }} דירות</span></span></div>
+{% set status_kind = 'good' if b.status.value == 'active' else ('warn' if b.status.value in ('onboarding', 'offboarding') else 'plain') %}
+<section class="card ad-b{% if r.collection is not defined %} idle{% endif %}" aria-labelledby="b-{{ b.id }}">
+  <div class="ad-b-head">
+    <div><h2 id="b-{{ b.id }}"><a href="/dashboard/{{ b.id }}">{{ b.name }}{{ ad.icon('go') }}</a></h2>
+      <p>{{ b.address }}, {{ b.city }} · {{ b.units_count }} דירות</p></div>
+    {{ ui.chip(status_kind, b.status|building_status) }}
+  </div>
   {% if r.collection is defined %}
-  <dl class="facts">
-    <dt>גבייה, {{ r.collection.period|period }}</dt><dd>{{ r.collection.rate_text }} · חוב בפיגור {{ ui.money(r.collection.total_debt_agorot) }} ({{ r.collection.units_in_debt|count_he("דירה אחת", "דירות") }})</dd>
-    <dt>יתרת הבנק</dt><dd>{{ ui.money(r.bank_balance) }}</dd>
-    <dt>קריאות</dt><dd>{{ r.tickets_open }} פתוחות{% if r.tickets_overdue %} {{ ui.chip('bad', r.tickets_overdue ~ ' חורגות מהיעד') }}{% endif %}{% if r.escalated %} {{ ui.chip('warn', r.escalated ~ ' ממתינות לך') }}{% endif %}</dd>
-    <dt>דף בנק</dt><dd>{% if r.statement.reminder %}{{ ui.chip('warn', 'לא הועלה ' ~ (r.statement.days_since ~ ' ימים' if r.statement.last_upload_at else 'אף פעם')) }}{% else %}הועלה {{ r.statement.last_upload_at|d }}{% endif %}{% if r.unmatched %} · {{ r.unmatched }} תנועות לא מזוהות{% endif %}</dd>
-    {% if r.blocked %}<dt>סגירת חודש</dt><dd>{{ ui.chip('bad', r.blocked|count_he('חודש חסום אחד', 'חודשים חסומים')) }} <a href="/dashboard/{{ b.id }}/reports">לפערים</a></dd>{% endif %}
-  </dl>
-  {% else %}<p class="muted">{% if b.status.value == 'closed' %}הבניין סגור.{% else %}הבניין עדיין אינו פעיל; נתוני גבייה וקריאות יופיעו אחרי ההפעלה.{% endif %}</p>{% endif %}
-  <div class="actions">
+  {% set c = r.collection %}
+  {% set pct = c.rate_bp // 100 %}
+  <div class="ad-b-body">
+    <div class="ad-b-ring" title="גבייה {{ c.rate_text }}">{{ ad.ring(pct if pct <= 100 else 100, 'good' if pct >= 90 else ('warn' if pct >= 70 else 'bad'), pct ~ '%') }}
+      <span class="ad-ring-cap">גבייה, {{ c.period|period }}<span class="sr-only"> {{ c.rate_text }}</span></span></div>
+    <dl class="ad-metrics">
+      <div><dt>חוב בפיגור</dt><dd class="{{ 'bad' if c.total_debt_agorot > 0 else 'good' }}">{{ ui.money(c.total_debt_agorot) }}<small>{% if c.units_in_debt %}{{ c.units_in_debt|count_he("דירה אחת", "דירות") }}{% else %}אין חייבים{% endif %}</small></dd></div>
+      <div><dt>קריאות</dt><dd>{{ r.tickets_open }} פתוחות<small>{% if r.tickets_overdue %}{{ r.tickets_overdue }} חורגות מהיעד{% else %}כולן בזמן{% endif %}</small></dd></div>
+      <div><dt>יתרת הבנק</dt><dd>{{ ui.money(r.bank_balance) }}<small>{% if r.fee_agorot is not none %}דמי ניהול: {{ ui.money(r.fee_agorot) }}{% endif %}</small></dd></div>
+    </dl>
+  </div>
+  <div class="ad-flags">
+    {% if r.escalated %}<a class="chip warn" href="/dashboard/{{ b.id }}/tickets">{{ r.escalated }} ממתינות לך</a>{% endif %}
+    {% if r.tickets_overdue %}{{ ui.chip('bad', r.tickets_overdue ~ ' חורגות מהיעד') }}{% endif %}
+    {% if r.blocked %}<span>{{ ui.chip('bad', r.blocked|count_he('חודש חסום אחד', 'חודשים חסומים')) }} <a href="/dashboard/{{ b.id }}/reports">לפערים</a></span>{% endif %}
+    <span class="ad-small">דף בנק: {% if r.statement.reminder %}{{ ui.chip('warn', 'לא הועלה ' ~ (r.statement.days_since ~ ' ימים' if r.statement.last_upload_at else 'אף פעם')) }}{% else %}הועלה {{ r.statement.last_upload_at|d }}{% endif %}{% if r.unmatched %} · {{ r.unmatched }} תנועות לא מזוהות{% endif %}</span>
+  </div>
+  {% else %}
+  <div class="ad-b-body"><p class="muted">{% if b.status.value == 'closed' %}הבניין סגור.{% else %}הבניין עדיין אינו פעיל; נתוני גבייה וקריאות יופיעו אחרי ההפעלה.{% endif %}</p></div>
+  {% endif %}
+  <div class="ad-b-foot">
+    {% if b.status.value in ('onboarding', 'lead') %}<a class="btn small" href="/admin/buildings/{{ b.id }}/activate">הפעלה</a>{% endif %}
     <a class="btn secondary small" href="/admin/buildings/{{ b.id }}">פרטים והגדרות</a>
     <a class="btn secondary small" href="/admin/buildings/{{ b.id }}/committee">נציגות</a>
     <a class="btn secondary small" href="/admin/buildings/{{ b.id }}/vendors">ספקים וכוננים</a>
-    {% if b.status.value in ('onboarding', 'lead') %}<a class="btn small" href="/admin/buildings/{{ b.id }}/activate">הפעלה</a>{% endif %}
     {% if b.status.value == 'offboarding' %}<a class="btn secondary small" href="/admin/buildings/{{ b.id }}/offboarding">סיום התקשרות</a>{% endif %}
   </div>
 </section>
-{% else %}<div class="card"><p class="empty">עוד אין בניינים במערכת.</p></div>{% endfor %}
-<details class="more"><summary>קליטת בניין חדש מקובץ אקסל</summary><div class="body">
-  <p class="muted">אפשר גם <a href="/admin/buildings/new">ליצור בניין ידנית</a> ולקלוט את הקובץ אחר כך.</p>
-  <p class="muted">הנציגות ממלאת את <a href="/static/building-template.xlsx">תבנית האקסל</a>: דירות, בעלים, שוכרים, דמי ועד ויתרות. אם יש בקובץ שגיאה אחת, דבר לא נשמר, והשגיאות מוצגות לתיקון.</p>
-  <form method="post" action="/admin/buildings/import-file" enctype="multipart/form-data">{{ ui.csrf() }}
-    <div class="field"><label for="imp">קובץ הבניין <span class="hint">xlsx</span></label><input id="imp" name="file" type="file" accept=".xlsx" required></div>
-    <button class="btn" type="submit">בדיקה וקליטה</button></form></div></details>
+{% else %}
+<section class="card">{{ ad.calm('building', 'עוד אין בניינים במערכת.', 'מוסיפים את הבניין הראשון ידנית או מקובץ אקסל שהנציגות מילאה.', 'info') }}</section>
+{% endfor %}
+</div>
+
+<section class="card ad-add" aria-labelledby="add-h">
+  <h2 id="add-h">הוספת בניין</h2>
+  <div class="ad-add-row">
+    <a class="ad-opt" href="/admin/buildings/new">{{ ad.badge('plus', 'info') }}<span class="ad-row-t"><strong>בניין חדש</strong><span>ממלאים את הפרטים כאן, ואת הדירות מוסיפים אחר כך.</span></span></a>
+    <details class="ad-opt-d"><summary>{{ ad.badge('upload', 'info') }}<span class="ad-row-t"><strong>קליטת בניין חדש מקובץ אקסל</strong><span>הנציגות ממלאת תבנית, והמערכת קולטת הכול בבת אחת.</span></span></summary><div class="body">
+      <p class="muted">אפשר גם <a href="/admin/buildings/new">ליצור בניין ידנית</a> ולקלוט את הקובץ אחר כך.</p>
+      <p class="muted">הנציגות ממלאת את <a href="/static/building-template.xlsx">תבנית האקסל</a>: דירות, בעלים, שוכרים, דמי ועד ויתרות. אם יש בקובץ שגיאה אחת, דבר לא נשמר, והשגיאות מוצגות לתיקון.</p>
+      <form method="post" action="/admin/buildings/import-file" enctype="multipart/form-data">{{ ui.csrf() }}
+        <div class="field"><label for="imp">קובץ הבניין <span class="hint">xlsx</span></label><input id="imp" name="file" type="file" accept=".xlsx" required></div>
+        <button class="btn" type="submit">בדיקה וקליטה</button></form></div></details>
+  </div>
+</section>
 {% endblock %}

@@ -1,30 +1,34 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
 <div class="page-head"><div><h1>משתמשים</h1><p>מי שיכול להיכנס ללוח הבקרה. חבר נציגות ובעל דירה נרשמים לבד בכניסה הראשונה שלהם.</p></div></div>
-<section class="card">
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>שם</th><th>תפקיד</th><th>טלפון</th><th>כניסה אחרונה</th><th>מצב</th><th></th></tr></thead>
-    <tbody>
-    {% for u in rows %}
-    <tr>
-      <td class="lead" data-label="שם">{{ u.person.full_name }}</td>
-      <td data-label="תפקיד">{{ u.role|user_role }}</td>
-      <td class="num" data-label="טלפון">{{ u.person.phone_e164|phone }}</td>
-      <td data-label="כניסה אחרונה">{{ u.last_login_at|dt }}</td>
-      <td data-label="מצב">{{ ui.chip('good' if u.active else 'plain', 'פעיל' if u.active else 'מושבת') }}</td>
-      <td class="full">{% if u.id != user.user_id %}<div class="actions">
+{% for role in ('admin', 'committee', 'owner_viewer') %}
+{% set group = rows|selectattr('role.value', 'equalto', role)|list %}
+{% if group %}
+<div class="ad-section"><h2 id="u-{{ role }}">{{ {'admin': 'מנהלי החברה', 'committee': 'חברי נציגות', 'owner_viewer': 'בעלי דירות'}[role] }}</h2><span class="ad-count calm">{{ group|length }}</span></div>
+<section class="card" aria-labelledby="u-{{ role }}">
+  <ul class="ad-users">
+    {% for u in group %}
+    <li><div class="ad-user{% if not u.active %} off{% endif %}">
+      {{ ad.avatar(u.person.full_name, 'info' if role == 'admin' else '') }}
+      <div class="ad-user-t"><strong>{{ u.person.full_name }} {{ ui.chip('good' if u.active else 'plain', 'פעיל' if u.active else 'מושבת') }}</strong>
+        <span>{{ u.role|user_role }} · <span class="num">{{ u.person.phone_e164|phone }}</span></span>
+        <span>{% if u.last_login_at %}כניסה אחרונה: {{ u.last_login_at|dt }}{% else %}עוד לא נכנס/ה{% endif %}</span></div>
+      {% if u.id != user.user_id %}<div class="actions">
         {% if u.active %}
         <form method="post" action="/admin/users/{{ u.id }}/revoke">{{ ui.csrf() }}<button class="btn secondary small" type="submit">ניתוק הכניסות הפתוחות</button></form>
         <form method="post" action="/admin/users/{{ u.id }}/deactivate">{{ ui.csrf() }}<button class="btn danger small" type="submit">השבתה</button></form>
         {% else %}
         <form method="post" action="/admin/users/{{ u.id }}/activate">{{ ui.csrf() }}<button class="btn secondary small" type="submit">הפעלה מחדש</button></form>
-        {% endif %}</div>{% else %}<span class="muted">המשתמש שלך</span>{% endif %}</td>
-    </tr>
+        {% endif %}</div>{% else %}<span class="chip plain">המשתמש שלך</span>{% endif %}
+    </div></li>
     {% endfor %}
-    </tbody>
-  </table>
-  </div>
+  </ul>
 </section>
+{% endif %}
+{% endfor %}
+<details class="ad-fold"><summary>מה ההבדל בין "ניתוק" ל"השבתה"?</summary><div class="body">
+  <p><strong>ניתוק הכניסות הפתוחות</strong>: מוציא את המשתמש מכל המכשירים. הוא יכול להיכנס שוב עם קוד חדש. מתאים כשטלפון אבד.</p>
+  <p><strong>השבתה</strong>: המשתמש לא יכול להיכנס בכלל, עד שמפעילים אותו מחדש. מתאים כשמישהו עזב את הנציגות או מכר את הדירה.</p></div></details>
 {% endblock %}

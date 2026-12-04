@@ -1,8 +1,15 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
+<a class="ad-back" href="/admin">{{ ad.icon('back') }}כל הבניינים</a>
 <div class="page-head"><div><h1>הקובץ לא נקלט</h1><p>נמצאו {{ errors|length }} שגיאות. דבר לא נשמר. אחרי התיקון אפשר להעלות שוב.</p></div></div>
-<section class="card"><h2>שגיאות לתיקון</h2><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></section>
-{% if warnings %}<section class="card"><h2>הערות</h2><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></section>{% endif %}
-<p><a class="btn secondary" href="/admin">חזרה לכל הבניינים</a></p>
+<section class="card ad-health ad-gap">{{ ad.badge('doc', 'bad') }}<div><h2>שום דבר לא נשבר</h2><p>הקובץ נבדק לפני הקליטה, ולכן שום נתון לא נכנס למערכת. מתקנים את השורות שלמטה בקובץ האקסל ומעלים אותו שוב.</p></div></section>
+<section class="card"><h2>שגיאות לתיקון</h2><ol class="ad-errlist">{% for e in errors %}<li><span>{{ e }}</span></li>{% endfor %}</ol></section>
+{% if warnings %}<section class="card"><h2>הערות</h2><p class="ad-small">לא חוסמות את הקליטה, אבל כדאי לבדוק.</p><ol class="ad-errlist warn">{% for w in warnings %}<li><span>{{ w }}</span></li>{% endfor %}</ol></section>{% endif %}
+<section class="card"><h2>העלאה חוזרת אחרי התיקון</h2>
+  <form method="post" action="/admin/buildings/import-file" enctype="multipart/form-data">{{ ui.csrf() }}
+    <div class="field"><label for="imp">קובץ הבניין המתוקן <span class="hint">xlsx</span></label><input id="imp" name="file" type="file" accept=".xlsx" required></div>
+    <div class="actions"><button class="btn" type="submit">{{ ad.icon('upload') }}בדיקה וקליטה</button>
+      <a class="btn secondary" href="/admin">חזרה לכל הבניינים</a></div></form></section>
 {% endblock %}

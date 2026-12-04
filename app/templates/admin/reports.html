@@ -1,26 +1,40 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
 <div class="page-head"><div><h1>דוחות חודשיים</h1><p>בחודשים הראשונים של כל בניין הדוח ממתין לבדיקה שלך לפני שהוא נשלח. אחר כך הוא נשלח לבד.</p></div></div>
-<section class="card" aria-labelledby="w-h">
-  <div class="card-head"><h2 id="w-h">ממתינים לבדיקה</h2><span class="muted">{{ waiting|length }}</span></div>
-  {% if waiting %}
-  <ul class="items">
-    {% for r in waiting %}
-    <li>
-      <strong>{{ building_names.get(r.building_id) }}, {{ r.period|period }}</strong>
-      <p class="actions"><a href="/dashboard/{{ r.building_id }}/reports/{{ r.id }}/committee.pdf">גרסת הנציגות</a><a href="/dashboard/{{ r.building_id }}/reports/{{ r.id }}/residents.pdf">גרסת בעלי הדירות</a></p>
-      <form method="post" action="/admin/reports/{{ r.id }}/send">{{ ui.csrf() }}<button class="btn" type="submit">קראתי, לשלוח לנציגות ולבעלי הדירות</button></form>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="empty">אין דוחות שממתינים לבדיקה.</p>{% endif %}
-</section>
-<section class="card" aria-labelledby="r-h">
-  <h2 id="r-h">הדוחות האחרונים</h2>
+<div class="ad-section"><h2 id="w-h">ממתינים לבדיקה</h2><span class="ad-count{% if not waiting %} calm{% endif %}">{{ waiting|length }}</span></div>
+{% if waiting %}
+<div class="ad-cards ad-rise">
+  {% for r in waiting %}
+  <section class="card ad-review" aria-labelledby="rep-{{ r.id }}">
+    <div class="ad-review-head">{{ ad.badge('doc', 'warn') }}<div><h3 id="rep-{{ r.id }}">{{ building_names.get(r.building_id) }}, {{ r.period|period }}</h3><p>הדוח מוכן ולא נשלח. הוא מחכה שתקרא אותו.</p></div></div>
+    <ol class="ad-steps-n">
+      <li><div><strong>קוראים את שתי הגרסאות</strong>
+        <div class="ad-docs">
+          <a class="ad-doc" href="/dashboard/{{ r.building_id }}/reports/{{ r.id }}/committee.pdf">{{ ad.icon('doc') }}<strong>גרסת הנציגות</strong><span>מלאה, עם שמות החייבים</span></a>
+          <a class="ad-doc" href="/dashboard/{{ r.building_id }}/reports/{{ r.id }}/residents.pdf">{{ ad.icon('doc') }}<strong>גרסת בעלי הדירות</strong><span>בלי שמות ובלי מספרי דירות</span></a>
+        </div></div></li>
+      <li><div><strong>אם הכול נכון, שולחים</strong>
+        <form method="post" action="/admin/reports/{{ r.id }}/send">{{ ui.csrf() }}<button class="btn ad-btn-wide" type="submit">{{ ad.icon('send') }}קראתי, לשלוח לנציגות ולבעלי הדירות</button></form></div></li>
+    </ol>
+    <p class="ad-small">מצאת טעות? לא שולחים. מתקנים את הנתון בבניין עצמו, והדוח מופק מחדש.</p>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card">{{ ad.calm('check', 'אין דוחות שממתינים לבדיקה.', 'כשדוח חדש יהיה מוכן לבדיקה שלך, הוא יופיע כאן.') }}</section>
+{% endif %}
+
+<div class="ad-section"><h2 id="r-h">הדוחות האחרונים</h2></div>
+<section class="card ad-files" aria-labelledby="r-h">
   {% if recent %}
-  <ul class="items">{% for r in recent %}<li class="row"><span class="grow"><a href="/dashboard/{{ r.building_id }}/reports">{{ building_names.get(r.building_id) }}, {{ r.period|period }}</a></span>
-    <span>{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}</span></li>{% endfor %}</ul>
-  {% else %}<p class="empty">עוד לא הופקו דוחות.</p>{% endif %}
+  <ul class="ad-rows">{% for r in recent %}
+    {% set kind = 'good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn') %}
+    <li><a class="ad-row" href="/dashboard/{{ r.building_id }}/reports">{{ ad.badge('doc', kind) }}
+      <span class="ad-row-t"><strong>{{ building_names.get(r.building_id) }}, {{ r.period|period }}</strong>
+        {{ ui.chip(kind, r.status|report_status) }}</span>
+      <span class="ad-row-e quiet">{{ ad.icon('go') }}</span></a></li>{% endfor %}</ul>
+  {% else %}{{ ad.calm('doc', 'עוד לא הופקו דוחות.', 'הדוח הראשון מופק אוטומטית אחרי סגירת החודש הראשון של בניין פעיל.', 'plain') }}{% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,14 @@
+{# Small pieces shared by the owner, unit-owner and entry screens (design pass). #}
+{% macro icon(name, cls='') %}<svg class="ad-i{% if cls %} {{ cls }}{% endif %}" aria-hidden="true" focusable="false"><use href="/static/admin/icons.svg#{{ name }}"></use></svg>{% endmacro %}
+
+{# a round tinted badge with an icon: kind is good / warn / bad / info / plain #}
+{% macro badge(name, kind='plain') %}<span class="ad-ico {{ kind }}">{{ icon(name) }}</span>{% endmacro %}
+
+{# initials in a circle, for people #}
+{% macro avatar(name, kind='') %}<span class="ad-avatar{% if kind %} {{ kind }}{% endif %}" aria-hidden="true">{{ (name or '?')|trim|first }}</span>{% endmacro %}
+
+{# a progress ring: percent is 0..100 (a number), kind colours it, label is the text in the middle #}
+{% macro ring(percent, kind, label) %}<span class="ad-ring {{ kind }}"><svg viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle class="track" cx="18" cy="18" r="15.5" pathLength="100"></circle><circle class="value" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="{{ percent }} 100"></circle></svg><span class="ad-ring-t num">{{ label }}</span></span>{% endmacro %}
+
+{# an empty or all-clear state: icon, a sentence, and a second quieter sentence #}
+{% macro calm(name, title, text='', kind='good', row=False) %}<div class="ad-calm{% if row %} row{% endif %}">{{ badge(name, kind) }}<p class="ad-calm-t">{{ title }}</p>{% if text %}<p class="ad-calm-s">{{ text }}</p>{% endif %}</div>{% endmacro %}

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
+{% import "admin/_ui.html" as ad %}
 {% set title = "בחירת בניין" %}
 {% block content %}
-<div class="page-head"><h1>באיזה בניין?</h1></div>
-<div class="card">
+<div class="page-head"><div>{% if user %}<span class="ad-eyebrow">שלום {{ user.full_name }}</span>{% endif %}<h1>באיזה בניין?</h1>{% if buildings %}<p>בוחרים בניין כדי לראות את הכסף, החייבים והתקלות שלו.</p>{% endif %}</div></div>
+<div class="card ad-choose ad-files">
   {% if buildings %}
-  <ul class="items">
-    {% for b in buildings %}<li><a href="/dashboard/{{ b.id }}"><strong>{{ b.name }}</strong></a> <span class="muted">{{ b.address }}, {{ b.city }}</span></li>{% endfor %}
+  <ul class="ad-rows">
+    {% for b in buildings %}<li><a class="ad-row" href="/dashboard/{{ b.id }}"><span class="ad-mark sm" aria-hidden="true"></span>
+      <span class="ad-row-t"><strong>{{ b.name }}</strong><span>{{ b.address }}, {{ b.city }}</span></span>
+      <span class="ad-row-e quiet">{{ ad.icon('go') }}</span></a></li>{% endfor %}
   </ul>
-  {% else %}<p class="empty">לא רשום בניין שבו את/ה חבר/ת נציגות. אפשר לפנות למנהל החברה.</p>{% endif %}
+  {% else %}{{ ad.calm('building', 'לא מצאנו בניין שרשום על שמך', '', 'plain') }}<p class="empty">לא רשום בניין שבו את/ה חבר/ת נציגות. אפשר לפנות למנהל החברה.</p>{% endif %}
 </div>
 {% endblock %}

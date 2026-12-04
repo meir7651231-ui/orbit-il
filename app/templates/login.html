@@ -5,39 +5,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>כניסה · {{ brand }}</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/css/admin.css">
+<script src="/static/admin/admin.js" defer></script>
 </head>
-<body>
-<main class="center" id="main">
-  <div class="card">
-    <h1>כניסה ל{{ brand }}</h1>
-    {% if flash %}<div class="notice {{ 'bad' if flash[0] == 'err' else 'good' }}" role="status">{{ flash[1] }}</div>{% endif %}
-    {% if error %}<div class="notice bad" role="alert">{{ error }}</div>{% endif %}
-    {% if note %}<div class="notice info" role="status">{{ note }}</div>{% endif %}
-    {% if step == 'code' %}
-    <form method="post" action="/login/verify" autocomplete="off">
-      <input type="hidden" name="login_token" value="{{ login_token }}">
-      <input type="hidden" name="phone" value="{{ phone }}">
-      <input type="hidden" name="next" value="{{ next_url }}">
-      <div class="field">
-        <label for="code">קוד הכניסה <span class="hint">6 ספרות שנשלחו בוואטסאפ למספר {{ phone }}</span></label>
-        <input class="code-input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" required autofocus>
-      </div>
-      <button class="btn" type="submit">כניסה</button>
-    </form>
-    <p class="muted"><a href="/login{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">לא קיבלתי קוד, או מספר אחר</a></p>
-    {% else %}
-    <form method="post" action="/login">
-      <input type="hidden" name="login_token" value="{{ login_token }}">
-      <input type="hidden" name="next" value="{{ next_url }}">
-      <div class="field">
-        <label for="phone">מספר הטלפון הנייד שלך <span class="hint">נשלח אליו קוד חד-פעמי בוואטסאפ</span></label>
-        <input class="ltr" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-1234567" value="{{ phone }}" required autofocus>
-      </div>
-      <button class="btn" type="submit">שלחו לי קוד</button>
-    </form>
-    <p class="muted">הכניסה מיועדת לחברי נציגות ולבעלי דירות בבניינים שבניהול {{ brand }}.</p>
-    {% endif %}
-  </div>
-</main>
+{% import "admin/_ui.html" as ad %}
+<body class="ad-entry-body">
+<div class="ad-entry">
+  <div class="ad-facade" aria-hidden="true"><div class="ad-facade-in">{% for n in range(96) %}<i{% if n in (2, 7, 9, 15, 20, 22, 28, 33, 37, 41, 46, 52, 55, 61, 66, 70, 77, 83, 88) %} class="on"{% endif %}></i>{% endfor %}</div></div>
+  <main class="ad-entry-main" id="main">
+    <div class="ad-entry-card">
+      <div class="ad-entry-brand"><span class="ad-mark" aria-hidden="true"></span><span>{{ brand }}</span></div>
+      <div class="ad-progress" aria-hidden="true"><i class="on"></i><i{% if step == 'code' %} class="on"{% endif %}></i></div>
+      {% if step == 'code' %}
+      <h1>כניסה ל{{ brand }}</h1>
+      <p class="ad-entry-lede">מקלידים את הקוד שקיבלת בוואטסאפ.</p>
+      {% else %}
+      <h1>כניסה ל{{ brand }}</h1>
+      <p class="ad-entry-lede">בלי סיסמה. מקלידים מספר טלפון, ומקבלים קוד בוואטסאפ.</p>
+      {% endif %}
+      {% if flash %}<div class="notice {{ 'bad' if flash[0] == 'err' else 'good' }}" role="status">{{ flash[1] }}</div>{% endif %}
+      {% if error %}<div class="notice bad" role="alert">{{ error }}</div>{% endif %}
+      {% if note %}<div class="notice info" role="status">{{ note }}</div>{% endif %}
+      {% if step == 'code' %}
+      <form method="post" action="/login/verify" autocomplete="off" data-ad-code-form>
+        <input type="hidden" name="login_token" value="{{ login_token }}">
+        <input type="hidden" name="phone" value="{{ phone }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <div class="field">
+          <label for="code">קוד הכניסה <span class="hint">6 ספרות שנשלחו בוואטסאפ למספר {{ phone }}</span></label>
+          <div class="ad-code-wrap"><span class="ad-code-cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><input class="code-input ad-code" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" required autofocus aria-describedby="code-help"></div>
+        </div>
+        <button class="btn" type="submit">כניסה</button>
+      </form>
+      <p class="ad-entry-foot" id="code-help"><a href="/login{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">לא קיבלתי קוד, או מספר אחר</a></p>
+      {% else %}
+      <form method="post" action="/login">
+        <input type="hidden" name="login_token" value="{{ login_token }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <div class="field">
+          <label for="phone">מספר הטלפון הנייד שלך <span class="hint">נשלח אליו קוד חד-פעמי בוואטסאפ</span></label>
+          <input class="ltr ad-phone" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-1234567" value="{{ phone }}" required autofocus>
+        </div>
+        <button class="btn" type="submit">שלחו לי קוד</button>
+      </form>
+      <p class="ad-entry-trust">{{ ad.icon('shield') }}<span>הכניסה מיועדת לחברי נציגות ולבעלי דירות בבניינים שבניהול {{ brand }}.</span></p>
+      {% endif %}
+    </div>
+  </main>
+</div>
 </body>
 </html>

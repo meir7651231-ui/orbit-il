@@ -1,28 +1,79 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
-<div class="page-head"><div><h1>לידים</h1><p>ועדים שהשאירו פרטים. פנייה יזומה רק בערוצים המותרים: מי שהשאיר פרטים ביקש שנחזור אליו. פרטי ליד נמחקים אוטומטית אחרי התקופה שהובטחה בהודעת הפרטיות של דף הנחיתה.</p></div></div>
-<section class="card">
-  {% if rows %}
-  <ul class="items">
-    {% for l in rows %}
-    <li>
-      <div class="row"><strong class="grow">{{ l.contact_name }}</strong><span>{{ ui.chip('info' if l.status == 'new' else 'plain', l.status|lead_status) }}</span></div>
-      <span class="muted"><span class="num">{{ l.phone or '—' }}</span> · {{ l.address or '—' }}{% if l.units_count %} · {{ l.units_count }} דירות{% endif %}{% if l.current_manager %} · היום: {{ l.current_manager }}{% endif %}{% if l.current_fee_agorot %} · משלמים <span class="num">{{ l.current_fee_agorot|ils }} ₪</span>{% endif %}{% if l.source %} · מקור: {{ l.source }}{% endif %} · {{ l.created_at|d }}</span>
+{% set ORDER = ['new', 'contacted', 'quoted', 'won'] %}
+<div class="page-head"><div><h1>לידים</h1><p>ועדים שהשאירו פרטים. לכל אחד הצעת המחיר כבר מחושבת, ומה הצעד הבא.</p></div></div>
+{% if rows %}
+<ol class="ad-pipe" aria-label="כמה לידים בכל שלב">
+  {% for s in ORDER %}{% set n = rows|selectattr('status', 'equalto', s)|list|length %}
+  <li class="{{ 'on' if n and s == 'new' }}{{ ' zero' if not n }}"><b class="num">{{ n }}</b><span>{{ s|lead_status }}</span></li>{% endfor %}
+</ol>
+<div class="ad-cards ad-rise">
+  {% for l in rows %}
+  {% set q = quotes.get(l.id) %}
+  {% set at = ORDER.index(l.status) if l.status in ORDER else -1 %}
+  {% set quiet = l.do_not_contact_at is not none %}
+  <section class="card ad-lead" aria-labelledby="lead-{{ l.id }}">
+    <div class="ad-lead-head">{{ ad.avatar(l.contact_name, 'info' if l.status == 'new' else '') }}
+      <div><h2 id="lead-{{ l.id }}">{{ l.contact_name }}</h2>
+        <p>{{ l.address or '—' }}{% if l.units_count %} · {{ l.units_count }} דירות{% endif %}</p>
+        <p class="ad-small">{% if l.current_manager %}היום: {{ l.current_manager }} · {% endif %}{% if l.source %}מקור: {{ l.source }} · {% endif %}{{ l.created_at|d }}</p></div>
+      <span>{{ ui.chip('info' if l.status == 'new' else ('good' if l.status == 'won' else 'plain'), l.status|lead_status) }}</span>
+    </div>
+
+    <dl class="ad-quote">
+      {% if q %}
+      <div><dt>ההצעה שלנו</dt><dd class="main">{{ ui.money(q.monthly_agorot) }}<small>לחודש, כולל מע"מ{% if q.minimum_applied %} (מינימום לבניין){% endif %}</small></dd></div>
+      {% else %}
+      <div><dt>ההצעה שלנו</dt><dd>—<small>חסר מספר הדירות</small></dd></div>
+      {% endif %}
+      {% if l.current_fee_agorot %}<div><dt>משלמים היום</dt><dd><span class="num">{{ l.current_fee_agorot|ils }} ₪</span><small>לדירה לחודש{% if q and q.current_monthly_agorot %}, {{ ui.money(q.current_monthly_agorot) }} לבניין{% endif %}</small></dd></div>{% endif %}
+      {% if q and q.saving_agorot is not none and q.saving_agorot > 0 %}<div><dt>החיסכון שלהם</dt><dd class="good">{{ ui.money(q.saving_agorot) }}<small>בכל חודש</small></dd></div>{% endif %}
+    </dl>
+
+    {% if at >= 0 %}
+    <ol class="ad-steps" aria-label="השלב של הליד">
+      {% for s in ORDER %}<li class="{{ 'done' if loop.index0 < at else ('now' if loop.index0 == at else '') }}">{{ s|lead_status }}{% if loop.index0 == at %}<span class="sr-only"> (השלב הנוכחי)</span>{% endif %}</li>{% endfor %}
+    </ol>
+    {% endif %}
+
+    <div class="ad-next">
+      <div class="ad-next-t"><strong>הצעד הבא</strong>
+        <span>{% if quiet %}ביקש/ה שלא נפנה עוד. לא מתקשרים ולא שולחים הודעות.
+          {% elif l.status == 'new' %}להתקשר ל{{ l.contact_name }}, ולסמן שנוצר קשר.
+          {% elif l.status == 'contacted' %}לשלוח את הצעת המחיר, ולסמן שנשלחה.
+          {% elif l.status == 'quoted' %}לברר אם החליטו, ולסמן אם הצטרפו.
+          {% elif l.status == 'won' %}הצטרפו. פותחים להם בניין חדש ומתחילים קליטה.
+          {% else %}לא הצטרפו. אין מה לעשות כרגע.{% endif %}</span></div>
+      <div class="actions">
+        {% if l.phone and not quiet and l.status not in ('won', 'lost') %}<a class="btn secondary" href="tel:{{ l.phone }}">{{ ad.icon('phone') }}<span class="num">{{ l.phone }}</span></a>{% endif %}
+        {% if l.quote_pdf_path %}<a class="btn secondary" href="/admin/leads/{{ l.id }}/quote.pdf">{{ ad.icon('doc') }}הצעת המחיר</a>{% endif %}
+        {% if l.status == 'won' %}<a class="btn" href="/admin/buildings/new">בניין חדש</a>{% endif %}
+        {% set nxt = {'new': 'contacted', 'contacted': 'quoted', 'quoted': 'won'}.get(l.status) %}
+        {% if nxt and not quiet %}<form method="post" action="/admin/leads/{{ l.id }}/status">{{ ui.csrf() }}<input type="hidden" name="status" value="{{ nxt }}">
+          <button class="btn" type="submit">{{ ad.icon('check') }}{{ {'contacted': 'דיברתי איתם', 'quoted': 'שלחתי הצעה', 'won': 'הצטרפו'}[nxt] }}</button></form>{% endif %}
+      </div>
+    </div>
+
+    <details class="ad-fold"{% if l.notes %} open{% endif %}><summary>הערות, שינוי סטטוס ופרטי קשר</summary><div class="body">
+      <p class="ad-small"><span class="num">{{ l.phone or '—' }}</span>{% if l.email %} · {{ l.email }}{% endif %} · {% if l.consent_at %}אישר/ה שנחזור אליו/ה: {{ l.consent_at|d }} (נוסח {{ l.consent_version }}){% else %}אין אישור רשום לפנייה{% endif %}{% if l.do_not_contact_at %} · <strong>ביקש/ה שלא נפנה עוד ({{ l.do_not_contact_at|d }})</strong>{% endif %}</p>
+      <form method="post" action="/admin/leads/{{ l.id }}/notes">{{ ui.csrf() }}
+        <div class="field"><label for="ln-{{ l.id }}">הערות (שיחות, מקור הפנייה)</label><input id="ln-{{ l.id }}" name="notes" type="text" maxlength="4000" value="{{ l.notes or '' }}"></div>
+        <div class="field"><label class="check" for="dnc-{{ l.id }}"><input id="dnc-{{ l.id }}" name="do_not_contact" type="checkbox" value="1"{% if l.do_not_contact_at %} checked{% endif %}><span>לא לפנות עוד</span></label></div>
+        <button class="btn secondary small" type="submit">שמירה</button></form>
       <form class="inline" method="post" action="/admin/leads/{{ l.id }}/status">{{ ui.csrf() }}
         <div class="field"><label for="ls-{{ l.id }}">סטטוס</label><select id="ls-{{ l.id }}" name="status">{% for s in statuses %}<option value="{{ s }}"{% if s == l.status %} selected{% endif %}>{{ s|lead_status }}</option>{% endfor %}</select></div>
-        <button class="btn secondary small" type="submit">עדכון</button>
-        {% if l.quote_pdf_path %}<a class="btn secondary small" href="/admin/leads/{{ l.id }}/quote.pdf">הצעת המחיר</a>{% endif %}</form>
-      <span class="muted">{% if l.consent_at %}אישר/ה שנחזור אליו/ה: {{ l.consent_at|d }} (נוסח {{ l.consent_version }}){% else %}אין אישור רשום לפנייה{% endif %}{% if l.email %} · {{ l.email }}{% endif %}{% if l.do_not_contact_at %} · <strong>ביקש/ה שלא נפנה עוד ({{ l.do_not_contact_at|d }})</strong>{% endif %}</span>
-      <form class="inline" method="post" action="/admin/leads/{{ l.id }}/notes">{{ ui.csrf() }}
-        <div class="field grow"><label for="ln-{{ l.id }}">הערות (שיחות, מקור הפנייה)</label><input id="ln-{{ l.id }}" name="notes" type="text" maxlength="4000" value="{{ l.notes or '' }}"></div>
-        <div class="field"><label for="dnc-{{ l.id }}">לא לפנות עוד</label><input id="dnc-{{ l.id }}" name="do_not_contact" type="checkbox" value="1"{% if l.do_not_contact_at %} checked{% endif %}></div>
-        <button class="btn secondary small" type="submit">שמירה</button></form>
-      <form class="inline" method="post" action="/admin/leads/{{ l.id }}/delete">{{ ui.csrf() }}
-        <button class="btn secondary small" type="submit">מחיקת פרטי הליד (לפי בקשת הפונה)</button></form>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="empty">אין לידים.</p>{% endif %}
-</section>
+        <button class="btn secondary small" type="submit">עדכון</button></form>
+      <div class="ad-danger-zone"><p>אם הפונה ביקש שנמחק את הפרטים שלו, מוחקים כאן. אי אפשר לשחזר.</p>
+        <form method="post" action="/admin/leads/{{ l.id }}/delete">{{ ui.csrf() }}
+          <button class="btn danger small" type="submit">מחיקת פרטי הליד (לפי בקשת הפונה)</button></form></div>
+    </div></details>
+  </section>
+  {% endfor %}
+</div>
+<p class="ad-small">פנייה יזומה רק בערוצים המותרים: מי שהשאיר פרטים ביקש שנחזור אליו. פרטי ליד נמחקים אוטומטית אחרי התקופה שהובטחה בהודעת הפרטיות של דף הנחיתה.</p>
+{% else %}
+<section class="card">{{ ad.calm('lead', 'אין לידים.', 'כשוועד ישאיר פרטים בדף הנחיתה, הוא יופיע כאן עם הצעת מחיר מחושבת, ותקבל הודעה בוואטסאפ.', 'info') }}</section>
+{% endif %}
 {% endblock %}

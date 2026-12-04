@@ -1,45 +1,66 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
-<div class="page-head">
-  <div><h1>{{ person.full_name if person else 'מספר לא מוכר' }}</h1>
-    <p><a href="/admin/handoff">כל הפניות</a> · <span class="num">{{ conversation.phone_e164|phone }}</span>{% if building %} · <a href="/dashboard/{{ building.id }}">{{ building.name }}</a>{% endif %}</p></div>
-  <span>{{ ui.chip('warn' if conversation.handoff_status.value == 'pending' else ('info' if conversation.handoff_status.value == 'taken' else 'plain'), conversation.handoff_status|handoff_status) }}</span>
+{% set status = conversation.handoff_status.value %}
+{% set name = person.full_name if person else 'מספר לא מוכר' %}
+<div class="ad-conv">
+<a class="ad-back" href="/admin/handoff">{{ ad.icon('back') }}כל הפניות</a>
+<div class="ad-conv-head">
+  {{ ad.avatar(name, 'warn' if status == 'pending' else ('info' if status == 'taken' else '')) }}
+  <div><h1>{{ name }}</h1>
+    <p><a class="num" href="tel:{{ conversation.phone_e164 }}">{{ conversation.phone_e164|phone }}</a>{% if building %}<a href="/dashboard/{{ building.id }}">{{ building.name }}</a>{% endif %}</p></div>
+  <span>{{ ui.chip('warn' if status == 'pending' else ('info' if status == 'taken' else 'plain'), conversation.handoff_status|handoff_status) }}</span>
 </div>
+
 {% if record %}
-<section class="card">
-  <dl class="facts">
-    <dt>נושא</dt><dd>{{ record.get('topic')|handoff_topic }}</dd>
-    <dt>למה הועברה</dt><dd>{{ record.get('reason')|handoff_reason }}</dd>
-    {% if record.get('summary') %}<dt>תקציר</dt><dd>{{ record.get('summary') }}</dd>{% endif %}
-  </dl>
+<section class="ad-why" aria-label="למה השיחה הגיעה אליך">
+  {{ ad.badge('bot', 'warn') }}
+  <div class="ad-why-t"><strong>{{ record.get('reason')|handoff_reason }}</strong>
+    <span class="ad-small">למה הועברה אליך · נושא: {{ record.get('topic')|handoff_topic }}</span>
+    {% if record.get('summary') %}<p>{{ record.get('summary') }}</p>{% endif %}</div>
 </section>
 {% endif %}
-<section class="card" aria-labelledby="chat-h">
-  <h2 id="chat-h">השיחה</h2>
-  <div class="chat">
+
+<section class="card ad-thread" aria-labelledby="chat-h">
+  <h2 class="sr-only" id="chat-h">השיחה</h2>
+  <div class="ad-chat" data-ad-chat>
+    {% set day = namespace(v='') %}
     {% for m in messages %}
-    <div class="bubble {{ 'in' if m.direction.value == 'in' else 'out' }}"><span class="sr-only">{{ 'הפונה' if m.direction.value == 'in' else 'אנחנו' }}: </span>{{ m.body or ('[קובץ]' if m.media_path else '[תבנית: ' ~ (m.template_name or '') ~ ']') }}<time>{{ m.sent_at|dt }}</time></div>
-    {% else %}<p class="empty">אין הודעות בשיחה.</p>{% endfor %}
+    {% if (m.sent_at|d) != day.v %}{% set day.v = m.sent_at|d %}<span class="ad-day">{{ day.v }}</span>{% endif %}
+    {% set incoming = m.direction.value == 'in' %}
+    <div class="ad-msg {{ 'in' if incoming else 'out' }}{% if not m.body %} note{% endif %}"><span class="ad-msg-who">{{ name if incoming else 'אנחנו' }}</span><span class="sr-only">{{ 'הפונה' if incoming else 'אנחנו' }}: </span>{{ m.body or ('[קובץ]' if m.media_path else '[תבנית: ' ~ (m.template_name or '') ~ ']') }}<time>{{ (m.sent_at|dt).split(' ')[-1] }}</time></div>
+    {% else %}{{ ad.calm('chat', 'אין הודעות בשיחה.', '', 'plain') }}{% endfor %}
   </div>
 </section>
-<section class="card" aria-labelledby="reply-h">
-  <h2 id="reply-h">תשובה אנושית</h2>
-  {% if window_open %}
+
+{% if window_open %}
+<section class="card ad-composer" id="reply-box" aria-labelledby="reply-h">
+  <h2 class="sr-only" id="reply-h">תשובה אנושית</h2>
   <form method="post" action="/admin/handoff/{{ conversation.id }}/reply">{{ ui.csrf() }}
-    <div class="field"><label for="reply">ההודעה <span class="hint">נשלחת כמו שהיא, בלי הכיתוב "מענה אוטומטי". העוזר האוטומטי שותק בשיחה עד שהפנייה נסגרת.</span></label><textarea id="reply" name="text" required></textarea></div>
-    <button class="btn" type="submit">שליחה בוואטסאפ</button></form>
-  {% else %}
-  <div class="notice warn"><strong>אי אפשר לענות כאן.</strong> עברו יותר מ-24 שעות מההודעה האחרונה של הפונה, וואטסאפ מאפשר תשובה חופשית רק בתוך 24 שעות. אפשר להתקשר: <span class="num">{{ conversation.phone_e164|phone }}</span>.</div>
-  {% endif %}
-  <div class="actions">
-    {% if conversation.handoff_status.value == 'pending' %}<form method="post" action="/admin/handoff/{{ conversation.id }}/take">{{ ui.csrf() }}<button class="btn secondary" type="submit">לקחת את השיחה</button></form>{% endif %}
-  </div>
+    <div class="field"><label class="sr-only" for="reply">ההודעה</label><textarea id="reply" name="text" rows="1" placeholder="התשובה שלך ל{{ name }}" required data-ad-grow></textarea></div>
+    <button class="btn" type="submit">{{ ad.icon('send') }}שליחה בוואטסאפ</button></form>
+  <p class="ad-composer-hint">נשלחת כמו שהיא, בלי הכיתוב "מענה אוטומטי". העוזר האוטומטי שותק בשיחה עד שהפנייה נסגרת.</p>
 </section>
-{% if conversation.handoff_status.value != 'none' %}
-<section class="card"><h2>סגירת הפנייה</h2>
-  <form method="post" action="/admin/handoff/{{ conversation.id }}/resolve">{{ ui.csrf() }}
-    <div class="field"><label for="note">מה נעשה <span class="hint">נשמר ביומן. אחרי הסגירה העוזר האוטומטי חוזר לענות.</span></label><input id="note" name="note" type="text" maxlength="500"></div>
-    <button class="btn secondary" type="submit">סגירת הפנייה</button></form></section>
+{% else %}
+<div class="notice warn"><strong>אי אפשר לענות כאן.</strong> עברו יותר מ-24 שעות מההודעה האחרונה של הפונה, וואטסאפ מאפשר תשובה חופשית רק בתוך 24 שעות. אפשר להתקשר: <a class="num" href="tel:{{ conversation.phone_e164 }}">{{ conversation.phone_e164|phone }}</a>.</div>
 {% endif %}
+
+<div class="ad-after">
+{% if status != 'none' %}
+<section class="card ad-return" aria-labelledby="ret-h">
+  <div class="ad-return-top">{{ ad.badge('bot', 'info') }}<span><strong id="ret-h">סיימת? להחזיר את השיחה לעוזר האוטומטי</strong><span>הפנייה נסגרת, והעוזר חוזר לענות לבד.</span></span></div>
+  <form method="post" action="/admin/handoff/{{ conversation.id }}/resolve">{{ ui.csrf() }}
+    <div class="field"><label for="note">מה נעשה <span class="hint">לא חובה. נשמר ביומן. אחרי הסגירה העוזר האוטומטי חוזר לענות.</span></label><input id="note" name="note" type="text" maxlength="500"></div>
+    <button class="btn secondary" type="submit">סגירת הפנייה</button></form>
+</section>
+{% endif %}
+{% if status == 'pending' %}
+<section class="card ad-return" aria-labelledby="take-h">
+  <div class="ad-return-top">{{ ad.badge('clock', 'plain') }}<span><strong id="take-h">צריך זמן לבדוק לפני שעונים?</strong><span>לוקחים את השיחה, והעוזר האוטומטי מפסיק לענות בה עד שתסגור אותה.</span></span></div>
+  <form method="post" action="/admin/handoff/{{ conversation.id }}/take">{{ ui.csrf() }}<button class="btn secondary" type="submit">לקחת את השיחה</button></form>
+</section>
+{% endif %}
+</div>
+</div>
 {% endblock %}

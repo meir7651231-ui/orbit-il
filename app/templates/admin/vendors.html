@@ -1,28 +1,47 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
+{% set ns = namespace(bad=0, soon=0) %}
+{% for r in rows %}
+  {% if not r.performance.eligible or r.missed >= 2 %}{% set ns.bad = ns.bad + 1 %}
+  {% elif (r.vendor.license_expiry and r.vendor.license_expiry <= soon) or (r.vendor.insurance_expiry and r.vendor.insurance_expiry <= soon) or not r.vendor.insurance_expiry %}{% set ns.soon = ns.soon + 1 %}{% endif %}
+{% endfor %}
 <div class="page-head"><div><h1>ספקים בכל הבניינים</h1><p>רישיון, ביטוח וביצועים. ספק שתוקף הרישיון או הביטוח שלו פג אינו משובץ לעבודה.</p></div>
-  <a class="btn secondary" href="/admin/vendors/new">ספק חדש</a></div>
-<section class="card">
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>ספק</th><th>תחום</th><th>כשירות</th><th>רישיון</th><th>ביטוח</th><th>דירוג</th><th>קריאות</th><th>בניינים</th></tr></thead>
-    <tbody>
-    {% for r in rows %}
-    {% set v = r.vendor %}{% set p = r.performance %}
-    <tr>
-      <td class="lead" data-label="ספק"><a href="/admin/vendors/{{ v.id }}">{{ v.name }}</a><br><span class="muted num">{{ v.phone_e164|phone }}</span></td>
-      <td data-label="תחום">{{ v.trade|category }}{% if r.on_call %} {{ ui.chip('info', 'כונן') }}{% endif %}</td>
-      <td data-label="כשירות">{% if p.eligible %}{{ ui.chip('good', 'כשיר') }}{% else %}{{ ui.chip('bad', p.ineligible_reason|vendor_reason) }}{% endif %}{% if r.missed >= 2 %} {{ ui.chip('bad', 'לא ענה ל-' ~ r.missed ~ ' קריאות חירום') }}{% endif %}</td>
-      <td data-label="רישיון">{% if v.license_expiry %}{{ v.license_expiry|d }}{% if v.license_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif v.license_expiry <= soon %} {{ ui.chip('warn', 'בקרוב') }}{% endif %}{% else %}—{% endif %}</td>
-      <td data-label="ביטוח">{% if v.insurance_expiry %}{{ v.insurance_expiry|d }}{% if v.insurance_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif v.insurance_expiry <= soon %} {{ ui.chip('warn', 'בקרוב') }}{% endif %}{% else %}{{ ui.chip('warn', 'לא הוזן') }}{% endif %}</td>
-      <td data-label="דירוג">{% if v.rating %}{{ '%.1f'|format(v.rating) }}{% else %}—{% endif %}</td>
-      <td data-label="קריאות">{{ p.tickets_closed }} נסגרו, {{ p.tickets_open }} פתוחות{% if p.late %}, {{ p.late }} באיחור{% endif %}</td>
-      <td data-label="בניינים">{{ r.buildings|join(', ') or '—' }}</td>
-    </tr>
-    {% else %}<tr><td class="full empty" colspan="8">אין ספקים.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
+  <a class="btn secondary" href="/admin/vendors/new">{{ ad.icon('plus') }}ספק חדש</a></div>
+{% if rows %}
+<section class="card ad-health ad-gap" role="status">
+  {% if ns.bad %}{{ ad.badge('alert', 'bad') }}<div><h2>{{ ns.bad|count_he('ספק אחד לא מקבל', 'ספקים לא מקבלים') }} עבודה</h2><p>הם מופיעים ראשונים. צריך לחדש רישיון או ביטוח, או להחליף ספק.{% if ns.soon %} אצל {{ ns.soon|count_he('ספק נוסף', 'ספקים נוספים') }} יש מסמך שחסר או שפג בקרוב.{% endif %}</p></div>
+  {% elif ns.soon %}{{ ad.badge('clock', 'warn') }}<div><h2>כל הספקים כשירים</h2><p>אצל {{ ns.soon|count_he('ספק אחד', 'ספקים') }} יש רישיון או ביטוח שחסר או שפג ב-30 הימים הקרובים. כדאי לבקש מסמך מעודכן.</p></div>
+  {% else %}{{ ad.badge('shield', 'good') }}<div><h2>כל הספקים כשירים</h2><p>הרישיונות והביטוחים בתוקף.</p></div>{% endif %}
 </section>
+<div class="ad-cards ad-rise">
+  {% for pass in ('bad', 'ok') %}
+  {% for r in rows %}
+  {% set v = r.vendor %}{% set p = r.performance %}
+  {% set is_bad = (not p.eligible) or r.missed >= 2 %}
+  {% if (pass == 'bad') == is_bad %}
+  <section class="card ad-v" aria-labelledby="v-{{ v.id }}">
+    <div class="ad-v-head">{{ ad.badge('wrench', 'bad' if is_bad else 'plain') }}
+      <div><h3 id="v-{{ v.id }}"><a href="/admin/vendors/{{ v.id }}">{{ v.name }}</a></h3>
+        <p>{{ v.trade|category }}{% if r.on_call %} {{ ui.chip('info', 'כונן') }}{% endif %} · <a class="num" href="tel:{{ v.phone_e164 }}">{{ v.phone_e164|phone }}</a></p></div>
+      <span>{% if p.eligible %}{{ ui.chip('good', 'כשיר') }}{% else %}{{ ui.chip('bad', p.ineligible_reason|vendor_reason) }}{% endif %}</span>
+    </div>
+    {% if r.missed >= 2 %}<p>{{ ui.chip('bad', 'לא ענה ל-' ~ r.missed ~ ' קריאות חירום') }}</p>{% endif %}
+    <dl class="ad-facts">
+      <div><dt>רישיון</dt><dd>{% if v.license_expiry %}{{ v.license_expiry|d }}{% if v.license_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif v.license_expiry <= soon %} {{ ui.chip('warn', 'בקרוב') }}{% endif %}{% else %}—{% endif %}</dd></div>
+      <div><dt>ביטוח</dt><dd>{% if v.insurance_expiry %}{{ v.insurance_expiry|d }}{% if v.insurance_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif v.insurance_expiry <= soon %} {{ ui.chip('warn', 'בקרוב') }}{% endif %}{% else %}{{ ui.chip('warn', 'לא הוזן') }}{% endif %}</dd></div>
+      <div><dt>דירוג</dt><dd>{% if v.rating %}{{ ad.icon('star', 'sm') }}<span class="num">{{ '%.1f'|format(v.rating) }}</span>{% else %}—{% endif %}</dd></div>
+      <div><dt>קריאות</dt><dd>{{ p.tickets_closed }} נסגרו, {{ p.tickets_open }} פתוחות{% if p.late %}, {{ p.late }} באיחור{% endif %}</dd></div>
+    </dl>
+    <p class="ad-small">בניינים: {{ r.buildings|join(', ') or '—' }}</p>
+  </section>
+  {% endif %}
+  {% endfor %}
+  {% endfor %}
+</div>
+{% else %}
+<section class="card">{{ ad.calm('wrench', 'אין ספקים.', 'מוסיפים ספק ראשון, ואחר כך משייכים אותו לבניינים.', 'info') }}
+  <p class="actions ad-center"><a class="btn" href="/admin/vendors/new">ספק חדש</a></p></section>
+{% endif %}
 {% endblock %}

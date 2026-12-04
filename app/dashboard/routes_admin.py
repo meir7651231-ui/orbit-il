@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.agent import handoff
-from app.billing import bank_import, common, ledger
+from app.billing import bank_import, common, company_billing, ledger
 from app.core import api as core_api
 from app.core import auth, importer, scheduler
 from app.core import db as core_db
@@ -75,8 +75,15 @@ def buildings(request: Request, user: CurrentUser = Depends(require_admin), db: 
                 "unmatched": len(bank_import.unmatched_queue(db, building.id)),
                 "blocked": len(alerts.blocked_reports(db, building.id)),
             })
+        # design pass: read-only figures for the owner's home (the monthly management fee of each billable building)
+        row["fee_agorot"] = (company_billing.monthly_fee(db, building, period).gross_agorot
+                             if company_billing.is_billable(building, period) else None)
         rows.append(row)
-    return page(request, "admin/buildings.html", user, db, title="כל הבניינים", rows=rows, period=period)
+    # design pass, read-only: what waits for the owner, for the "what needs you now" list
+    return page(request, "admin/buildings.html", user, db, title="כל הבניינים", rows=rows, period=period,
+                handoff_rows=handoff.pending(db), waiting_reports=alerts.reports_awaiting_review(db),
+                new_leads=list(db.scalars(select(Lead).where(Lead.status == "new").order_by(Lead.id.desc()))),
+                income_agorot=sum(r["fee_agorot"] or 0 for r in rows))
 
 
 @router.post("/buildings/import-file")
@@ -165,8 +172,14 @@ def handoff_resolve(conversation_id: int, note: str = Form(""), user: CurrentUse
 # ---- leads -----------------------------------------------------------------------------------------
 @router.get("/leads", response_class=HTMLResponse)
 def leads(request: Request, user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)) -> HTMLResponse:
+    from app.dashboard import routes_leads
+
     rows = list(db.scalars(select(Lead).order_by(Lead.id.desc())))
-    return page(request, "admin/leads.html", user, db, title="לידים", rows=rows, statuses=list(web.LEAD_STATUS_HE))
+    # design pass, read-only: the quote of each lead, by the same price rule as the landing page
+    quotes = {lead.id: routes_leads.make_quote(lead.units_count, lead.current_fee_agorot)
+              for lead in rows if lead.units_count and lead.units_count > 0}
+    return page(request, "admin/leads.html", user, db, title="לידים", rows=rows, statuses=list(web.LEAD_STATUS_HE),
+                quotes=quotes)
 
 
 @router.post("/leads/{lead_id}/status")

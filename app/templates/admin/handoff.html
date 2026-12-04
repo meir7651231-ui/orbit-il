@@ -1,19 +1,25 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
 <div class="page-head"><div><h1>פניות שממתינות לאדם</h1><p>שיחות שהעוזר האוטומטי העביר: מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן.</p></div></div>
-<section class="card">
-  {% if rows %}
-  <ul class="items">
+{% if rows %}
+<section class="card ad-queue ad-rise" aria-label="הפניות">
+  <ul class="ad-rows">
     {% for r in rows %}
-    <li>
-      <div class="row"><a class="grow" href="/admin/handoff/{{ r.conversation_id }}"><strong>{{ r.person_name or 'מספר לא מוכר' }}</strong></a>
-        <span>{{ ui.chip('warn' if r.status == 'pending' else 'info', r.status|handoff_status) }}</span></div>
-      <span class="muted"><span class="num">{{ r.phone|phone }}</span>{% if building_names.get(r.building_id) %} · {{ building_names.get(r.building_id) }}{% endif %} · {{ r.topic|handoff_topic }} · {{ r.reason|handoff_reason }}{% if r.opened_at %} · {{ r.opened_at|dt }}{% endif %}</span>
-      {% if r.summary %}<p>{{ r.summary }}</p>{% endif %}
-    </li>
+    <li><a class="ad-row" href="/admin/handoff/{{ r.conversation_id }}">
+      {{ ad.avatar(r.person_name, 'warn' if r.status == 'pending' else 'info') }}
+      <span class="ad-row-t"><strong>{{ r.person_name or 'מספר לא מוכר' }}</strong>
+        {% if r.summary %}<span>{{ r.summary }}</span>{% endif %}
+        <span class="ad-meta">{{ ui.chip('warn' if r.status == 'pending' else 'info', r.status|handoff_status) }}
+          <span>{{ r.topic|handoff_topic }} · {{ r.reason|handoff_reason }}</span>
+          <span>{% if building_names.get(r.building_id) %}{{ building_names.get(r.building_id) }} · {% endif %}<span class="num">{{ r.phone|phone }}</span>{% if r.opened_at %} · <time>{{ r.opened_at|dt }}</time>{% endif %}</span></span></span>
+      <span class="ad-row-e quiet">{{ ad.icon('go') }}</span></a></li>
     {% endfor %}
   </ul>
-  {% else %}<p class="empty">אין פניות שממתינות.</p>{% endif %}
 </section>
+<p class="ad-small">כשעונים בשיחה, העוזר האוטומטי שותק בה. אחרי שמחזירים אותה אליו הוא ממשיך לענות לבד.</p>
+{% else %}
+<section class="card">{{ ad.calm('check', 'אין פניות שממתינות.', 'העוזר האוטומטי עונה לכולם לבד. כשדייר יבקש אדם, או כשהעוזר לא יהיה בטוח, השיחה תופיע כאן ותקבל הודעה בוואטסאפ.') }}</section>
+{% endif %}
 {% endblock %}

@@ -1,72 +1,122 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
+{# What every background job does, in the owner's words: (name, what stops when it fails). #}
+{% set JOBS = {
+  'create_monthly_charges': ('יצירת החיובים החודשיים', 'בלי זה הדירות לא מחויבות בדמי הוועד של החודש הבא.'),
+  'charge_recurring': ('חיוב הוראות הקבע', 'דיירים עם הוראת קבע לא חויבו החודש.'),
+  'send_payment_requests': ('שליחת בקשות התשלום לדיירים', 'דיירים לא קיבלו את בקשת התשלום החודשית.'),
+  'retry_failed_charges': ('ניסיון חוזר לחיובים שנכשלו', 'חיובי אשראי שנכשלו לא נוסו שוב. הכסף הזה עוד לא נגבה.'),
+  'debt_ladder': ('הטיפול היומי בחייבים', 'תזכורות והודעות לחייבים לא נשלחו היום.'),
+  'collection_status_to_committee': ('עדכון מצב הגבייה לנציגות', 'הנציגות לא קיבלה את עדכון הגבייה החודשי.'),
+  'ticket_sla_watch': ('מעקב אחרי קריאות שמתעכבות', 'קריאה שחורגת מיעד הטיפול לא תסומן ולא תועבר הלאה.'),
+  'quote_followups': ('תזכורות לבעלי מקצוע על הצעות מחיר', 'בעלי מקצוע שלא ענו לא קיבלו תזכורת.'),
+  'recurring_tasks_open': ('פתיחת משימות תחזוקה תקופתיות', 'משימות תחזוקה קבועות (למשל בדיקת מעלית) לא נפתחו.'),
+  'vendor_day_reminders': ('תזכורת בוקר לבעלי מקצוע', 'בעלי מקצוע לא קיבלו תזכורת על העבודות של היום.'),
+  'monthly_close_and_report': ('סגירת החודש והפקת הדוח', 'הדוח החודשי לא הופק ולא נשלח.'),
+  'company_invoices': ('הפקת החשבוניות של החברה לבניינים', 'חשבוניות דמי הניהול שלך לא הופקו החודש.'),
+  'vendor_license_expiry_watch': ('בדיקת תוקף רישיונות וביטוחים של ספקים', 'לא תתקבל התראה על רישיון או ביטוח שעומד לפוג.'),
+  'anonymize_closed_buildings': ('מחיקת פרטים אישיים של בניינים שנסגרו', 'פרטים אישיים של בניין שנסגר לא נמחקו במועד.'),
+  'purge_expired_leads': ('מחיקת לידים ישנים', 'פרטי לידים ישנים לא נמחקו במועד שהובטח.'),
+  'outbox_dispatch': ('שליחת ההודעות', 'הודעות לדיירים ולספקים לא יוצאות.'),
+  'emergency_escalation_watch': ('מעקב אחרי קריאות חירום', 'קריאת חירום שכונן לא ענה לה לא תועבר לכונן הבא.'),
+} %}
+{% set total = failed|length + stuck|length + ladder|length + blocked|length + failed_messages|length %}
 <div class="page-head"><div><h1>שגיאות ומשימות</h1><p>מה נכשל או נתקע ברקע, ומה צריך לעשות. דף תקין ריק משגיאות.</p></div></div>
-{% if not scheduler_on %}<div class="notice warn"><strong>המתזמן כבוי בשרת הזה.</strong> המשימות האוטומטיות (חיובים, תזכורות, סגירת חודש) אינן רצות לבד. בייצור יש להפעיל SCHEDULER_ENABLED בתהליך אחד.</div>{% endif %}
 
+<section class="card ad-health ad-gap" role="status">
+  {% if total %}{{ ad.badge('alert', 'warn') }}<div><h2>{{ total|count_he('דבר אחד דורש', 'דברים דורשים') }} בדיקה</h2><p>לכל אחד כתוב למטה מה קרה, על מה זה משפיע ומה עושים. שום דבר כאן לא מוחק נתונים.</p></div>
+  {% else %}{{ ad.badge('check', 'good') }}<div><h2>הכול עובד</h2><p>אין משימות שנכשלו, אין הודעות שנתקעו ואין חודשים חסומים.</p></div>{% endif %}
+</section>
+
+{% if not scheduler_on %}<div class="notice warn"><strong>המתזמן כבוי בשרת הזה.</strong> המשימות האוטומטיות (חיובים, תזכורות, סגירת חודש) אינן רצות לבד. זה תקין בסביבת ניסיון; בשרת האמיתי צריך לבקש מאיש התמיכה הטכנית להפעיל אותו.
+  <details class="ad-fold quiet"><summary>הפירוט הטכני</summary><div class="body"><p class="ad-small">בייצור יש להפעיל SCHEDULER_ENABLED בתהליך אחד.</p></div></details></div>{% endif %}
+
+<div class="ad-section"><h2 id="f-h">משימות שנכשלו</h2><span class="ad-count{% if not failed %} calm{% endif %}">{{ failed|length }}</span></div>
 <section class="card" aria-labelledby="f-h">
-  <div class="card-head"><h2 id="f-h">משימות שנכשלו</h2><span class="muted">{{ failed|length }}</span></div>
   {% if failed %}
-  <ul class="items">
+  <ul class="ad-issues">
     {% for j in failed %}
-    <li>
-      <div class="row"><strong class="grow num">{{ j.run_key }}</strong><span>{{ ui.chip('bad', 'נכשלה') }} <span class="muted">{{ j.finished_at|dt }}</span></span></div>
-      <details><summary>הפירוט הטכני</summary><pre class="tech">{{ j.error or '' }}</pre></details>
-      <form method="post" action="/admin/jobs/{{ j.id }}/retry">{{ ui.csrf() }}<button class="btn secondary small" type="submit">להריץ שוב</button></form>
-    </li>
+    {% set info = JOBS.get(j.name) %}
+    <li><div class="ad-issue">{{ ad.badge('alert', 'bad') }}
+      <h3>{{ info[0] if info else 'משימה אוטומטית' }} {{ ui.chip('bad', 'נכשלה') }}</h3>
+      <p class="ad-small">{{ j.finished_at|dt }}</p>
+      <dl class="ad-say">
+        <div><dt>מה קרה</dt><dd>המשימה התחילה לרוץ ונעצרה באמצע בגלל תקלה.</dd></div>
+        <div><dt>על מה זה משפיע</dt><dd>{{ info[1] if info else 'פעולה אוטומטית אחת לא בוצעה.' }}</dd></div>
+        <div><dt>מה עושים</dt><dd>לוחצים "להריץ שוב". הרצה חוזרת בטוחה: מה שכבר בוצע לא יבוצע פעמיים. אם היא נכשלת שוב, שולחים את הפירוט הטכני לאיש התמיכה הטכנית.</dd></div>
+      </dl>
+      <div class="ad-issue-act"><form method="post" action="/admin/jobs/{{ j.id }}/retry">{{ ui.csrf() }}<button class="btn small" type="submit">{{ ad.icon('retry') }}להריץ שוב</button></form></div>
+      <details class="ad-fold quiet"><summary>הפירוט הטכני</summary><div class="body"><p class="ad-small"><strong class="num">{{ j.run_key }}</strong></p><pre class="tech">{{ j.error or '' }}</pre></div></details>
+    </div></li>
     {% endfor %}
   </ul>
-  {% else %}<p class="empty">אין משימות שנכשלו.</p>{% endif %}
+  {% else %}{{ ad.calm('check', 'אין משימות שנכשלו.', row=True) }}{% endif %}
 </section>
 
 {% if stuck %}
-<section class="card" aria-labelledby="s-h"><h2 id="s-h">משימות שתקועות יותר משעה</h2>
-  <ul class="items">{% for j in stuck %}<li class="row"><span class="grow num">{{ j.run_key }}</span><span>{{ ui.chip('warn', 'רצה מאז') }} {{ j.started_at|dt }}</span></li>{% endfor %}</ul>
+<div class="ad-section"><h2 id="s-h">משימות שתקועות יותר משעה</h2><span class="ad-count">{{ stuck|length }}</span></div>
+<section class="card" aria-labelledby="s-h">
+  <ul class="ad-issues">{% for j in stuck %}{% set info = JOBS.get(j.name) %}
+    <li><div class="ad-issue">{{ ad.badge('clock', 'warn') }}
+      <h3>{{ info[0] if info else 'משימה אוטומטית' }}</h3>
+      <p class="ad-small">{{ ui.chip('warn', 'רצה מאז') }} {{ j.started_at|dt }} · <span class="num">{{ j.run_key }}</span></p>
+    </div></li>{% endfor %}</ul>
   <p class="muted">כנראה השרת הופסק באמצע. המשימה תרוץ שוב במועד הבא שלה.</p></section>
 {% endif %}
 
+<div class="ad-section"><h2 id="l-h">שלבים שנחסמו בטיפול בחייבים</h2><span class="ad-small">30 הימים האחרונים · {{ ladder|length }}</span></div>
 <section class="card" aria-labelledby="l-h">
-  <div class="card-head"><h2 id="l-h">שלבים שנחסמו בטיפול בחייבים</h2><span class="muted">30 הימים האחרונים · {{ ladder|length }}</span></div>
   {% if ladder %}
-  <ul class="items">
+  <ul class="ad-issues">
     {% for e in ladder %}
-    <li>
-      <div class="row"><strong class="grow">{% if e.unit %}<a href="/dashboard/{{ e.unit.building_id }}/debtors">{{ e.building.name }}, דירה {{ e.unit.number }}</a>{% else %}דירה לא מזוהה{% endif %}</strong><span class="muted">{{ e.at|dt }}</span></div>
-      <p>{{ e.hint }}</p>
-      <details><summary>הפירוט הטכני</summary><pre class="tech">{{ e.message }}</pre></details>
-    </li>
+    <li><div class="ad-issue">{{ ad.badge('mail', 'warn') }}
+      <h3>{% if e.unit %}<a href="/dashboard/{{ e.unit.building_id }}/debtors">{{ e.building.name }}, דירה {{ e.unit.number }}</a>{% else %}דירה לא מזוהה{% endif %}</h3>
+      <p class="ad-small">{{ e.at|dt }}</p>
+      <dl class="ad-say">
+        <div><dt>מה קרה</dt><dd>המערכת ניסתה לשלוח לחייב את ההודעה הבאה ולא הצליחה.</dd></div>
+        <div><dt>מה עושים</dt><dd>{{ e.hint }}</dd></div>
+      </dl>
+      <details class="ad-fold quiet"><summary>הפירוט הטכני</summary><div class="body"><pre class="tech">{{ e.message }}</pre></div></details>
+    </div></li>
     {% endfor %}
   </ul>
   <p class="muted">השלב ינוסה שוב בהרצה היומית הבאה. עד אז החייב לא קיבל את ההודעה.</p>
-  {% else %}<p class="empty">שום שלב לא נחסם.</p>{% endif %}
+  {% else %}{{ ad.calm('check', 'שום שלב לא נחסם.', row=True) }}{% endif %}
 </section>
 
-<section class="card" aria-labelledby="b-h">
-  <div class="card-head"><h2 id="b-h">חודשים שסגירתם חסומה</h2><span class="muted">{{ blocked|length }}</span></div>
+<div class="ad-section"><h2 id="b-h">חודשים שסגירתם חסומה</h2><span class="ad-count{% if not blocked %} calm{% endif %}">{{ blocked|length }}</span></div>
+<section class="card ad-files" aria-labelledby="b-h">
   {% if blocked %}
-  <ul class="items">{% for r in blocked %}<li class="row"><span class="grow"><a href="/dashboard/{{ r.building_id }}/reports">{{ building_names.get(r.building_id) }}, {{ r.period|period }}</a></span><span>{{ (r.totals_json or {}).get('gaps', [])|length|count_he('פער אחד', 'פערים') }}</span></li>{% endfor %}</ul>
-  {% else %}<p class="empty">אין חודשים חסומים.</p>{% endif %}
+  <ul class="ad-rows">{% for r in blocked %}<li><a class="ad-row" href="/dashboard/{{ r.building_id }}/reports">{{ ad.badge('lock', 'bad') }}
+    <span class="ad-row-t"><strong>{{ building_names.get(r.building_id) }}, {{ r.period|period }}</strong>
+      <span>{{ (r.totals_json or {}).get('gaps', [])|length|count_he('פער אחד', 'פערים') }} בין הפנקס לבנק. הדוח לא יישלח עד שהנציגות תסגור אותם.</span></span>
+    <span class="ad-row-e">לפערים{{ ad.icon('go') }}</span></a></li>{% endfor %}</ul>
+  {% else %}{{ ad.calm('check', 'אין חודשים חסומים.', row=True) }}{% endif %}
 </section>
 
+<div class="ad-section"><h2 id="m-h">הודעות שלא נשלחו</h2><span class="ad-count{% if not failed_messages %} calm{% endif %}">{{ failed_messages|length }}</span></div>
 <section class="card" aria-labelledby="m-h">
-  <div class="card-head"><h2 id="m-h">הודעות שלא נשלחו</h2><span class="muted">{{ failed_messages|length }}</span></div>
   {% if failed_messages %}
-  <ul class="items">{% for o in failed_messages %}<li><div class="row"><span class="grow num">{{ o.to_phone|phone }}</span><span class="muted">{{ o.created_at|dt }} · {{ o.attempts }} ניסיונות</span></div>
-    <details><summary>הפירוט הטכני</summary><pre class="tech">{{ o.last_error or '' }}</pre></details></li>{% endfor %}</ul>
-  {% else %}<p class="empty">כל ההודעות נשלחו.</p>{% endif %}
+  <ul class="ad-issues">{% for o in failed_messages %}<li><div class="ad-issue">{{ ad.badge('chat', 'bad') }}
+    <h3>הודעה ל-<a class="num" href="tel:{{ o.to_phone }}">{{ o.to_phone|phone }}</a> לא יצאה</h3>
+    <p class="ad-small">{{ o.created_at|dt }} · {{ o.attempts }} ניסיונות</p>
+    <dl class="ad-say"><div><dt>מה עושים</dt><dd>המערכת כבר ניסתה כמה פעמים. אם זה דחוף, מתקשרים למספר. אם יש הרבה כאלה, פונים לאיש התמיכה הטכנית.</dd></div></dl>
+    <details class="ad-fold quiet"><summary>הפירוט הטכני</summary><div class="body"><pre class="tech">{{ o.last_error or '' }}</pre></div></details></div></li>{% endfor %}</ul>
+  {% else %}{{ ad.calm('check', 'כל ההודעות נשלחו.', row=True) }}{% endif %}
 </section>
 
+<div class="ad-section"><h2 id="r-h">מה המערכת עושה לבד</h2><p>הריצה האחרונה של כל משימה</p></div>
 <section class="card" aria-labelledby="r-h">
-  <h2 id="r-h">הריצה האחרונה של כל משימה</h2>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>משימה</th><th>ריצה אחרונה</th><th>מצב</th></tr></thead>
-    <tbody>{% for r in last_runs %}
-      <tr><td class="lead num" data-label="משימה">{{ r.name }}</td>
-        <td data-label="ריצה אחרונה">{% if r.job %}{{ r.job.started_at|dt }}{% else %}עוד לא רצה{% endif %}</td>
-        <td data-label="מצב">{% if r.job %}{{ ui.chip('good' if r.job.status.value == 'done' else ('bad' if r.job.status.value == 'failed' else 'info'), r.job.status|job_status) }}{% elif r.name in without_handler %}{{ ui.chip('plain', 'בלי קוד עדיין') }}{% endif %}</td></tr>{% endfor %}</tbody>
-  </table>
-  </div>
-  {% if without_handler %}<p class="muted">משימות שרשומות בלוח הזמנים ואין להן עדיין קוד: <span class="num">{{ without_handler|join(', ') }}</span>.</p>{% endif %}
+  <ul class="ad-auto">{% for r in last_runs %}{% set info = JOBS.get(r.name) %}
+    {% set st = r.job.status.value if r.job else '' %}
+    <li><span class="ad-dot {{ 'good' if st == 'done' else ('bad' if st == 'failed' else ('info' if st == 'running' else '')) }}"></span>
+      <span class="ad-auto-t"><strong>{{ info[0] if info else r.name }}</strong>
+        <span>{% if r.job %}ריצה אחרונה: {{ r.job.started_at|dt }}{% else %}עוד לא רצה{% endif %}</span></span>
+      {% if r.job %}{{ ui.chip('good' if st == 'done' else ('bad' if st == 'failed' else 'info'), r.job.status|job_status) }}{% elif r.name in without_handler %}{{ ui.chip('plain', 'בלי קוד עדיין') }}{% endif %}</li>{% endfor %}</ul>
+  <details class="ad-fold quiet"><summary>הפירוט הטכני</summary><div class="body">
+    <p class="ad-small">השמות הטכניים של המשימות, למי שמטפל בשרת: <span dir="ltr">{% for r in last_runs %}{{ r.name }}{% if not loop.last %}, {% endif %}{% endfor %}</span>.</p>
+    {% if without_handler %}<p class="muted">משימות שרשומות בלוח הזמנים ואין להן עדיין קוד: <span class="num">{{ without_handler|join(', ') }}</span>.</p>{% endif %}</div></details>
 </section>
 {% endblock %}

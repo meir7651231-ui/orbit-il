@@ -1,28 +1,45 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
+{% set ns = namespace(msg=0, llm=0, failed=0, over=0) %}
+{% for r in rows %}{% set ns.msg = ns.msg + r.messages_cost %}{% set ns.llm = ns.llm + r.llm_cost %}{% set ns.failed = ns.failed + r.failed %}{% if r.over %}{% set ns.over = ns.over + 1 %}{% endif %}{% endfor %}
 <div class="page-head">
   <div><h1>עלויות הודעות ו-LLM</h1><p>{{ period|period }}</p></div>
-  <form class="inline" method="get" action="/admin/costs"><div class="field"><label for="cp">חודש</label><select id="cp" name="period">{% for p in periods %}<option value="{{ p }}"{% if p == period %} selected{% endif %}>{{ p|period }}</option>{% endfor %}</select></div><button class="btn secondary" type="submit">הצגה</button></form>
+  <form class="ad-period" method="get" action="/admin/costs"><div class="field"><label for="cp">חודש</label><select id="cp" name="period">{% for p in periods %}<option value="{{ p }}"{% if p == period %} selected{% endif %}>{{ p|period }}</option>{% endfor %}</select></div><button class="btn secondary" type="submit">הצגה</button></form>
+</div>
+<div class="ad-kpis" role="group" aria-label="סיכום החודש">
+  <div class="ad-kpi main"><span class="ad-kpi-l">כמה עלה החודש, בערך <span class="ad-estimate">אומדן</span></span>
+    <span class="ad-kpi-v num">{{ (ns.msg + ns.llm)|ils }} <small>₪</small></span>
+    <span class="ad-kpi-n">הודעות וואטסאפ ותשובות של העוזר האוטומטי, בכל הבניינים.</span></div>
+  <div class="ad-kpi"><span class="ad-kpi-l">הודעות וואטסאפ <span class="ad-estimate">אומדן</span></span><span class="ad-kpi-v num">{{ ns.msg|ils }} <small>₪</small></span></div>
+  <div class="ad-kpi"><span class="ad-kpi-l">העוזר האוטומטי <span class="ad-estimate">אומדן</span></span><span class="ad-kpi-v num">{{ ns.llm|ils }} <small>₪</small></span></div>
 </div>
 <div class="notice info"><strong>אומדן, לא חשבונית.</strong> הספירה מדויקת (לפי ההודעות שנשלחו והתשובות האוטומטיות שנרשמו). המחיר ליחידה הוא הערכה שנקבעת בהגדרות:
   <span class="num">{{ settings.COST_PER_TEMPLATE_MESSAGE_AGOROT|ils }} ₪</span> להודעה יזומה, <span class="num">{{ settings.COST_PER_LLM_REPLY_AGOROT|ils }} ₪</span> לתשובה אוטומטית. את העלות בפועל יש לקחת מחשבונות Meta ו-Anthropic. התראה מופיעה כשהודעות של בניין עוברות <span class="num">{{ settings.MESSAGE_COST_ALERT_AGOROT|ils }} ₪</span> בחודש.</div>
-<section class="card">
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>בניין</th><th class="num">הודעות יזומות</th><th class="num">מסמכים</th><th class="num">תשובות בשיחה</th><th class="num">נכשלו</th><th class="num">אומדן הודעות</th><th class="num">תשובות אוטומטיות</th><th class="num">אומדן LLM</th></tr></thead>
-    <tbody>
-    {% for r in rows %}
-    <tr>
-      <td class="lead" data-label="בניין">{{ r.name }}{% if r.over %} {{ ui.chip('warn', 'מעל הסף') }}{% endif %}</td>
-      <td class="num" data-label="הודעות יזומות">{{ r.templates }}</td><td class="num" data-label="מסמכים">{{ r.documents }}</td>
-      <td class="num" data-label="תשובות בשיחה">{{ r.free_messages }}</td><td class="num" data-label="נכשלו">{{ r.failed }}</td>
-      <td class="num" data-label="אומדן הודעות">{{ r.messages_cost|ils }} ₪</td>
-      <td class="num" data-label="תשובות אוטומטיות">{{ r.llm_replies }}</td><td class="num" data-label="אומדן LLM">{{ r.llm_cost|ils }} ₪</td>
-    </tr>
-    {% else %}<tr><td class="full empty" colspan="8">לא נשלחו הודעות בחודש הזה.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
-</section>
+
+<div class="ad-section"><h2>לפי בניין</h2>{% if ns.over %}<span>{{ ui.chip('warn', ns.over|count_he('בניין אחד מעל הסף', 'בניינים מעל הסף')) }}</span>{% endif %}</div>
+{% if rows %}
+<div class="ad-cards">
+  {% for r in rows %}
+  <section class="card ad-cost">
+    <div class="ad-cost-head"><h3>{{ r.name }}{% if r.over %} {{ ui.chip('warn', 'מעל הסף') }}{% endif %}</h3>
+      <span><span class="ad-total num">{{ (r.messages_cost + r.llm_cost)|ils }} ₪</span> <span class="ad-estimate">אומדן</span></span></div>
+    <dl class="ad-facts">
+      <div><dt>אומדן הודעות</dt><dd class="strong num">{{ r.messages_cost|ils }} ₪</dd></div>
+      <div><dt>אומדן LLM, העוזר האוטומטי</dt><dd class="strong num">{{ r.llm_cost|ils }} ₪</dd></div>
+    </dl>
+    <dl class="ad-facts">
+      <div><dt>הודעות יזומות</dt><dd class="num">{{ r.templates }}</dd></div>
+      <div><dt>מסמכים</dt><dd class="num">{{ r.documents }}</dd></div>
+      <div><dt>תשובות בשיחה</dt><dd class="num">{{ r.free_messages }}</dd></div>
+      <div><dt>תשובות אוטומטיות</dt><dd class="num">{{ r.llm_replies }}</dd></div>
+      <div><dt>נכשלו</dt><dd>{% if r.failed %}{{ ui.chip('bad', r.failed) }}{% else %}<span class="num">0</span>{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card">{{ ad.calm('chat', 'לא נשלחו הודעות בחודש הזה.', 'כשיישלחו הודעות, האומדן יופיע כאן לפי בניין.', 'plain') }}</section>
+{% endif %}
 {% endblock %}

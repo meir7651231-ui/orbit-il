@@ -1,29 +1,44 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_ui.html" as ad %}
 {% block content %}
+{% set bal = unit_statement.balance_agorot %}
+<a class="ad-back" href="/owner">{{ ad.icon('back') }}חזרה</a>
 <div class="page-head">
-  <div><h1>כרטסת דירה {{ unit.number }}</h1><p><a href="/owner">חזרה</a> · {{ building.name }}, {{ building.address }}</p></div>
-  <div class="actions"><a class="btn secondary small" href="/owner/units/{{ unit.id }}/statement.pdf">PDF</a><a class="btn secondary small" href="/owner/units/{{ unit.id }}/statement.csv">CSV</a></div>
+  <div><h1>כרטסת דירה {{ unit.number }}</h1><p>{{ building.name }}, {{ building.address }}</p></div>
+  <div class="actions"><a class="btn secondary small" href="/owner/units/{{ unit.id }}/statement.pdf">{{ ad.icon('download') }}PDF</a><a class="btn secondary small" href="/owner/units/{{ unit.id }}/statement.csv">{{ ad.icon('download') }}CSV</a></div>
 </div>
-<div class="grid"><section class="card tile"><span class="label">יתרה</span><span class="value">{{ ui.balance(unit_statement.balance_agorot) }}</span>
-  <span class="note">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></span></section></div>
-<section class="card">
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="num">חיוב</th><th class="num">תשלום</th><th class="num">יתרה</th></tr></thead>
-    <tbody>
-    {% for line in unit_statement.lines %}
-    <tr><td data-label="תאריך">{{ line.date|d }}</td><td class="lead" data-label="פירוט">{{ line.description }}</td><td data-label="אסמכתה">{{ line.reference }}</td>
-      <td class="num" data-label="חיוב">{% if line.debit_agorot %}{{ line.debit_agorot|ils }}{% endif %}</td>
-      <td class="num" data-label="תשלום">{% if line.credit_agorot %}{{ line.credit_agorot|ils }}{% endif %}</td>
-      <td class="num" data-label="יתרה">{{ line.balance_agorot|ils }}</td></tr>
-    {% else %}<tr><td class="full empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
+<section class="card ad-balance{% if bal > 0 %} debt{% endif %}" aria-label="יתרה">
+  <span class="ad-balance-l">יתרה</span>
+  <span class="ad-balance-v"{% if bal > 0 %} data-ad-count{% endif %}>{{ (bal if bal >= 0 else -bal)|ils }} <small>₪</small></span>
+  <p class="ad-balance-s{% if bal == 0 %} good{% endif %}">{% if bal > 0 %}{{ ui.chip('bad', 'חוב') }} זה הסכום שנשאר לתשלום.{% elif bal < 0 %}{{ ui.chip('info', 'זכות') }} שילמת יותר ממה שחויבת.{% else %}{{ ui.chip('good', 'מאוזן') }} הכול שולם.{% endif %}</p>
+  <dl class="ad-split">
+    <div><dt>חיובים</dt><dd><span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span></dd></div>
+    <div><dt>תשלומים</dt><dd><span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></dd></div>
+  </dl>
 </section>
-<section class="card"><h2>קבלות</h2>
-  {% if receipts %}<ul class="items">{% for receipt, payment in receipts %}<li class="row"><span>קבלה {{ receipt.number }} · {{ payment.received_at|d }} · {{ ui.money(payment.amount_agorot) }}</span><a href="/owner/receipts/{{ receipt.id }}.pdf">הורדה</a></li>{% endfor %}</ul>
-  {% else %}<p class="empty">אין קבלות.</p>{% endif %}
+
+<div class="ad-section"><h2 id="led-h">מה חויב ומה שולם</h2></div>
+<section class="card" aria-labelledby="led-h">
+  {% if unit_statement.lines %}
+  <div class="ad-ledger-head" aria-hidden="true"><span>תאריך</span><span>פירוט</span><span>חיוב</span><span>תשלום</span><span>יתרה</span></div>
+  <ol class="ad-ledger">
+    {% for line in unit_statement.lines %}
+    <li><span class="what">{{ line.description }}{% if line.reference %} <span class="ad-small">· <span class="sr-only">אסמכתה </span>{{ line.reference }}</span>{% endif %}</span>
+      <span class="amt{% if not line.debit_agorot %} none{% endif %}">{% if line.debit_agorot %}<span class="sr-only">חיוב </span><span class="num">{{ line.debit_agorot|ils }}</span>{% endif %}</span>
+      <span class="amt paid{% if not line.credit_agorot %} none{% endif %}">{% if line.credit_agorot %}<span class="sr-only">תשלום </span><span class="num">+{{ line.credit_agorot|ils }}</span>{% endif %}</span>
+      <span class="when">{{ line.date|d }}</span>
+      <span class="bal"><span class="bal-l">יתרה </span><span class="num">{{ line.balance_agorot|ils }}</span></span></li>
+    {% endfor %}
+  </ol>
+  {% else %}{{ ad.calm('coins', 'אין עדיין חיובים או תשלומים.', 'החיוב הראשון יופיע כאן בתחילת החודש.', 'plain') }}{% endif %}
+</section>
+
+<div class="ad-section"><h2 id="rc-h">קבלות</h2></div>
+<section class="card ad-files" aria-labelledby="rc-h">
+  {% if receipts %}<ul class="ad-rows">{% for receipt, payment in receipts %}<li><a class="ad-row" href="/owner/receipts/{{ receipt.id }}.pdf">{{ ad.badge('check', 'good') }}
+    <span class="ad-row-t"><strong>{{ ui.money(payment.amount_agorot) }}</strong><span>קבלה {{ receipt.number }} · {{ payment.received_at|d }}</span></span>
+    <span class="ad-row-e">הורדה{{ ad.icon('download') }}</span></a></li>{% endfor %}</ul>
+  {% else %}{{ ad.calm('doc', 'אין קבלות.', 'אחרי כל תשלום מופקת קבלה, והיא תופיע כאן.', 'plain') }}{% endif %}
 </section>
 {% endblock %}

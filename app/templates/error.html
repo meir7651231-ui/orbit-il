@@ -5,15 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }} · {{ brand }}</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/css/admin.css">
 </head>
-<body>
-<main class="center" id="main">
-  <div class="card">
-    <h1>{{ title }}</h1>
-    <p>{{ detail }}</p>
-    {% if back and request.headers.get('referer', '').startswith(request.base_url|string) %}<p><a class="btn" href="{{ request.headers.get('referer') }}">חזרה לדף הקודם</a></p>{% endif %}
-    <p><a class="btn secondary" href="/">חזרה לדף הראשי</a></p>
-  </div>
-</main>
+{% import "admin/_ui.html" as ad %}
+{# what the person can do about it, by status code #}
+{% set HELP = {
+  403: 'הדף הזה שייך לתפקיד אחר, או לבניין אחר. אם לדעתך זו טעות, אפשר לפנות למנהל החברה.',
+  404: 'ייתכן שהקישור ישן, או שהכתובת הוקלדה עם טעות. שום דבר לא נמחק.',
+  429: 'מחכים כמה דקות ומנסים שוב. ההגבלה מגינה על החשבון שלך מניחושים.',
+  413: 'מנסים שוב עם קובץ קטן יותר.',
+  415: 'מנסים שוב עם קובץ מהסוג שהדף ביקש.',
+} %}
+<body class="ad-entry-body">
+<div class="ad-entry">
+  <div class="ad-facade" aria-hidden="true"><div class="ad-facade-in">{% for n in range(96) %}<i{% if n in (9, 33, 61) %} class="on"{% endif %}></i>{% endfor %}</div></div>
+  <main class="ad-entry-main" id="main">
+    <div class="ad-entry-card">
+      <a class="ad-entry-brand" href="/"><span class="ad-mark" aria-hidden="true"></span><span>{{ brand }}</span></a>
+      {% if code %}<p class="ad-errcode" aria-hidden="true">{{ code }}</p>{% endif %}
+      <h1>{{ title }}</h1>
+      {# a route that does not exist answers with the framework's English phrase: say it in Hebrew #}
+      {% set PLAIN = {404: 'לא מצאנו דף בכתובת הזאת.', 403: 'הדף הזה אינו פתוח לך.', 405: 'אי אפשר לפתוח את הכתובת הזאת בדרך הזאת.'} %}
+      {% set say = PLAIN.get(code, title) if detail in ('Not Found', 'Forbidden', 'Method Not Allowed') else detail %}
+      {% if say != title %}<p class="ad-entry-lede">{{ say }}</p>{% endif %}
+      {% if code in HELP and HELP[code] != detail %}<p class="ad-entry-help"><strong>מה אפשר לעשות</strong>{{ HELP[code] }}</p>{% endif %}
+      <div class="ad-entry-acts">
+        {% if back and request.headers.get('referer', '').startswith(request.base_url|string) %}<p><a class="btn" href="{{ request.headers.get('referer') }}">חזרה לדף הקודם</a></p>{% endif %}
+        <p><a class="btn secondary" href="/">חזרה לדף הראשי</a></p>
+      </div>
+    </div>
+  </main>
+</div>
 </body>
 </html>
