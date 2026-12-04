@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · {{ brand }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main class="center" id="main">
+  <div class="card">
+    <h1>{{ title }}</h1>
+    <p>{{ detail }}</p>
+    {% if back and request.headers.get('referer', '').startswith(request.base_url|string) %}<p><a class="btn" href="{{ request.headers.get('referer') }}">חזרה לדף הקודם</a></p>{% endif %}
+    <p><a class="btn secondary" href="/">חזרה לדף הראשי</a></p>
+  </div>
+</main>
+</body>
+</html>

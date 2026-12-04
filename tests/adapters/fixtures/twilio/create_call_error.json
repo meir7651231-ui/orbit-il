@@ -1,0 +1,10 @@
+{
+ "_source": "Written from Twilio's public documentation (Programmable Voice: Calls resource, TwiML <Gather>/<Play>, webhook security), December 2026. Not recorded from a live account; SIDs are invented and deliberately not in Twilio's real format.",
+ "status": 400,
+ "json": {
+  "code": 21211,
+  "message": "The 'To' number is not a valid phone number.",
+  "more_info": "https://www.twilio.com/docs/errors/21211",
+  "status": 400
+ }
+}

@@ -1,0 +1,14 @@
+.venv
+.git
+.env
+var
+vendor
+tests
+docs
+08-golive
+**/__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+*.egg-info
+07-sales/*.md

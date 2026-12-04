@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>כל הבניינים</h1><p>{{ rows|length|count_he("בניין אחד", "בניינים") }}</p></div>
+  <a class="btn secondary" href="/admin/buildings/new">בניין חדש</a></div>
+{% for r in rows %}
+{% set b = r.building %}
+<section class="card" aria-labelledby="b-{{ b.id }}">
+  <div class="card-head"><h2 id="b-{{ b.id }}"><a href="/dashboard/{{ b.id }}">{{ b.name }}</a></h2>
+    <span>{{ ui.chip('good' if b.status.value == 'active' else ('warn' if b.status.value in ('onboarding', 'offboarding') else 'plain'), b.status|building_status) }} <span class="muted">{{ b.address }}, {{ b.city }} · {{ b.units_count }} דירות</span></span></div>
+  {% if r.collection is defined %}
+  <dl class="facts">
+    <dt>גבייה, {{ r.collection.period|period }}</dt><dd>{{ r.collection.rate_text }} · חוב בפיגור {{ ui.money(r.collection.total_debt_agorot) }} ({{ r.collection.units_in_debt|count_he("דירה אחת", "דירות") }})</dd>
+    <dt>יתרת הבנק</dt><dd>{{ ui.money(r.bank_balance) }}</dd>
+    <dt>קריאות</dt><dd>{{ r.tickets_open }} פתוחות{% if r.tickets_overdue %} {{ ui.chip('bad', r.tickets_overdue ~ ' חורגות מהיעד') }}{% endif %}{% if r.escalated %} {{ ui.chip('warn', r.escalated ~ ' ממתינות לך') }}{% endif %}</dd>
+    <dt>דף בנק</dt><dd>{% if r.statement.reminder %}{{ ui.chip('warn', 'לא הועלה ' ~ (r.statement.days_since ~ ' ימים' if r.statement.last_upload_at else 'אף פעם')) }}{% else %}הועלה {{ r.statement.last_upload_at|d }}{% endif %}{% if r.unmatched %} · {{ r.unmatched }} תנועות לא מזוהות{% endif %}</dd>
+    {% if r.blocked %}<dt>סגירת חודש</dt><dd>{{ ui.chip('bad', r.blocked|count_he('חודש חסום אחד', 'חודשים חסומים')) }} <a href="/dashboard/{{ b.id }}/reports">לפערים</a></dd>{% endif %}
+  </dl>
+  {% else %}<p class="muted">{% if b.status.value == 'closed' %}הבניין סגור.{% else %}הבניין עדיין אינו פעיל; נתוני גבייה וקריאות יופיעו אחרי ההפעלה.{% endif %}</p>{% endif %}
+  <div class="actions">
+    <a class="btn secondary small" href="/admin/buildings/{{ b.id }}">פרטים והגדרות</a>
+    <a class="btn secondary small" href="/admin/buildings/{{ b.id }}/committee">נציגות</a>
+    <a class="btn secondary small" href="/admin/buildings/{{ b.id }}/vendors">ספקים וכוננים</a>
+    {% if b.status.value in ('onboarding', 'lead') %}<a class="btn small" href="/admin/buildings/{{ b.id }}/activate">הפעלה</a>{% endif %}
+    {% if b.status.value == 'offboarding' %}<a class="btn secondary small" href="/admin/buildings/{{ b.id }}/offboarding">סיום התקשרות</a>{% endif %}
+  </div>
+</section>
+{% else %}<div class="card"><p class="empty">עוד אין בניינים במערכת.</p></div>{% endfor %}
+<details class="more"><summary>קליטת בניין חדש מקובץ אקסל</summary><div class="body">
+  <p class="muted">אפשר גם <a href="/admin/buildings/new">ליצור בניין ידנית</a> ולקלוט את הקובץ אחר כך.</p>
+  <p class="muted">הנציגות ממלאת את <a href="/static/building-template.xlsx">תבנית האקסל</a>: דירות, בעלים, שוכרים, דמי ועד ויתרות. אם יש בקובץ שגיאה אחת, דבר לא נשמר, והשגיאות מוצגות לתיקון.</p>
+  <form method="post" action="/admin/buildings/import-file" enctype="multipart/form-data">{{ ui.csrf() }}
+    <div class="field"><label for="imp">קובץ הבניין <span class="hint">xlsx</span></label><input id="imp" name="file" type="file" accept=".xlsx" required></div>
+    <button class="btn" type="submit">בדיקה וקליטה</button></form></div></details>
+{% endblock %}

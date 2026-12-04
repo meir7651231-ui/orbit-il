@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>ספקים בכל הבניינים</h1><p>רישיון, ביטוח וביצועים. ספק שתוקף הרישיון או הביטוח שלו פג אינו משובץ לעבודה.</p></div>
+  <a class="btn secondary" href="/admin/vendors/new">ספק חדש</a></div>
+<section class="card">
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>ספק</th><th>תחום</th><th>כשירות</th><th>רישיון</th><th>ביטוח</th><th>דירוג</th><th>קריאות</th><th>בניינים</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    {% set v = r.vendor %}{% set p = r.performance %}
+    <tr>
+      <td class="lead" data-label="ספק"><a href="/admin/vendors/{{ v.id }}">{{ v.name }}</a><br><span class="muted num">{{ v.phone_e164|phone }}</span></td>
+      <td data-label="תחום">{{ v.trade|category }}{% if r.on_call %} {{ ui.chip('info', 'כונן') }}{% endif %}</td>
+      <td data-label="כשירות">{% if p.eligible %}{{ ui.chip('good', 'כשיר') }}{% else %}{{ ui.chip('bad', p.ineligible_reason|vendor_reason) }}{% endif %}{% if r.missed >= 2 %} {{ ui.chip('bad', 'לא ענה ל-' ~ r.missed ~ ' קריאות חירום') }}{% endif %}</td>
+      <td data-label="רישיון">{% if v.license_expiry %}{{ v.license_expiry|d }}{% if v.license_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif v.license_expiry <= soon %} {{ ui.chip('warn', 'בקרוב') }}{% endif %}{% else %}—{% endif %}</td>
+      <td data-label="ביטוח">{% if v.insurance_expiry %}{{ v.insurance_expiry|d }}{% if v.insurance_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif v.insurance_expiry <= soon %} {{ ui.chip('warn', 'בקרוב') }}{% endif %}{% else %}{{ ui.chip('warn', 'לא הוזן') }}{% endif %}</td>
+      <td data-label="דירוג">{% if v.rating %}{{ '%.1f'|format(v.rating) }}{% else %}—{% endif %}</td>
+      <td data-label="קריאות">{{ p.tickets_closed }} נסגרו, {{ p.tickets_open }} פתוחות{% if p.late %}, {{ p.late }} באיחור{% endif %}</td>
+      <td data-label="בניינים">{{ r.buildings|join(', ') or '—' }}</td>
+    </tr>
+    {% else %}<tr><td class="full empty" colspan="8">אין ספקים.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

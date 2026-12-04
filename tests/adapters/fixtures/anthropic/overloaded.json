@@ -1,0 +1,11 @@
+{
+ "_source": "Written from Anthropic's Messages API documentation (the response shape of /v1/messages; the claude-api skill bundled with Claude Code, cached 2026-11-03). Not recorded from a live key; ids are invented.",
+ "status": 529,
+ "json": {
+  "type": "error",
+  "error": {
+   "type": "overloaded_error",
+   "message": "Overloaded"
+  }
+ }
+}

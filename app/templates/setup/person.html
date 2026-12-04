@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>{{ person.full_name }}</h1><p><a href="{{ base }}/setup/people">כל האנשים</a></p></div></div>
+<div class="cols">
+<section class="card" aria-labelledby="pd-h">
+  <h2 id="pd-h">פרטים</h2>
+  {% if lock %}
+  {{ ui.locked(lock) }}
+  <dl class="facts">
+    <dt>שם</dt><dd>{{ person.full_name }}</dd>
+    <dt>טלפון</dt><dd class="num">{{ person.phone_e164|phone }}</dd>
+    <dt>הודעות</dt><dd>{{ 'הודעות חובה בלבד' if person.comms_level.value == 'essential_only' else 'כל הודעות השירות' }}</dd>
+  </dl>
+  {% else %}
+  <form method="post" action="{{ base }}/setup/people/{{ person.id }}">{{ ui.csrf() }}
+    <div class="field"><label for="p-name">שם מלא</label><input id="p-name" name="full_name" type="text" maxlength="200" value="{{ person.full_name }}" required></div>
+    <div class="field"><label for="p-phone">טלפון נייד <span class="hint">המספר מזהה את האדם בוואטסאפ ובכניסה ללוח הבקרה</span></label>
+      <input class="ltr" id="p-phone" name="phone" type="tel" inputmode="tel" value="{{ person.phone_e164|phone if person.phone_e164 else '' }}"></div>
+    <div class="field"><label for="p-email">דואר אלקטרוני <span class="hint">רשות</span></label><input class="ltr" id="p-email" name="email" type="text" inputmode="email" maxlength="200" value="{{ person.email or '' }}"></div>
+    <div class="field"><label for="p-comms">אילו הודעות האדם מקבל</label>
+      {% if person.comms_level.value == 'essential_only' %}
+      <select id="p-comms" name="comms_level"><option value="essential_only" selected>הודעות חובה בלבד: חיוב וחירום</option></select>
+      <span class="hint">האדם ביקש "הסר". רק הוא עצמו יכול לחזור לקבל את כל ההודעות, בהודעת "הצטרף" בוואטסאפ.</span>
+      {% else %}
+      <select id="p-comms" name="comms_level"><option value="all" selected>כל הודעות השירות</option><option value="essential_only">הודעות חובה בלבד: חיוב וחירום (לבקשת האדם)</option></select>
+      {% endif %}</div>
+    <p class="muted">החלפת מספר טלפון מנתקת את הכניסות הפתוחות של האדם ללוח הבקרה, והודעות וקודי כניסה יישלחו מעכשיו למספר החדש.</p>
+    <button class="btn" type="submit">שמירה</button>
+  </form>
+  {% endif %}
+</section>
+<section class="card" aria-labelledby="pu-h">
+  <h2 id="pu-h">הקשר לבניין</h2>
+  <ul class="items">
+    {% if member %}<li><strong>נציגות:</strong> {{ member.role|committee_role }}{% if member.can_approve %} {{ ui.chip('good', 'רשאי/ת לאשר') }}{% endif %}{% if member.is_bank_signatory %} {{ ui.chip('info', 'מורשה חתימה') }}{% endif %}</li>{% endif %}
+    {% for item in links %}
+    <li><a href="{{ base }}/setup/units/{{ item.unit.id }}">דירה {{ item.unit.number }}</a> <span class="muted">{{ item.link.role|unit_role }}{% if item.link.is_payer %}, משלם/ת{% endif %}{% if item.link.from_date %}, מ-{{ item.link.from_date|d }}{% endif %}{% if item.link.to_date %}, עד {{ item.link.to_date|d }}{% endif %}</span>{% if not item.current %} {{ ui.chip('plain', 'הסתיים') }}{% endif %}</li>
+    {% else %}{% if not member %}<li class="empty">אין קשר רשום.</li>{% endif %}{% endfor %}
+  </ul>
+  <p class="muted">שיוך לדירה, עזיבה והחלפת שוכר נעשים במסך הדירה.</p>
+</section>
+</div>
+{% endblock %}

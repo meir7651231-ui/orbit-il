@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>שלום {{ user.full_name }}</h1><p>כאן רואים את הכרטסת של הדירה שלך ואת הדוחות של הבניין.</p></div></div>
+<div class="grid">
+  {% for u in units %}
+  <section class="card tile">
+    <span class="label">{{ u.building.name }}, דירה {{ u.unit.number }}</span>
+    <span class="value">{{ ui.balance(u.balance) }}</span>
+    <a class="more" href="/owner/units/{{ u.unit.id }}">לכרטסת המלאה</a>
+  </section>
+  {% endfor %}
+</div>
+<section class="card" aria-labelledby="r-h">
+  <h2 id="r-h">הדוחות החודשיים של הבניין</h2>
+  {% if reports %}
+  <ul class="items">{% for r in reports %}<li class="row"><span class="grow">{{ buildings[r.building_id].name }}, {{ r.period|period }}</span><a href="/owner/reports/{{ r.id }}.pdf">הורדת הדוח</a></li>{% endfor %}</ul>
+  {% else %}<p class="empty">עוד לא נשלחו דוחות.</p>{% endif %}
+  <p class="muted">בדוחות לבעלי הדירות החוב של הבניין מוצג כסכום כולל, בלי שמות ובלי מספרי דירות.</p>
+</section>
+<section class="card" aria-labelledby="h-h">
+  <h2 id="h-h">דין וחשבון כספי חצי שנתי</h2>
+  <form class="inline" method="get" action="/owner/units/{{ units[0].unit.id }}/half-year.pdf">
+    <div class="field"><label for="hy">שנה</label><select id="hy" name="year"><option value="{{ half_year }}">{{ half_year }}</option><option value="{{ half_year - 1 }}">{{ half_year - 1 }}</option></select></div>
+    <div class="field"><label for="hh">חציון</label><select id="hh" name="half"><option value="1"{% if half == 1 %} selected{% endif %}>ינואר עד יוני</option><option value="2"{% if half == 2 %} selected{% endif %}>יולי עד דצמבר</option></select></div>
+    <button class="btn secondary" type="submit">הפקה</button></form>
+  <p class="muted">לעיון בפנקס, בחשבוניות ובקבלות של הבית אפשר לפנות לנציגות. החשבוניות מקושרות מתוך הדוחות החודשיים.</p>
+</section>
+{% endblock %}

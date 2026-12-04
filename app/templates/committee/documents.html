@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>מסמכים</h1><p>הסכם הניהול, החלטות האסיפה והמסמכים שהנציגות העלתה. הדוחות הכספיים נמצאים ב<a href="{{ base }}/reports">דוחות</a>.</p></div></div>
+<div class="cols">
+<section class="card" aria-labelledby="ag-h">
+  <h2 id="ag-h">הסכמים</h2>
+  <ul class="items">
+    {% for a in agreements %}
+    <li class="row"><span class="grow"><strong>{{ a.type|agreement_type }}</strong> <span class="muted">גרסה {{ a.version }}{% if a.signed_at %} · נחתם {{ a.signed_at|d }}{% if names.get(a.signed_by_person_id) %} בידי {{ names.get(a.signed_by_person_id) }}{% endif %}{% endif %}</span></span>
+      <a href="{{ base }}/documents/agreements/{{ a.id }}.pdf">{{ 'העותק החתום' if a.file_path else 'נוסח ההסכם' }}</a></li>
+    {% else %}<li class="empty">לא רשום הסכם.</li>{% endfor %}
+  </ul>
+</section>
+<section class="card" aria-labelledby="as-h">
+  <h2 id="as-h">אסיפות כלליות והחלטות</h2>
+  <ul class="items">
+    {% for a in assemblies %}
+    <li class="row"><span class="grow"><strong>{{ a.subject }}</strong><br><span class="muted">{{ a.held_at|d }}{% if a.share_for_pct is not none %} · בעד: {{ a.share_for_pct }}% (נדרש {{ a.required_pct }}%){% endif %}</span>
+      {% if a.passed %}{{ ui.chip('good', 'התקבלה') }}{% elif a.passed is not none %}{{ ui.chip('bad', 'לא התקבלה') }}{% endif %}</span>
+      <a href="{{ base }}/documents/assemblies/{{ a.id }}.pdf">הפרוטוקול</a></li>
+    {% else %}<li class="empty">לא רשומות אסיפות.</li>{% endfor %}
+  </ul>
+</section>
+</div>
+<section class="card" aria-labelledby="up-h">
+  <h2 id="up-h">מסמכים שהועלו</h2>
+  <ul class="items">
+    {% for d in docs if d.notes != 'generated' %}
+    <li class="row"><span class="grow"><strong>{{ d.title or d.original_filename }}</strong> <span class="muted">{{ d.doc_type|doc_type }} · {{ d.uploaded_at|d }}{% if names.get(d.uploaded_by_person_id) %} · {{ names.get(d.uploaded_by_person_id) }}{% endif %}</span></span>
+      <a href="{{ base }}/documents/{{ d.id }}/file">הורדה</a></li>
+    {% else %}<li class="empty">עוד לא הועלו מסמכים.</li>{% endfor %}
+  </ul>
+</section>
+<details class="more"><summary>העלאת מסמך</summary><div class="body">
+  <p class="muted">למשל נסח טאבו, תקנון מוסכם, החלטת אסיפה על גובה התשלום, פרוטוקול מינוי הנציגות, או אישור משלוח בדואר רשום. המסמכים האלה נכנסים לתיק התביעה כשצריך.</p>
+  <form method="post" action="{{ base }}/documents" enctype="multipart/form-data">{{ ui.csrf() }}
+    <div class="fields">
+      <div class="field"><label for="d-type">סוג המסמך</label><select id="d-type" name="doc_type">{% for t in doc_types %}<option value="{{ t }}">{{ t|doc_type }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="d-title">כותרת <span class="hint">רשות</span></label><input id="d-title" name="title" type="text" maxlength="300"></div>
+      <div class="field"><label for="d-unit">שייך לדירה <span class="hint">רשות</span></label><select id="d-unit" name="unit_id"><option value="">לכל הבניין</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="d-file">הקובץ <span class="hint">עד 15MB</span></label><input id="d-file" name="file" type="file" required></div>
+    </div>
+    <button class="btn" type="submit">העלאה</button>
+  </form></div></details>
+{% endblock %}

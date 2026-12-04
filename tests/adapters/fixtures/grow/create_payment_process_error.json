@@ -1,0 +1,12 @@
+{
+ "_source": "Written from Grow's public API reference (developers.grow.business), December 2026: createPaymentProcess, the server-to-server callback (field list quoted from the reference), approveTransaction, createTransactionWithToken, refundTransaction, getTransactionInfo. The reference publishes NO example of the JSON answers; the shape {status, err, data} used here is the one Grow/Meshulam integrations commonly show and is UNVERIFIED. Ids are invented.",
+ "status": 200,
+ "json": {
+  "status": 0,
+  "err": {
+   "id": 302,
+   "message": "pageCode is not valid"
+  },
+  "data": ""
+ }
+}

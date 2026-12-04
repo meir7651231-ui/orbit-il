@@ -1,0 +1,13 @@
+{
+ "_source": "Written from Twilio's public documentation (Programmable Voice: Calls resource, TwiML <Gather>/<Play>, webhook security), December 2026. Not recorded from a live account; SIDs are invented and deliberately not in Twilio's real format.",
+ "form": {
+  "CallSid": "CAfixture0000000000000000000000002",
+  "AccountSid": "ACfixture",
+  "To": "+972521111111",
+  "From": "+97233741234",
+  "CallStatus": "no-answer",
+  "Direction": "outbound-api",
+  "ApiVersion": "2010-04-01",
+  "CallDuration": "0"
+ }
+}

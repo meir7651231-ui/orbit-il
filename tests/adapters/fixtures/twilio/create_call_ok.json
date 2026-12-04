@@ -1,0 +1,12 @@
+{
+ "_source": "Written from Twilio's public documentation (Programmable Voice: Calls resource, TwiML <Gather>/<Play>, webhook security), December 2026. Not recorded from a live account; SIDs are invented and deliberately not in Twilio's real format.",
+ "status": 201,
+ "json": {
+  "sid": "CAfixture0000000000000000000000001",
+  "status": "queued",
+  "to": "+972521111111",
+  "from": "+97233741234",
+  "direction": "outbound-api",
+  "api_version": "2010-04-01"
+ }
+}

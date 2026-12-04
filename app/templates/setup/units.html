@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>דירות ואנשים</h1><p><a href="{{ base }}/setup">ניהול הבניין</a> · {{ pager.total|count_he('דירה אחת', 'דירות') }}. לחיצה על דירה פותחת את העריכה שלה.</p></div></div>
+<section class="card" aria-labelledby="ul-h">
+  <h2 id="ul-h" class="sr-only">רשימת הדירות</h2>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>דירה</th><th>קומה</th><th class="num">שטח</th><th class="num">תשלום חודשי</th><th>בעלים</th><th>שוכר/ת</th><th></th></tr></thead>
+    <tbody>
+    {% for r in pager['items'] %}
+    <tr>
+      <td class="lead" data-label="דירה"><a href="{{ base }}/setup/units/{{ r.unit.id }}">דירה {{ r.unit.number }}</a>{% if not r.unit.active %} {{ ui.chip('plain', 'לא בשימוש') }}{% endif %}</td>
+      <td class="hide-sm" data-label="קומה">{{ r.unit.floor if r.unit.floor is not none else '—' }}</td>
+      <td class="num hide-sm" data-label="שטח">{% if r.unit.area_sqm %}{{ '%g'|format(r.unit.area_sqm) }}{% else %}—{% endif %}</td>
+      <td class="num" data-label="תשלום חודשי">{{ r.unit.monthly_fee_agorot|ils }} ₪</td>
+      <td data-label="בעלים">{% for l in r.owners %}{{ l.person.full_name }}{% if l.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ ui.chip('warn', 'אין בעלים רשום') }}{% endfor %}</td>
+      <td{% if not r.tenants %} class="hide-sm"{% endif %} data-label="שוכר/ת">{% for l in r.tenants %}{{ l.person.full_name }}{% if l.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td class="full"><a class="btn secondary small" href="{{ base }}/setup/units/{{ r.unit.id }}">עריכה</a></td>
+    </tr>
+    {% else %}<tr><td class="full empty" colspan="7">עוד לא רשומות דירות בבניין.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ ui.pager(pager, base ~ '/setup/units?page=', 'דירות') }}
+</section>
+{% if user.is_admin %}
+<details class="more"><summary>הוספת דירה</summary><div class="body">
+  <p class="muted">{% if onboarding %}הדירה תחויב כשהבניין יופעל.{% else %}הדירה תחויב החל מהחיוב החודשי הבא; לחודש הנוכחי לא נוצר חיוב.{% endif %} מספר דירה אינו יכול לחזור פעמיים באותו בניין.</p>
+  <form method="post" action="{{ base }}/setup/units">{{ ui.csrf() }}
+    <div class="fields">
+      <div class="field"><label for="nu-number">מספר הדירה</label><input class="ltr" id="nu-number" name="number" type="text" maxlength="20" required></div>
+      <div class="field"><label for="nu-floor">קומה <span class="hint">רשות</span></label><input class="ltr" id="nu-floor" name="floor" type="text" inputmode="numeric"></div>
+      <div class="field"><label for="nu-area">שטח במ"ר <span class="hint">{{ 'חובה: הבניין מחויב לפי שטח' if by_area else 'רשות' }}</span></label><input class="ltr" id="nu-area" name="area_sqm" type="text" inputmode="decimal"{% if by_area %} required{% endif %}></div>
+      {% if not by_area %}<div class="field"><label for="nu-fee">תשלום חודשי בשקלים</label><input class="ltr" id="nu-fee" name="monthly_fee" type="text" inputmode="decimal" required></div>{% endif %}
+      {% if onboarding %}<div class="field"><label for="nu-open">יתרת חוב פתוחה בשקלים <span class="hint">חוב מלפני תחילת השירות; רשות</span></label><input class="ltr" id="nu-open" name="opening_balance" type="text" inputmode="decimal"></div>{% endif %}
+      <div class="field"><label for="nu-owner">שם הבעלים</label><input id="nu-owner" name="owner_name" type="text" maxlength="200" required></div>
+      <div class="field"><label for="nu-phone">טלפון הבעלים <span class="hint">למשל 050-1234567</span></label><input class="ltr" id="nu-phone" name="owner_phone" type="tel" inputmode="tel"></div>
+    </div>
+    <button class="btn" type="submit">הוספת הדירה</button>
+  </form></div></details>
+{% else %}
+<p class="muted">הוספת דירה חדשה והוצאת דירה משימוש נעשות בידי מנהל החברה.</p>
+{% endif %}
+{% endblock %}

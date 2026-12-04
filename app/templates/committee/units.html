@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>דירות וכרטסת</h1><p>{{ rows|length }} דירות. לחיצה על דירה פותחת את הכרטסת שלה.</p></div>
+  <a class="btn secondary small" href="{{ base }}/setup/units">עריכת דירות ודיירים</a></div>
+<p class="confidential">חסוי: פירוט היתרות לפי דירה מיועד לחברי הנציגות בלבד, ואינו להפצה לכלל הדיירים.</p>
+<div class="card">
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>דירה</th><th>קומה</th><th>בעלים</th><th>שוכר/ת</th><th class="num">תשלום חודשי</th><th>יתרה</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="lead" data-label="דירה"><a href="{{ base }}/units/{{ r.unit.id }}">דירה {{ r.unit.number }}</a></td>
+      <td class="hide-sm" data-label="קומה">{{ r.unit.floor if r.unit.floor is not none else '—' }}</td>
+      <td data-label="בעלים">{% for p in r.owners %}{{ p.name }}{% if p.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
+      <td{% if not r.tenants %} class="hide-sm"{% endif %} data-label="שוכר/ת">{% for p in r.tenants %}{{ p.name }}{% if p.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td class="num" data-label="תשלום חודשי">{{ r.unit.monthly_fee_agorot|ils }} ₪</td>
+      <td data-label="יתרה">{{ ui.balance(r.balance) }}{% if r.overdue > 0 %} <span class="muted">מזה בפיגור <span class="num">{{ r.overdue|ils }} ₪</span></span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

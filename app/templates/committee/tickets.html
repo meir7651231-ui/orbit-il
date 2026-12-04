@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>קריאות שירות</h1><p>{{ overview.open }} פתוחות{% if overview.overdue %} · {{ overview.overdue }} חורגות מיעד הטיפול{% endif %}{% if overview.awaiting_approval %} · {{ overview.awaiting_approval }} ממתינות לאישור{% endif %}</p></div></div>
+<section class="card" aria-labelledby="open-h">
+  <h2 id="open-h">פתוחות</h2>
+  {% if overview.tickets %}
+  <ul class="items">
+    {% for t in overview.tickets %}
+    <li><div class="row"><a class="grow" href="{{ base }}/tickets/{{ t.ticket_id }}"><strong>{{ t.ticket_id }}. {{ t.summary }}</strong></a>
+      <span>{{ ui.ticket_chip(t.status, t.overdue) }} {{ ui.urgency_chip(t.urgency) }}</span></div>
+      <span class="muted">{{ t.category|category }}{% if t.vendor_name %} · {{ t.vendor_name }}{% endif %} · נפתחה {{ t.opened_at|d }} · יעד {{ t.deadline|d }}{% if t.scheduled_for %} · ביקור {{ t.scheduled_for|dt }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">אין קריאות פתוחות.</p>{% endif %}
+</section>
+<details class="more"><summary>פתיחת קריאה חדשה</summary><div class="body">
+  <p class="muted">גם בשם דייר שאין לו וואטסאפ. מקרה חירום (הצפה, מעלית תקועה עם אנשים, ריח גז) מדווחים בוואטסאפ או בטלפון, לא כאן.</p>
+  <form method="post" action="{{ base }}/tickets">{{ ui.csrf() }}
+    <div class="fields">
+      <div class="field"><label for="t-cat">תחום</label><select id="t-cat" name="category">{% for t in trades %}<option value="{{ t }}">{{ t|category }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="t-urg">דחיפות</label><select id="t-urg" name="urgency"><option value="normal">רגילה</option><option value="urgent">דחופה</option></select></div>
+      <div class="field"><label for="t-loc">מיקום</label><input id="t-loc" name="location" type="text" maxlength="300" placeholder="לובי, חדר מדרגות קומה 2"></div>
+      <div class="field"><label for="t-unit">נוגעת לדירה אחת? <span class="hint">רשות</span></label><select id="t-unit" name="unit_id"><option value="">לא, רכוש משותף</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="t-est">אומדן עלות בשקלים <span class="hint">רשות</span></label><input class="ltr" id="t-est" name="estimate" type="text" inputmode="decimal"></div>
+    </div>
+    <div class="field"><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5"></textarea></div>
+    <button class="btn" type="submit">פתיחת הקריאה</button>
+  </form></div></details>
+<section class="card" aria-labelledby="closed-h">
+  <h2 id="closed-h">נסגרו לאחרונה</h2>
+  {% if closed %}
+  <ul class="items">
+    {% for t in closed %}
+    <li><div class="row"><a class="grow" href="{{ base }}/tickets/{{ t.id }}">{{ t.id }}. {{ t.description or t.location or '' }}</a>{{ ui.ticket_chip(t.status.value) }}</div>
+      <span class="muted">{{ t.category|category }}{% if vendors.get(t.assigned_vendor_id) %} · {{ vendors.get(t.assigned_vendor_id) }}{% endif %} · נפתחה {{ t.opened_at|d }}{% if t.closed_at %} · נסגרה {{ t.closed_at|d }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">עוד לא נסגרו קריאות.</p>{% endif %}
+</section>
+{% endblock %}

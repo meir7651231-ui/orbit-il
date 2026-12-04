@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>דוחות חודשיים</h1><p>בחודשים הראשונים של כל בניין הדוח ממתין לבדיקה שלך לפני שהוא נשלח. אחר כך הוא נשלח לבד.</p></div></div>
+<section class="card" aria-labelledby="w-h">
+  <div class="card-head"><h2 id="w-h">ממתינים לבדיקה</h2><span class="muted">{{ waiting|length }}</span></div>
+  {% if waiting %}
+  <ul class="items">
+    {% for r in waiting %}
+    <li>
+      <strong>{{ building_names.get(r.building_id) }}, {{ r.period|period }}</strong>
+      <p class="actions"><a href="/dashboard/{{ r.building_id }}/reports/{{ r.id }}/committee.pdf">גרסת הנציגות</a><a href="/dashboard/{{ r.building_id }}/reports/{{ r.id }}/residents.pdf">גרסת בעלי הדירות</a></p>
+      <form method="post" action="/admin/reports/{{ r.id }}/send">{{ ui.csrf() }}<button class="btn" type="submit">קראתי, לשלוח לנציגות ולבעלי הדירות</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">אין דוחות שממתינים לבדיקה.</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="r-h">
+  <h2 id="r-h">הדוחות האחרונים</h2>
+  {% if recent %}
+  <ul class="items">{% for r in recent %}<li class="row"><span class="grow"><a href="/dashboard/{{ r.building_id }}/reports">{{ building_names.get(r.building_id) }}, {{ r.period|period }}</a></span>
+    <span>{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="empty">עוד לא הופקו דוחות.</p>{% endif %}
+</section>
+{% endblock %}

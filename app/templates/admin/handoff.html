@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>פניות שממתינות לאדם</h1><p>שיחות שהעוזר האוטומטי העביר: מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן.</p></div></div>
+<section class="card">
+  {% if rows %}
+  <ul class="items">
+    {% for r in rows %}
+    <li>
+      <div class="row"><a class="grow" href="/admin/handoff/{{ r.conversation_id }}"><strong>{{ r.person_name or 'מספר לא מוכר' }}</strong></a>
+        <span>{{ ui.chip('warn' if r.status == 'pending' else 'info', r.status|handoff_status) }}</span></div>
+      <span class="muted"><span class="num">{{ r.phone|phone }}</span>{% if building_names.get(r.building_id) %} · {{ building_names.get(r.building_id) }}{% endif %} · {{ r.topic|handoff_topic }} · {{ r.reason|handoff_reason }}{% if r.opened_at %} · {{ r.opened_at|dt }}{% endif %}</span>
+      {% if r.summary %}<p>{{ r.summary }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">אין פניות שממתינות.</p>{% endif %}
+</section>
+{% endblock %}

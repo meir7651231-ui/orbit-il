@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>משתמשים</h1><p>מי שיכול להיכנס ללוח הבקרה. חבר נציגות ובעל דירה נרשמים לבד בכניסה הראשונה שלהם.</p></div></div>
+<section class="card">
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>שם</th><th>תפקיד</th><th>טלפון</th><th>כניסה אחרונה</th><th>מצב</th><th></th></tr></thead>
+    <tbody>
+    {% for u in rows %}
+    <tr>
+      <td class="lead" data-label="שם">{{ u.person.full_name }}</td>
+      <td data-label="תפקיד">{{ u.role|user_role }}</td>
+      <td class="num" data-label="טלפון">{{ u.person.phone_e164|phone }}</td>
+      <td data-label="כניסה אחרונה">{{ u.last_login_at|dt }}</td>
+      <td data-label="מצב">{{ ui.chip('good' if u.active else 'plain', 'פעיל' if u.active else 'מושבת') }}</td>
+      <td class="full">{% if u.id != user.user_id %}<div class="actions">
+        {% if u.active %}
+        <form method="post" action="/admin/users/{{ u.id }}/revoke">{{ ui.csrf() }}<button class="btn secondary small" type="submit">ניתוק הכניסות הפתוחות</button></form>
+        <form method="post" action="/admin/users/{{ u.id }}/deactivate">{{ ui.csrf() }}<button class="btn danger small" type="submit">השבתה</button></form>
+        {% else %}
+        <form method="post" action="/admin/users/{{ u.id }}/activate">{{ ui.csrf() }}<button class="btn secondary small" type="submit">הפעלה מחדש</button></form>
+        {% endif %}</div>{% else %}<span class="muted">המשתמש שלך</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

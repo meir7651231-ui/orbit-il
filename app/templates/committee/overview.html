@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ building.name }}</h1><p>{{ building.address }}, {{ building.city }} · {{ building.units_count }} דירות · {{ building.status|building_status }}</p></div>
+</div>
+
+{% for report in blocked_reports %}
+<div class="notice bad" role="status"><strong>סגירת {{ report.period|period }} חסומה.</strong>
+  {{ "נמצא פער אחד" if (report.totals_json or {}).get('gaps', [])|length == 1 else "נמצאו " ~ (report.totals_json or {}).get('gaps', [])|length ~ " פערים" }} בין הפנקס לבנק, ולכן הדוח החודשי לא הופק.
+  <a href="{{ base }}/reports">לרשימת הפערים</a></div>
+{% endfor %}
+{% if ladder_errors %}
+<div class="notice bad" role="status"><strong>שלב בטיפול בחייבים לא בוצע.</strong>
+  {{ "פעולה אחת נחסמה" if ladder_errors|length == 1 else ladder_errors|length ~ " פעולות נחסמו" }} ב-30 הימים האחרונים{% if ladder_errors[0].unit %} (למשל דירה {{ ladder_errors[0].unit.number }}){% endif %}. {{ ladder_errors[0].hint }}
+  מנהל החברה רואה את הפירוט.</div>
+{% endif %}
+
+<div class="grid">
+  <section class="card tile" aria-label="יתרת הבנק">
+    <span class="label">יתרת חשבון הבנק</span>
+    <span class="value num">{{ reconciliation.bank_balance_agorot|ils }} <small>₪</small></span>
+    <span class="note">{% if statement.covered_through %}לפי דף הבנק עד {{ statement.covered_through|d }}{% else %}עוד לא הועלה דף בנק{% endif %}{% if unmatched %} · {{ unmatched }} תנועות לא מזוהות{% endif %}</span>
+    <a class="more" href="{{ base }}/bank">לדף הבנק</a>
+  </section>
+  <section class="card tile" aria-label="גבייה החודש">
+    <span class="label">גבייה, {{ collection.period|period }}</span>
+    <span class="value">{{ collection.rate_text }}</span>
+    <progress max="10000" value="{{ collection.rate_bp }}" aria-label="אחוז הגבייה החודש">{{ collection.rate_text }}</progress>
+    <span class="note"><span class="num">{{ collection.collected_agorot|ils }}</span> מתוך <span class="num">{{ collection.charged_agorot|ils }} ₪</span> · {{ previous.period|period }}: {{ previous.rate_text }}</span>
+    <a class="more" href="{{ base }}/billing">לחיובים ולתשלומים</a>
+  </section>
+  <section class="card tile" aria-label="קריאות פתוחות">
+    <span class="label">קריאות פתוחות</span>
+    <span class="value">{{ tickets.open }}</span>
+    <span class="note">{% if tickets.overdue %}{{ ui.chip('bad', tickets.overdue ~ ' חורגות מיעד הטיפול') }}{% else %}אין חריגה מיעדי הטיפול{% endif %}</span>
+    <a class="more" href="{{ base }}/tickets">לקריאות</a>
+  </section>
+  <section class="card tile" aria-label="ממתין לאישור הנציגות">
+    <span class="label">ממתין לאישור הנציגות</span>
+    <span class="value">{{ waiting.count }}</span>
+    <span class="note">{% if waiting.count %}הפירוט למטה{% else %}אין בקשות פתוחות{% endif %}</span>
+  </section>
+  <section class="card tile" aria-label="חוב כולל">
+    <span class="label">חוב בפיגור</span>
+    <span class="value num">{{ collection.total_debt_agorot|ils }} <small>₪</small></span>
+    <span class="note">{{ collection.units_in_debt|count_he("דירה אחת", "דירות") }}</span>
+    <a class="more" href="{{ base }}/debtors">לחייבים</a>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="waiting-h">
+  <div class="card-head"><h2 id="waiting-h">ממתין לאישור</h2></div>
+  {% if approver_block and waiting.count %}{{ ui.unavailable(approver_block) }}{% endif %}
+  {% if not waiting.count %}<p class="empty">אין כרגע דבר שממתין לאישור הנציגות.</p>{% endif %}
+  <ul class="items">
+    {% for t in waiting.tickets %}
+    <li class="row"><div class="grow"><strong>הצעת מחיר, קריאה {{ t.ticket_id }}</strong><br>{{ t.summary }}
+      {% if t.comparison.rows %}<br><span class="muted">{{ t.comparison.received|count_he("הצעה אחת", "הצעות") }}; המומלצת: <span class="num">{{ (t.comparison.rows|selectattr('quote_id', 'equalto', t.comparison.recommended_quote_id)|map(attribute='gross_agorot')|first)|ils }} ₪</span></span>{% endif %}</div>
+      <a class="btn secondary small" href="{{ base }}/tickets/{{ t.ticket_id }}">להשוואה ולאישור</a></li>
+    {% endfor %}
+    {% for e in waiting.expenses %}
+    <li class="row"><div class="grow"><strong>הוצאה {{ e.id }}: {{ e.category }}</strong><br>{{ ui.money(e.amount_agorot) }}{% if e.invoice_number %} · חשבונית {{ e.invoice_number }}{% endif %}</div>
+      <a class="btn secondary small" href="{{ base }}/expenses">לאישור ההוצאה</a></li>
+    {% endfor %}
+    {% for l in waiting.letters %}
+    <li class="row"><div class="grow"><strong>מכתב התראה לפני תביעה, דירה {{ l.unit.number }}</strong><br>חוב של {{ ui.money(l.case.total_agorot) }}. המכתב לא יישלח בלי אישור.</div>
+      <a class="btn secondary small" href="{{ base }}/debtors">לקריאת המכתב ולאישור</a></li>
+    {% endfor %}
+    {% for b in waiting.batches %}
+    <li class="row"><div class="grow"><strong>רשימת תשלומים {{ b.id }}</strong><br>{{ ui.money(b.total_agorot) }} לביצוע מחשבון הבניין, {{ (b.items_json or [])|length }} תשלומים</div>
+      <a class="btn secondary small" href="{{ base }}/payment-batches">לרשימה</a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<div class="cols">
+  <section class="card" aria-labelledby="tickets-h">
+    <div class="card-head"><h2 id="tickets-h">קריאות פתוחות</h2><a href="{{ base }}/tickets">כל הקריאות</a></div>
+    {% if tickets.tickets %}
+    <ul class="items">
+      {% for t in tickets.tickets[:6] %}
+      <li><a href="{{ base }}/tickets/{{ t.ticket_id }}"><strong>{{ t.ticket_id }}. {{ t.summary }}</strong></a><br>
+        {{ ui.ticket_chip(t.status, t.overdue) }} {{ ui.urgency_chip(t.urgency) }}
+        <span class="muted">{{ t.category|category }}{% if t.vendor_name %} · {{ t.vendor_name }}{% endif %} · נפתחה {{ t.opened_at|d }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">אין קריאות פתוחות.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="committee-h">
+    <div class="card-head"><h2 id="committee-h">הנציגות</h2></div>
+    <ul class="items">
+      {% for m in committee %}
+      <li><strong>{{ m.person.full_name }}</strong> <span class="muted">{{ m.role|committee_role }}</span><br>
+        {% if m.can_approve %}{{ ui.chip('good', 'מורשה לאשר') }}{% else %}{{ ui.chip('plain', 'בלי הרשאת אישור') }}{% endif %}
+        {% if m.is_bank_signatory %}{{ ui.chip('info', 'מורשה חתימה בבנק') }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted">תקרות ההוצאה: עד <span class="num">{{ building.instant_limit_agorot|ils }} ₪</span> בלי אישור; עד <span class="num">{{ building.quotes_limit_agorot|ils }} ₪</span> הצעה אחת ואישור; מעל זה שלוש הצעות ואישור. בחירום עד <span class="num">{{ building.emergency_limit_agorot|ils }} ₪</span>.</p>
+  </section>
+</div>
+{% endblock %}

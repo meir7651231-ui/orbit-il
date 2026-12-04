@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>דף בנק</h1><p>{% if statement.last_upload_at %}ההעלאה האחרונה: {{ statement.last_upload_at|d }}{% else %}עוד לא הועלה דף בנק{% endif %}{% if statement.covered_through %} · הדף מכסה עד {{ statement.covered_through|d }}{% endif %}</p></div></div>
+<div class="cols">
+  <section class="card" aria-labelledby="up-h">
+    <h2 id="up-h">העלאת דף בנק</h2>
+    <p class="muted">מורידים מאתר הבנק את תנועות חשבון הבניין כקובץ Excel או CSV ומעלים כאן, פעם בשבוע. שורות שכבר במערכת לא נקלטות שוב. אם יש שגיאה בקובץ, לא נשמר ממנו דבר.</p>
+    <form method="post" action="{{ base }}/bank/upload" enctype="multipart/form-data">{{ ui.csrf() }}
+      <div class="field"><label for="bank-file">קובץ התנועות <span class="hint">xlsx או csv</span></label><input id="bank-file" name="file" type="file" accept=".csv,.xlsx,.xls" required></div>
+      <button class="btn" type="submit">העלאה והתאמה</button></form>
+  </section>
+  <section class="card" aria-labelledby="rec-h">
+    <h2 id="rec-h">התאמת הפנקס לבנק</h2>
+    <dl class="facts">
+      <dt>יתרת הבנק המחושבת</dt><dd>{{ ui.money(reconciliation.bank_balance_agorot) }}</dd>
+      <dt>יתרת הפנקס</dt><dd>{{ ui.money(reconciliation.ledger_balance_agorot) }}</dd>
+      <dt>אשראי שטרם זוכה בבנק</dt><dd>{{ ui.money(reconciliation.in_transit_agorot) }}</dd>
+      <dt>תשלומים שדווחו וטרם בבנק</dt><dd>{{ ui.money(reconciliation.undeposited_agorot) }}</dd>
+      <dt>הוצאות ששולמו וטרם בבנק</dt><dd>{{ ui.money(reconciliation.expenses_not_in_bank_agorot) }}</dd>
+      <dt>תנועות שלא זוהו</dt><dd>{{ ui.money(reconciliation.unmatched_bank_agorot) }} ({{ reconciliation.unmatched_bank_lines }})</dd>
+    </dl>
+    {% if reconciliation.balanced %}{{ ui.chip('good', 'הפנקס והבנק מתאימים') }}{% else %}{{ ui.chip('bad', 'הפרש לא מוסבר') }} {{ ui.money(reconciliation.difference_agorot) }}{% endif %}
+  </section>
+</div>
+<section class="card" aria-labelledby="q-h">
+  <div class="card-head"><h2 id="q-h">תנועות שממתינות לזיהוי ידני</h2><span class="muted">{{ queue|length }}</span></div>
+  {% if queue %}
+  <ul class="items">
+    {% for tx in queue %}
+    <li>
+      <div class="row"><strong class="grow">{{ tx.description or 'בלי תיאור' }}</strong><span>{{ ui.money(tx.amount_agorot) }} {{ ui.chip('info' if tx.amount_agorot > 0 else 'plain', 'זכות' if tx.amount_agorot > 0 else 'חובה') }}</span></div>
+      <span class="muted">{{ tx.value_date|d }}{% if tx.reference %} · אסמכתה <span class="num">{{ tx.reference }}</span>{% endif %}</span>
+      <details><summary>זיהוי התנועה</summary>
+        <div class="stack-sm">
+        {% if tx.amount_agorot > 0 %}
+        <form class="inline" method="post" action="{{ base }}/bank/transactions/{{ tx.id }}/match-unit">{{ ui.csrf() }}
+          <div class="field"><label for="u-{{ tx.id }}">תשלום של דירה</label><select id="u-{{ tx.id }}" name="unit_id" required><option value="">בחירת דירה</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
+          <button class="btn small" type="submit">שיוך לדירה</button></form>
+        {% else %}
+        <form class="inline" method="post" action="{{ base }}/bank/transactions/{{ tx.id }}/match-expense">{{ ui.csrf() }}
+          <div class="field"><label for="x-{{ tx.id }}">תשלום של הוצאה</label><select id="x-{{ tx.id }}" name="expense_id" required><option value="">בחירת הוצאה</option>{% for e in open_expenses %}<option value="{{ e.id }}">{{ e.id }}: {{ vendors.get(e.vendor_id) or e.category }}, {{ e.amount_agorot|ils }} ₪</option>{% endfor %}</select></div>
+          <button class="btn small" type="submit">שיוך להוצאה</button></form>
+        {% endif %}
+        <form class="inline" method="post" action="{{ base }}/bank/transactions/{{ tx.id }}/ignore">{{ ui.csrf() }}
+          <div class="field"><label for="i-{{ tx.id }}">לא שייכת לפנקס, כי</label><input id="i-{{ tx.id }}" name="reason" type="text" placeholder="העברה בין חשבונות הבניין" required></div>
+          <button class="btn secondary small" type="submit">סימון</button></form>
+        </div>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">כל התנועות זוהו.</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="recent-h">
+  <h2 id="recent-h">התנועות האחרונות</h2>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>תאריך</th><th>תיאור</th><th class="num">סכום</th><th class="num">יתרה</th><th>זיהוי</th></tr></thead>
+    <tbody>
+    {% for tx in recent %}
+    <tr><td data-label="תאריך">{{ tx.value_date|d }}</td><td class="lead" data-label="תיאור">{{ tx.description or '' }}</td>
+      <td class="num" data-label="סכום">{{ tx.amount_agorot|ils }}</td><td class="num" data-label="יתרה">{{ tx.balance_after_agorot|ils }}</td>
+      <td data-label="זיהוי">{% set s = tx.match_status.value %}{{ ui.chip('good' if s in ('auto', 'manual') else ('bad' if s == 'unmatched' else 'plain'), s|bank_match) }}</td></tr>
+    {% else %}<tr><td class="full empty" colspan="5">אין תנועות.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

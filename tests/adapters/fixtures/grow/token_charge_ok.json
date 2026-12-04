@@ -1,0 +1,16 @@
+{
+ "_source": "Written from Grow's public API reference (developers.grow.business), December 2026: createPaymentProcess, the server-to-server callback (field list quoted from the reference), approveTransaction, createTransactionWithToken, refundTransaction, getTransactionInfo. The reference publishes NO example of the JSON answers; the shape {status, err, data} used here is the one Grow/Meshulam integrations commonly show and is UNVERIFIED. Ids are invented.",
+ "status": 200,
+ "json": {
+  "status": 1,
+  "err": "",
+  "data": {
+   "transactionId": "145222220",
+   "transactionToken": "d79e09e5d4g20c41ihz8473f0h6h6h6973",
+   "statusCode": "2",
+   "sum": "350",
+   "asmachta": "0312245",
+   "cardSuffix": "1177"
+  }
+ }
+}

@@ -1,0 +1,1780 @@
+{
+ "_about": "WhatsApp utility templates for submission to Meta (WhatsApp Cloud API). One entry per template: `name` is the name the code sends (app.core.messaging.send_template), `components` is the body to submit (named parameters, Hebrew). `params_sent_today` lists the keys the sending code already passes in `params` (next to `text`, the complete Hebrew message the mock shows); `params_missing_from_sender` are template variables the sender does not pass yet, which the real adapter (package 8) or the sender must supply before going live. `essential`: sent also to a person who wrote \"הסר\". All templates are service messages; none is marketing (plan 2.7). ADDITION (package 8): `authentication_templates` holds the one template of Meta's AUTHENTICATION category (the dashboard login code); its wording is fixed by Meta, so it is kept apart from the utility templates.",
+ "language": "he",
+ "category": "UTILITY",
+ "templates": [
+  {
+   "name": "resident_welcome",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעת פתיחה לדייר עם קליטת הבניין (4.1 שלב 10), כולל היידוע הקצר מהודעת הפרטיות",
+   "sent_by": "package 6 (onboarding)",
+   "essential": false,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, כאן {{brand_name}}, עוזר אוטומטי (AI) שמינתה נציגות הבניין ב{{building_address}}. נשתמש בשמך, בטלפון ובפרטי הדירה לניהול הבניין, לגבייה ולטיפול בפניות, גם דרך ספקי משנה. מסירת מידע בשיחה נתונה לרצונך. עיון, תיקון ופרטים: {{privacy_notice_url}} להודעות חובה בלבד השיבו: הסר\n\nאפשר לכתוב לנו כאן בכל שעה: שאלה על התשלום החודשי, דיווח על תקלה בבניין, או \"נציג\" לשיחה עם אדם.\nלתשלום החודשי של הדירה: {{payment_link}}\nההודעה נשלחה אוטומטית, בשם נציגות הבניין.",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "privacy_notice_url",
+        "example": "https://example.co.il/privacy"
+       }
+      ]
+     }
+    }
+   ],
+   "note": "הפסקה הראשונה היא הנוסח הקצר מ-01-legal/privacy-notice.md, בלי שינוי."
+  },
+  {
+   "name": "payment_request",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בקשת התשלום החודשית (4.2 שלב 2)",
+   "sent_by": "app.billing.jobs.send_payment_request",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nהתשלום החודשי לבית המשותף ב{{building_address}}, דירה {{unit_number}}, לחודש {{period}}. סך הכול לתשלום: {{amount}} ₪.\n\nלתשלום בכרטיס אשראי או ב-Bit: {{payment_link}}\nאפשר לסמן בקישור \"חיוב חודשי קבוע\", והתשלום יירד מעצמו בכל חודש.\nלהעברה בנקאית: בנק {{bank_name}}, סניף {{bank_branch}}, חשבון {{bank_account}} (על שם הבית המשותף). נא לציין את מספר הדירה.\n\nאחרי התשלום תישלח קבלה. שאלות? אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "amount",
+        "example": "350.00"
+       },
+       {
+        "param_name": "bank_account",
+        "example": "000123456"
+       },
+       {
+        "param_name": "bank_branch",
+        "example": "045"
+       },
+       {
+        "param_name": "bank_name",
+        "example": "הבינלאומי"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "period",
+        "example": "ינואר 2027"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "amount",
+    "payment_link",
+    "period",
+    "recipient_name",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "debt_reminder_1",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "תזכורת ראשונה, יום 10 (4.6). הנוסח זהה לבלוק ב-01-legal/debt-letters.md",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nתזכורת קטנה מנציגות הבניין ב{{building_address}}: התשלום החודשי של דירה {{unit_number}} לחודש {{charge_period}}, בסך {{charge_amount}} ₪, עדיין לא התקבל.\n\nלתשלום מהיר בכרטיס אשראי או ב-Bit: {{payment_link}}\nלהעברה בנקאית: בנק {{bank_name}}, סניף {{bank_branch}}, חשבון {{bank_account}} (על שם הבית המשותף). נא לציין את מספר הדירה.\n\nאם כבר שילמת, תודה, ואפשר להתעלם מההודעה. ההתאמה לחשבון הבנק מתעדכנת אחת לשבוע.\nשאלות? אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "bank_account",
+        "example": "000123456"
+       },
+       {
+        "param_name": "bank_branch",
+        "example": "045"
+       },
+       {
+        "param_name": "bank_name",
+        "example": "הבינלאומי"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "charge_amount",
+        "example": "350.00"
+       },
+       {
+        "param_name": "charge_period",
+        "example": "ינואר 2027"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "debt_case_id",
+    "debt_total",
+    "payment_link",
+    "recipient_name",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "debt_reminder_2",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "תזכורת שנייה, יום 20 (4.6). הנוסח זהה לבלוק ב-01-legal/debt-letters.md",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nלפי הרישום שלנו, התשלום של דירה {{unit_number}} ב{{building_address}} לחודש {{charge_period}} עדיין פתוח. הסכום לתשלום: {{debt_total}} ₪.\n\nלתשלום: {{payment_link}}\nאפשר גם לסמן בקישור \"חיוב חודשי קבוע\", והתשלום יירד מעצמו בכל חודש, בלי תזכורות.\nלהעברה בנקאית: בנק {{bank_name}}, סניף {{bank_branch}}, חשבון {{bank_account}}.\n\nאם יש קושי לשלם עכשיו או שלדעתך נפלה טעות בחשבון, כתבו לנו כאן ונעביר את הפנייה לנציגות.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "bank_account",
+        "example": "000123456"
+       },
+       {
+        "param_name": "bank_branch",
+        "example": "045"
+       },
+       {
+        "param_name": "bank_name",
+        "example": "הבינלאומי"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "charge_period",
+        "example": "ינואר 2027"
+       },
+       {
+        "param_name": "debt_total",
+        "example": "700.00"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "debt_case_id",
+    "debt_total",
+    "payment_link",
+    "recipient_name",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "payment_receipt",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "קבלה על תשלום, כקובץ PDF מצורף (4.2 שלב 4)",
+   "sent_by": "app.billing.receipts.send_receipt",
+   "essential": true,
+   "components": [
+    {
+     "type": "HEADER",
+     "format": "DOCUMENT"
+    },
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}}, התקבל תשלום בסך {{amount}} ₪ עבור דירה {{unit_number}}. מצורפת קבלה מספר {{receipt_number}}. תודה!\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "amount",
+        "example": "350.00"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "receipt_number",
+        "example": "128"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [],
+   "params_missing_from_sender": [
+    "amount",
+    "receipt_number",
+    "recipient_name",
+    "unit_number"
+   ],
+   "note": "חבילה 3 שולחת את הקבלה כמסמך עם כיתוב (send_document), לא כתבנית. מחוץ לחלון 24 השעות המתאם האמיתי חייב לשלוח אותה בתבנית הזאת."
+  },
+  {
+   "name": "ticket_update",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "עדכון למדווח על התקדמות קריאה (4.4 שלב 6)",
+   "sent_by": "package 5 (app/dispatch)",
+   "essential": false,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nעדכון על קריאה מספר {{ticket_id}} ({{ticket_summary}}): {{status_text}}.\n{{detail_text}}.\nלשאלות או לעדכון נוסף אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "detail_text",
+        "example": "האינסטלטור יגיע ביום שלישי, 12.1.2027, בין 9:00 ל-11:00"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "status_text",
+        "example": "נקבע מועד טיפול"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "ticket_summary",
+        "example": "נזילה בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "vendor_visit_confirmation",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "אישור מועד ביקור של בעל מקצוע, למדווח (4.4 שלב 6)",
+   "sent_by": "package 5 (app/dispatch)",
+   "essential": false,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nנקבע ביקור של בעל מקצוע בבניין ב{{building_address}}: {{vendor_name}}, {{visit_time}}.\nהעבודה: {{work_text}} (קריאה מספר {{ticket_id}}).\nאם צריך לתאם גישה או שהמועד אינו מתאים, אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       },
+       {
+        "param_name": "visit_time",
+        "example": "יום שלישי, 12.1.2027, בין 9:00 ל-11:00"
+       },
+       {
+        "param_name": "work_text",
+        "example": "תיקון נזילה בחדר המדרגות"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "committee_approval_request",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בקשת אישור לחבר נציגות: הצעת מחיר או הוצאה (4.4 שלב 5)",
+   "sent_by": "package 5 (app/dispatch)",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nנדרש אישור של חבר נציגות בבניין ב{{building_address}}: {{request_summary}}.\nהסכום לאישור: {{request_amount}} ₪.\nהפרטים המלאים וההצעות להשוואה נמצאים בלוח הבקרה. אפשר לאשר או לדחות בכפתורים שלמטה, או להשיב: אשר {{request_ref}} / דחה {{request_ref}}.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "request_amount",
+        "example": "1,200.00"
+       },
+       {
+        "param_name": "request_ref",
+        "example": "קריאה 31"
+       },
+       {
+        "param_name": "request_summary",
+        "example": "תיקון נזילה בחדר המדרגות, קומה 2, קריאה 31"
+       }
+      ]
+     }
+    },
+    {
+     "type": "BUTTONS",
+     "buttons": [
+      {
+       "type": "QUICK_REPLY",
+       "text": "אשר"
+      },
+      {
+       "type": "QUICK_REPLY",
+       "text": "דחה"
+      }
+     ]
+    }
+   ],
+   "note": "לחיצה על כפתור מגיעה כהודעה נכנסת. המתאם האמיתי צריך להמיר אותה למטען approve:<kind>:<id> או reject:<kind>:<id> (app/agent/committee_commands.py)."
+  },
+  {
+   "name": "building_maintenance_notice",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעת תחזוקה לכל דיירי הבניין: הפסקת מים, ביקור טכנאי, ניקוי מאגר",
+   "sent_by": "package 5",
+   "essential": false,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום,\nהודעה לדיירי הבניין ב{{building_address}}: {{notice_title}}.\n{{notice_text}}.\nתודה על ההבנה. לשאלות אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "notice_text",
+        "example": "ביום רביעי, 13.1.2027, בין 9:00 ל-12:00, לא יהיו מים בבניין בגלל החלפת משאבה"
+       },
+       {
+        "param_name": "notice_title",
+        "example": "הפסקת מים"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "satisfaction_check",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בדיקה מול המדווח שהתקלה טופלה (4.4 שלב 9)",
+   "sent_by": "package 5 (app/dispatch)",
+   "essential": false,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nבעל המקצוע דיווח שהטיפול בקריאה מספר {{ticket_id}} ({{ticket_summary}}) הסתיים.\nהאם התקלה טופלה? אפשר לענות בכפתורים שלמטה. אם לא נקבל תשובה בתוך 48 שעות, נסגור את הקריאה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "ticket_summary",
+        "example": "נזילה בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    },
+    {
+     "type": "BUTTONS",
+     "buttons": [
+      {
+       "type": "QUICK_REPLY",
+       "text": "כן, טופל"
+      },
+      {
+       "type": "QUICK_REPLY",
+       "text": "לא טופל"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "committee_emergency_alert",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "התראה מיידית לנציגות על אירוע חירום בבניין (4.5 שלב 7). נשלחת בכל שעה",
+   "sent_by": "package 5 (app/dispatch); package 4 only when package 5 is not installed",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "התראת חירום בבניין ב{{building_address}}: {{kind}}.\nדיווח: {{reporter_name}}. התיאור: {{description}}.\nקריאת חירום מספר {{ticket_id}} נפתחה והועברה לטיפול מיידי. נעדכן כאן בהמשך.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "description",
+        "example": "מים זורמים מהתקרה בחניון"
+       },
+       {
+        "param_name": "kind",
+        "example": "הצפה או פיצוץ צנרת"
+       },
+       {
+        "param_name": "reporter_name",
+        "example": "משה ביטון"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "service_termination",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעה לדיירים על סיום ההתקשרות עם הבניין (4.8 שלב 5)",
+   "sent_by": "package 6 (offboarding)",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nהשירות של {{brand_name}} בבניין ב{{building_address}} יסתיים ביום {{end_date}}.\nעד אז הכול ממשיך כרגיל. מאותו יום פונים ומשלמים אל: {{next_contact}}.\nחיובים חודשיים קבועים בכרטיס אשראי יבוטלו באותו יום, ואין צורך לעשות דבר.\nתודה, ובהצלחה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "end_date",
+        "example": "31.3.2027"
+       },
+       {
+        "param_name": "next_contact",
+        "example": "נציגות הבניין, דנה לוי"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "debt_notice",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעת פיגור רשמית, יום 30, נלווית ל-PDF (4.6). הנוסח זהה לבלוק ב-01-legal/debt-letters.md",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nמצורפת הודעה רשמית מנציגות הבניין ב{{building_address}} על פיגור בתשלומי דירה {{unit_number}}, בסך {{debt_total}} ₪. נבקש להסדיר את התשלום. לתשלום: {{payment_link}}\nלבירור או לבקשת הסדר תשלומים אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "debt_total",
+        "example": "700.00"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "debt_case_id",
+    "debt_total",
+    "payment_link",
+    "recipient_name",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note": "ה-PDF נשלח בהודעת מסמך נפרדת מיד אחרי התבנית.",
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "debt_warning_letter",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעה נלווית למכתב ההתראה לפני תביעה, יום 60, אחרי אישור הנציגות (4.6). הנוסח זהה לבלוק ב-01-legal/debt-letters.md",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{owner_name}},\nמצורף מכתב מנציגות הבניין ב{{building_address}} בעניין חוב של דירה {{unit_number}}, בסך {{debt_total}} ₪. המכתב נשלח גם בדואר רשום. נבקש לקרוא אותו ולהסדיר את התשלום עד {{pay_by_date}}. לתשלום: {{payment_link}}\nלבירור או לבקשת הסדר תשלומים אפשר להשיב כאן.\n{{brand_name}}, בשם נציגות הבניין",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "debt_total",
+        "example": "700.00"
+       },
+       {
+        "param_name": "owner_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "pay_by_date",
+        "example": "15.3.2027"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "debt_case_id",
+    "debt_total",
+    "payment_link",
+    "recipient_name",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note": "ה-PDF נשלח בהודעת מסמך נפרדת מיד אחרי התבנית. בנוסח זה אין \"(הודעה אוטומטית)\", כמו במקור המשפטי.",
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "recurring_charge_failed",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "חיוב חודשי קבוע שנכשל פעמיים (4.2 שלב 6)",
+   "sent_by": "app.billing.recurring",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nלא הצלחנו לחייב את כרטיס האשראי בחיוב החודשי הקבוע של דירה {{unit_number}} ב{{building_address}} לחודש {{period}}, גם בניסיון שני. החיוב הקבוע הופסק.\nהסכום לתשלום: {{amount}} ₪.\nלתשלום ולחידוש החיוב הקבוע: {{payment_link}}\nלהעברה בנקאית: בנק {{bank_name}}, סניף {{bank_branch}}, חשבון {{bank_account}} (על שם הבית המשותף). נא לציין את מספר הדירה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "amount",
+        "example": "350.00"
+       },
+       {
+        "param_name": "bank_account",
+        "example": "000123456"
+       },
+       {
+        "param_name": "bank_branch",
+        "example": "045"
+       },
+       {
+        "param_name": "bank_name",
+        "example": "הבינלאומי"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "payment_link",
+        "example": "https://pay.example.co.il/l/abc123"
+       },
+       {
+        "param_name": "period",
+        "example": "ינואר 2027"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "amount",
+    "payment_link",
+    "recipient_name",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "committee_collection_status",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "סטטוס גבייה לנציגות ב-10 בחודש (4.2 שלב 7)",
+   "sent_by": "app.billing.jobs",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, סטטוס הגבייה בבניין ב{{building_address}} לחודש {{period}}:\nנגבה {{collected}} ₪ מתוך {{charged}} ₪ ({{rate}}).\nסך החובות הפתוחים בבניין, מכל החודשים: {{total_debt}} ₪.\nהפירוט לפי דירה נמצא בלוח הבקרה ומיועד לחברי הנציגות בלבד.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "charged",
+        "example": "8,400.00"
+       },
+       {
+        "param_name": "collected",
+        "example": "7,350.00"
+       },
+       {
+        "param_name": "period",
+        "example": "ינואר 2027"
+       },
+       {
+        "param_name": "rate",
+        "example": "87.5%"
+       },
+       {
+        "param_name": "total_debt",
+        "example": "1,750.00"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "charged",
+    "collected",
+    "period",
+    "rate",
+    "total_debt"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "committee_debt_followup",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "עדכון לנציגות על דירה בפיגור: יום 45, או הסדר תשלומים שלא קוים (4.6)",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, עדכון על החוב של דירה {{unit_number}} (פנייה מספר {{debt_case_id}}): {{update_text}}.\nהדירה מופיעה ברשימת \"חייבים לטיפול\" בלוח הבקרה. המידע מיועד לחברי הנציגות בלבד.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "debt_case_id",
+        "example": "12"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       },
+       {
+        "param_name": "update_text",
+        "example": "מכתב ההתראה לדירה 7 מוכן ומחכה לאישור"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "debt_case_id",
+    "debt_total",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "committee_approve_warning_letter",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בקשה מהנציגות לאשר מכתב התראה, ואישור שנשלח (4.6 יום 60)",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, בעניין מכתב ההתראה לבעל/ת דירה {{unit_number}} (פנייה מספר {{debt_case_id}}): {{update_text}}.\nהמכתב מצורף. מכתב התראה אינו נשלח בלי אישור של חבר נציגות. לאישור: אשר מכתב {{debt_action_id}}. לדחייה: דחה מכתב {{debt_action_id}}. אפשר גם בלוח הבקרה, תחת \"חייבים לטיפול\".\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "debt_action_id",
+        "example": "40"
+       },
+       {
+        "param_name": "debt_case_id",
+        "example": "12"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       },
+       {
+        "param_name": "update_text",
+        "example": "מכתב ההתראה לדירה 7 מוכן ומחכה לאישור"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "debt_action_id",
+    "debt_case_id",
+    "debt_total",
+    "pay_by_date",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note": "package 8: the document header was removed; the letter itself is sent as a separate document message (see document_delivery)."
+  },
+  {
+   "name": "committee_claim_file_ready",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעה לנציגות שריכוז המסמכים לתביעה מוכן (4.6 יום 75)",
+   "sent_by": "app.billing.debt",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, {{file_text}} (פנייה מספר {{debt_case_id}}, חוב של {{debt_total}} ₪). הוא נמצא בלוח הבקרה.\nההחלטה אם להגיש תביעה היא של הנציגות בלבד, והנציגות היא שמגישה אותה, בעצמה או באמצעות עורך דין.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "debt_case_id",
+        "example": "12"
+       },
+       {
+        "param_name": "debt_total",
+        "example": "700.00"
+       },
+       {
+        "param_name": "file_text",
+        "example": "ריכוז המסמכים של דירה 7 מוכן"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "complete",
+    "debt_case_id",
+    "debt_total",
+    "unit_number"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "committee_payment_batch",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "רשימת תשלומים לספקים, למורשי החתימה (4.4 שלב 10)",
+   "sent_by": "app.billing.expenses",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, רשימת התשלומים לספקים מחשבון הבניין מוכנה: {{items}} תשלומים, סך הכול {{batch_total}} ₪.\nהפירוט והחשבוניות נמצאים בלוח הבקרה. נבקש לבצע את ההעברות מחשבון הבניין ולסמן \"שולם\".\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "batch_total",
+        "example": "3,250.00"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "items",
+        "example": "4"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "batch_id",
+    "items",
+    "total"
+   ],
+   "params_missing_from_sender": [],
+   "note_package_8": "package 8: the sender now passes every variable (building and bank details are added by app.core.messaging)."
+  },
+  {
+   "name": "committee_management_invoice",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "חשבונית המס החודשית של החברה לנציגות (4.7 שלב 6)",
+   "sent_by": "app.billing.company_billing",
+   "essential": true,
+   "components": [
+    {
+     "type": "HEADER",
+     "format": "DOCUMENT"
+    },
+    {
+     "type": "BODY",
+     "text": "שלום, מצורפת חשבונית מס על דמי הניהול לחודש {{period}}: {{amount}} ₪ כולל מע\"מ (מזה מע\"מ {{vat}} ₪).\nהחשבונית נכנסה לרשימת התשלומים של הבניין. נבקש לשלם אותה מחשבון הבניין עד ה-10 בחודש.\n{{brand_name}} (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "amount",
+        "example": "350.00"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "period",
+        "example": "ינואר 2027"
+       },
+       {
+        "param_name": "vat",
+        "example": "142.78"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "amount",
+    "period",
+    "vat"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "committee_verify_resident",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בקשה מהנציגות לאמת מספר טלפון לא מוכר (4.3 שלב 2)",
+   "sent_by": "app.agent.onboarding_flow",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום, מספר טלפון שאינו רשום פנה אלינו וביקש להירשם כדייר: {{name}}, טלפון {{phone}}, דירה {{unit_number}}, {{role}}.\nאם הפרטים נכונים, השיבו: אשר דייר {{request_id}}. אם לא: דחה דייר {{request_id}}.\nעד לאישור הפונה מקבל מידע כללי בלבד.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "name",
+        "example": "משה כהן"
+       },
+       {
+        "param_name": "phone",
+        "example": "055-9999999"
+       },
+       {
+        "param_name": "request_id",
+        "example": "57"
+       },
+       {
+        "param_name": "role",
+        "example": "שוכר/ת"
+       },
+       {
+        "param_name": "unit_number",
+        "example": "7"
+       }
+      ]
+     }
+    },
+    {
+     "type": "BUTTONS",
+     "buttons": [
+      {
+       "type": "QUICK_REPLY",
+       "text": "אשר"
+      },
+      {
+       "type": "QUICK_REPLY",
+       "text": "דחה"
+      }
+     ]
+    }
+   ],
+   "params_sent_today": [
+    "name",
+    "phone",
+    "request_id",
+    "role",
+    "unit_number"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "owner_alert",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "התראה לבעל החברה: פנייה שעברה לטיפול אנושי, תקלה במענה האוטומטי, חירום בלי מענה (4.3 שלב 5)",
+   "sent_by": "app.agent.handoff",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "התראה למנהל ({{brand_name}}): {{alert}}.\nהפרטים בתור הפניות שבלוח הבקרה.",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "alert",
+        "example": "פנייה ממתינה לטיפול אנושי: דנה לוי, הדקל 12, דירה 7"
+       },
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "alert",
+    "kind"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "vendor_quote_request",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בקשת הצעת מחיר מבעל מקצוע (4.4 שלב 4)",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nנבקש הצעת מחיר לעבודה בבניין ב{{building_address}} (קריאה מספר {{ticket_id}}): {{work_text}}.\nנא להשיב כאן במחיר סופי בשקלים, לציין אם הוא כולל מע\"מ, ומתי אפשר לבצע.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12, רעננה"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       },
+       {
+        "param_name": "work_text",
+        "example": "נזילה מצינור בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "ticket_id",
+    "vendor_name",
+    "work_text"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "vendor_quote_reminder",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "תזכורת לבעל מקצוע אחרי 24 שעות בלי הצעת מחיר (4.4 שלב 4)",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nתזכורת: עדיין לא קיבלנו הצעת מחיר לקריאה מספר {{ticket_id}} ({{work_text}}).\nנא להשיב במחיר סופי, אם הוא כולל מע\"מ, ומתי אפשר לבצע. אם לא נקבל תשובה עד מחר, הבקשה תיסגר.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       },
+       {
+        "param_name": "work_text",
+        "example": "נזילה מצינור בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "ticket_id",
+    "vendor_name",
+    "work_text"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "vendor_work_order",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הזמנת עבודה לבעל מקצוע: כתובת, איש קשר, תיאור, מחיר מאושר (4.4 שלב 6). משמשת גם לתיקון חוזר ולמשימה תקופתית",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nהזמנת עבודה, קריאה מספר {{ticket_id}}.\nכתובת: {{building_address}}.\nאיש קשר: {{contact_text}}.\nהעבודה: {{work_text}}.\n{{price_text}}.\nנא להשיב כאן מתי תגיע. בסיום נא לשלוח \"בוצע\" עם תמונה, וחשבונית על שם נציגות הבית המשותף.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12, רעננה"
+       },
+       {
+        "param_name": "contact_text",
+        "example": "דנה לוי, 050-1234567"
+       },
+       {
+        "param_name": "price_text",
+        "example": "המחיר המאושר: 1,200.00 ₪ כולל מע\"מ. חריגה מהמחיר טעונה אישור מראש"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       },
+       {
+        "param_name": "work_text",
+        "example": "נזילה מצינור בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "contact_text",
+    "price_text",
+    "ticket_id",
+    "vendor_name",
+    "work_text"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "vendor_visit_reminder",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "תזכורת לבעל מקצוע בבוקר יום הביצוע, או תזכורת לקביעת מועד (4.4 שלב 7)",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nתזכורת לקריאה מספר {{ticket_id}} בבניין ב{{building_address}} ({{work_text}}). המועד שנקבע: {{visit_time}}.\nאם יש שינוי, נא לעדכן כאן. בסיום נא לשלוח \"בוצע\" עם תמונה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12, רעננה"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       },
+       {
+        "param_name": "visit_time",
+        "example": "יום שלישי, 12.1.2027, בשעה 10:00"
+       },
+       {
+        "param_name": "work_text",
+        "example": "נזילה מצינור בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "ticket_id",
+    "vendor_name",
+    "visit_time",
+    "work_text"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "vendor_completion_request",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "בקשת דיווח סיום או חשבונית מבעל מקצוע (4.4 שלבים 7-8)",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nלגבי קריאה מספר {{ticket_id}} ({{work_text}}): {{request_text}}.\nתודה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "request_text",
+        "example": "אם העבודה הסתיימה, נא להשיב \"בוצע\" עם תמונה"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       },
+       {
+        "param_name": "work_text",
+        "example": "נזילה מצינור בחדר המדרגות, קומה 2"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "request_text",
+    "ticket_id",
+    "vendor_name",
+    "work_text"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "vendor_emergency_call",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הזעקת כונן לאירוע חירום (4.5 שלב 4). נשלחת בכל שעה, יחד עם שיחה קולית",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "קריאת חירום מ{{building_address}}: {{kind}}.\n{{description}}.\nקריאה מספר {{ticket_id}}. לאישור הגעה נא להשיב 1. אם אינך יכול להגיע, נא להשיב 2.\nבלי אישור נוסף מותר לבצע רק את הנדרש להפסקת הסכנה או הנזק, עד {{limit}} ₪ כולל מע\"מ.\n{{vendor_name}}, תודה. {{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12, רעננה"
+       },
+       {
+        "param_name": "description",
+        "example": "מים זורמים מהתקרה בחניון"
+       },
+       {
+        "param_name": "kind",
+        "example": "הצפה או פיצוץ צנרת"
+       },
+       {
+        "param_name": "limit",
+        "example": "1,500.00"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "description",
+    "kind",
+    "limit",
+    "ticket_id",
+    "vendor_name"
+   ],
+   "params_missing_from_sender": [],
+   "note": "נשלחת בעדיפות חירום (emergency=True) ועוקפת את חלון השליחה. הכונן נתן הסכמה מפורשת בתנאי ההתקשרות לספקים, סעיף 6.1."
+  },
+  {
+   "name": "vendor_document_expiry",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "תזכורת לספק על רישיון או ביטוח שתוקפו עומד לפוג או פג (תנאי הספקים 3.4)",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{vendor_name}},\nלפי הרישום שלנו, תוקף {{document}} שלך מסתיים בתאריך {{expiry_date}}.\nכדי שנוכל להמשיך להפנות אליך עבודות, נא לשלוח כאן צילום של המסמך המעודכן.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "document",
+        "example": "פוליסת הביטוח"
+       },
+       {
+        "param_name": "expiry_date",
+        "example": "31.1.2027"
+       },
+       {
+        "param_name": "vendor_name",
+        "example": "אינסטלציה מהירה"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "document",
+    "expiry_date",
+    "vendor_name"
+   ],
+   "params_missing_from_sender": []
+  },
+  {
+   "name": "committee_ticket_update",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "עדכון לנציגות על קריאה: כונן אישר הגעה, חירום בלי מענה, דוח אירוע (4.5 שלבים 7-8)",
+   "sent_by": "package 5",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nעדכון על קריאה מספר {{ticket_id}} בבניין ב{{building_address}}: {{update_text}}.\nהפרטים המלאים בלוח הבקרה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_address",
+        "example": "הדקל 12, רעננה"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       },
+       {
+        "param_name": "ticket_id",
+        "example": "31"
+       },
+       {
+        "param_name": "update_text",
+        "example": "אינסטלציה מהירה אישר הגעה"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_address",
+    "recipient_name",
+    "ticket_id",
+    "update_text"
+   ],
+   "params_missing_from_sender": [],
+   "note": "בעדכוני חירום נשלחת בעדיפות חירום; דוח האירוע נשלח בבוקר, בחלון השליחה הרגיל, עם קובץ PDF מצורף."
+  },
+  {
+   "name": "committee_monthly_report",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הדוח החודשי בגרסת הנציגות, כולל פירוט חוב לפי דירה (4.7 שלב 4)",
+   "sent_by": "package 6",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nהדוח החודשי של {{building_name}} לחודש {{period}} מוכן ומצורף, בגרסת הנציגות. הדוח חסוי ואינו להפצה לכלל הדיירים. כל הדוחות נמצאים בלוח הבקרה.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_name",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "period",
+        "example": "נובמבר 2026"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "דנה לוי"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_name",
+    "period",
+    "recipient_name"
+   ],
+   "params_missing_from_sender": [],
+   "note": "נשלחת עם קובץ PDF מצורף (מסמך נפרד)."
+  },
+  {
+   "name": "building_monthly_report",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הדוח החודשי לבעלי הדירות, בלי פירוט חוב לפי דירה (4.7 שלב 4)",
+   "sent_by": "package 6",
+   "essential": false,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום {{recipient_name}},\nהדוח החודשי של {{building_name}} לחודש {{period}} מוכן ומצורף. הכרטסת של דירתך והדוחות הקודמים נמצאים באזור בעלי הדירות.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_name",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "period",
+        "example": "נובמבר 2026"
+       },
+       {
+        "param_name": "recipient_name",
+        "example": "יוסי כהן"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_name",
+    "period",
+    "recipient_name"
+   ],
+   "params_missing_from_sender": [],
+   "note": "אינה הודעת חובה: לא נשלחת למי שכתב \"הסר\". נשלחת לבעלי דירות בלבד, לא לשוכרים. עם קובץ PDF מצורף."
+  },
+  {
+   "name": "committee_month_close_blocked",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "רשימת פערים כשאי אפשר לסגור חודש (4.7 שלב 1)",
+   "sent_by": "package 6",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "שלום,\nאי אפשר עדיין לסגור את חודש {{period}} של {{building_name}}: מספר הפערים בין הפנקס לחשבון הבנק הוא {{gaps}}. אחרי העלאת דף בנק מלא וזיהוי התנועות בלוח הבקרה, הדוח החודשי יופק.\n{{brand_name}}, בשם נציגות הבניין (הודעה אוטומטית)",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "building_name",
+        "example": "הדקל 12"
+       },
+       {
+        "param_name": "gaps",
+        "example": "2"
+       },
+       {
+        "param_name": "period",
+        "example": "נובמבר 2026"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "brand_name",
+    "building_name",
+    "gaps",
+    "period"
+   ],
+   "params_missing_from_sender": [],
+   "note": "הנוסח המלא שנשלח היום (params.text) כולל את רשימת הפערים עצמה, עד 15 שורות."
+  },
+  {
+   "name": "service_message",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "הודעת שירות כללית: המתאם האמיתי משתמש בה כשהודעת טקסט חופשי נדחית כי עברו יותר מ-24 שעות מההודעה האחרונה של הנמען (למשל תשובת נציג אנושי באיחור, אישור אימות דייר)",
+   "sent_by": "app.adapters.whatsapp_cloud (fallback for send_text)",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "text": "הודעה מ{{brand_name}}, שירות ניהול הבניין:\n{{message_text}}\nאפשר להשיב כאן להודעה. ההודעה נשלחה בשם נציגות הבניין.",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "message_text",
+        "example": "הפנייה שלך טופלה. תודה על הסבלנות"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "message_text"
+   ],
+   "params_missing_from_sender": [],
+   "note": "package 8. תבנית כללית; ייתכן ש-Meta תדרוש נוסח מפורט יותר (לא אומת)."
+  },
+  {
+   "name": "document_delivery",
+   "language": "he",
+   "category": "UTILITY",
+   "parameter_format": "NAMED",
+   "purpose_he": "מסירת מסמך (קבלה, דוח חודשי, מכתב, חבילת מסירה) כשאי אפשר לשלוח מסמך חופשי כי עברו יותר מ-24 שעות מההודעה האחרונה של הנמען",
+   "sent_by": "app.adapters.whatsapp_cloud (fallback for send_document)",
+   "essential": true,
+   "components": [
+    {
+     "type": "HEADER",
+     "format": "DOCUMENT"
+    },
+    {
+     "type": "BODY",
+     "text": "מצורף מסמך מ{{brand_name}}, שירות ניהול הבניין: {{document_title}}.\nההודעה נשלחה אוטומטית, בשם נציגות הבניין.",
+     "example": {
+      "body_text_named_params": [
+       {
+        "param_name": "brand_name",
+        "example": "ועדי"
+       },
+       {
+        "param_name": "document_title",
+        "example": "קבלה מספר 17 על תשלום דמי ועד"
+       }
+      ]
+     }
+    }
+   ],
+   "params_sent_today": [
+    "document_title"
+   ],
+   "params_missing_from_sender": [],
+   "note": "package 8."
+  }
+ ],
+ "authentication_templates": [
+  {
+   "name": "login_code",
+   "language": "he",
+   "category": "AUTHENTICATION",
+   "parameter_format": "POSITIONAL",
+   "purpose_he": "קוד כניסה חד-פעמי ללוח הבקרה. תבנית אימות בפורמט הקבוע של Meta (גוף קבוע עם הקוד, וכפתור העתקת קוד)",
+   "sent_by": "app.core.auth (through app.adapters.whatsapp_cloud, which recognises the login-code text)",
+   "essential": true,
+   "components": [
+    {
+     "type": "BODY",
+     "add_security_recommendation": true
+    },
+    {
+     "type": "FOOTER",
+     "code_expiration_minutes": 10
+    },
+    {
+     "type": "BUTTONS",
+     "buttons": [
+      {
+       "type": "OTP",
+       "otp_type": "COPY_CODE"
+      }
+     ]
+    }
+   ],
+   "params_sent_today": [
+    "code"
+   ],
+   "params_missing_from_sender": [],
+   "note": "package 8. הנוסח של תבנית אימות נקבע בידי Meta ולא בידינו; פורמט השליחה לא אומת מול חשבון אמיתי."
+  }
+ ]
+}

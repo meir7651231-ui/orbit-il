@@ -1,0 +1,74 @@
+# Render blueprint (plan 5.1: one web service + managed PostgreSQL, Frankfurt).
+# Dashboard -> New -> Blueprint -> pick the Git repository. Step by step: 08-golive/runbook.md.
+#
+# NOT VERIFIED against a live Render account (no account exists yet): the plan names and
+# prices below must be checked on render.com when the blueprint is applied.
+services:
+  - type: web
+    name: vaadi
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: frankfurt
+    plan: starter                 # a paid plan is needed: the free plan sleeps (jobs would not run) and has no disk
+    numInstances: 1               # EXACTLY ONE: the scheduler and the rate limiter live in the process (scripts/start.sh)
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:                         # uploaded and generated files (invoices, receipts, reports). Encrypted at rest by Render.
+      name: data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PROVIDER_MODE
+        value: mock               # change to `live` when every provider below is connected (08-golive/runbook.md, 3.7)
+      - key: ALLOW_MOCK_IN_PRODUCTION
+        value: "true"             # only while PROVIDER_MODE=mock (a closed demo); delete it when going live
+      - key: SCHEDULER_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vaadi-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PAYMENTS_WEBHOOK_SECRET
+        generateValue: true
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+      - key: BACKUP_PASSPHRASE     # encrypts the files scripts/backup.sh writes; keep a copy OUTSIDE Render
+        generateValue: true
+      # Filled in by the owner in the dashboard (never in Git):
+      - key: BASE_URL             # https://<your domain>
+        sync: false
+      - key: PRIVACY_NOTICE_URL   # https://<your domain>/privacy
+        sync: false
+      - key: BRAND_NAME
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: MORNING_API_ID
+        sync: false
+      - key: MORNING_API_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+databases:
+  - name: vaadi-db
+    region: frankfurt
+    plan: basic-256mb             # a paid plan: daily backups and encryption at rest (check the current plan list)
+    postgresMajorVersion: "16"
+    databaseName: vaadi

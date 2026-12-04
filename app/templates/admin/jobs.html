@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>שגיאות ומשימות</h1><p>מה נכשל או נתקע ברקע, ומה צריך לעשות. דף תקין ריק משגיאות.</p></div></div>
+{% if not scheduler_on %}<div class="notice warn"><strong>המתזמן כבוי בשרת הזה.</strong> המשימות האוטומטיות (חיובים, תזכורות, סגירת חודש) אינן רצות לבד. בייצור יש להפעיל SCHEDULER_ENABLED בתהליך אחד.</div>{% endif %}
+
+<section class="card" aria-labelledby="f-h">
+  <div class="card-head"><h2 id="f-h">משימות שנכשלו</h2><span class="muted">{{ failed|length }}</span></div>
+  {% if failed %}
+  <ul class="items">
+    {% for j in failed %}
+    <li>
+      <div class="row"><strong class="grow num">{{ j.run_key }}</strong><span>{{ ui.chip('bad', 'נכשלה') }} <span class="muted">{{ j.finished_at|dt }}</span></span></div>
+      <details><summary>הפירוט הטכני</summary><pre class="tech">{{ j.error or '' }}</pre></details>
+      <form method="post" action="/admin/jobs/{{ j.id }}/retry">{{ ui.csrf() }}<button class="btn secondary small" type="submit">להריץ שוב</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">אין משימות שנכשלו.</p>{% endif %}
+</section>
+
+{% if stuck %}
+<section class="card" aria-labelledby="s-h"><h2 id="s-h">משימות שתקועות יותר משעה</h2>
+  <ul class="items">{% for j in stuck %}<li class="row"><span class="grow num">{{ j.run_key }}</span><span>{{ ui.chip('warn', 'רצה מאז') }} {{ j.started_at|dt }}</span></li>{% endfor %}</ul>
+  <p class="muted">כנראה השרת הופסק באמצע. המשימה תרוץ שוב במועד הבא שלה.</p></section>
+{% endif %}
+
+<section class="card" aria-labelledby="l-h">
+  <div class="card-head"><h2 id="l-h">שלבים שנחסמו בטיפול בחייבים</h2><span class="muted">30 הימים האחרונים · {{ ladder|length }}</span></div>
+  {% if ladder %}
+  <ul class="items">
+    {% for e in ladder %}
+    <li>
+      <div class="row"><strong class="grow">{% if e.unit %}<a href="/dashboard/{{ e.unit.building_id }}/debtors">{{ e.building.name }}, דירה {{ e.unit.number }}</a>{% else %}דירה לא מזוהה{% endif %}</strong><span class="muted">{{ e.at|dt }}</span></div>
+      <p>{{ e.hint }}</p>
+      <details><summary>הפירוט הטכני</summary><pre class="tech">{{ e.message }}</pre></details>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">השלב ינוסה שוב בהרצה היומית הבאה. עד אז החייב לא קיבל את ההודעה.</p>
+  {% else %}<p class="empty">שום שלב לא נחסם.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="b-h">
+  <div class="card-head"><h2 id="b-h">חודשים שסגירתם חסומה</h2><span class="muted">{{ blocked|length }}</span></div>
+  {% if blocked %}
+  <ul class="items">{% for r in blocked %}<li class="row"><span class="grow"><a href="/dashboard/{{ r.building_id }}/reports">{{ building_names.get(r.building_id) }}, {{ r.period|period }}</a></span><span>{{ (r.totals_json or {}).get('gaps', [])|length|count_he('פער אחד', 'פערים') }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="empty">אין חודשים חסומים.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="m-h">
+  <div class="card-head"><h2 id="m-h">הודעות שלא נשלחו</h2><span class="muted">{{ failed_messages|length }}</span></div>
+  {% if failed_messages %}
+  <ul class="items">{% for o in failed_messages %}<li><div class="row"><span class="grow num">{{ o.to_phone|phone }}</span><span class="muted">{{ o.created_at|dt }} · {{ o.attempts }} ניסיונות</span></div>
+    <details><summary>הפירוט הטכני</summary><pre class="tech">{{ o.last_error or '' }}</pre></details></li>{% endfor %}</ul>
+  {% else %}<p class="empty">כל ההודעות נשלחו.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="r-h">
+  <h2 id="r-h">הריצה האחרונה של כל משימה</h2>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>משימה</th><th>ריצה אחרונה</th><th>מצב</th></tr></thead>
+    <tbody>{% for r in last_runs %}
+      <tr><td class="lead num" data-label="משימה">{{ r.name }}</td>
+        <td data-label="ריצה אחרונה">{% if r.job %}{{ r.job.started_at|dt }}{% else %}עוד לא רצה{% endif %}</td>
+        <td data-label="מצב">{% if r.job %}{{ ui.chip('good' if r.job.status.value == 'done' else ('bad' if r.job.status.value == 'failed' else 'info'), r.job.status|job_status) }}{% elif r.name in without_handler %}{{ ui.chip('plain', 'בלי קוד עדיין') }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% if without_handler %}<p class="muted">משימות שרשומות בלוח הזמנים ואין להן עדיין קוד: <span class="num">{{ without_handler|join(', ') }}</span>.</p>{% endif %}
+</section>
+{% endblock %}

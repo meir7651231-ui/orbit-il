@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head">
+  <div><h1>דירה {{ unit.number }}</h1><p><a href="{{ base }}/units">כל הדירות</a>{% if unit.floor is not none %} · קומה {{ unit.floor }}{% endif %}{% if unit.area_sqm %} · {{ unit.area_sqm|round|int }} מ"ר{% endif %}</p></div>
+  <div class="actions">
+    <a class="btn secondary small" href="{{ base }}/setup/units/{{ unit.id }}">עריכת הדירה והדיירים</a>
+    <a class="btn secondary small" href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת ב-PDF</a>
+    <a class="btn secondary small" href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
+  </div>
+</div>
+<p class="confidential">חסוי: כרטסת הדירה מיועדת לחברי הנציגות ולבעל הדירה בלבד.</p>
+<div class="grid">
+  <section class="card tile"><span class="label">יתרה</span>
+    <span class="value">{{ ui.balance(unit_statement.balance_agorot) }}</span>
+    <span class="note">{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}{% if case %} · בטיפול: {{ case.stage|debt_stage }}{% endif %}</span></section>
+  <section class="card">
+    <h2>מי בדירה</h2>
+    <ul class="items">
+      {% for p in people %}<li><strong>{{ p.name }}</strong> <span class="muted">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span><br><span class="num">{{ p.phone|phone }}</span></li>{% else %}<li class="empty">לא רשומים אנשים לדירה.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+<section class="card" aria-labelledby="st-h">
+  <div class="card-head"><h2 id="st-h">כרטסת</h2><span class="muted">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></span></div>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="num">חיוב</th><th class="num">תשלום</th><th class="num">יתרה</th></tr></thead>
+    <tbody>
+    {% for line in unit_statement.lines %}
+    <tr>
+      <td data-label="תאריך">{{ line.date|d }}</td>
+      <td class="lead" data-label="פירוט">{{ line.description }}</td>
+      <td data-label="אסמכתה">{{ line.reference }}</td>
+      <td class="num" data-label="חיוב">{% if line.debit_agorot %}{{ line.debit_agorot|ils }}{% endif %}</td>
+      <td class="num" data-label="תשלום">{% if line.credit_agorot %}{{ line.credit_agorot|ils }}{% endif %}</td>
+      <td class="num" data-label="יתרה">{{ line.balance_agorot|ils }}</td>
+    </tr>
+    {% else %}<tr><td class="full empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<div class="cols">
+  <section class="card" aria-labelledby="rc-h">
+    <h2 id="rc-h">קבלות</h2>
+    {% if receipts %}
+    <ul class="items">
+      {% for receipt, payment in receipts %}
+      <li class="row"><span>קבלה {{ receipt.number }} · {{ payment.received_at|d }} · {{ ui.money(payment.amount_agorot) }} · {{ payment.method|method }}</span>
+        <a href="{{ base }}/receipts/{{ receipt.id }}.pdf">הורדה</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">אין קבלות.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="pay-h">
+    <h2 id="pay-h">רישום תשלום שהתקבל</h2>
+    <p class="muted">מזומן או צ'ק שהנציגות הפקידה בחשבון הבניין, או העברה שזוהתה. נרשם תשלום ומופקת קבלה ממוספרת.</p>
+    <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
+      <input type="hidden" name="unit_id" value="{{ unit.id }}"><input type="hidden" name="back" value="unit">
+      <div class="fields">
+        <div class="field"><label for="amount">סכום בשקלים</label><input class="ltr" id="amount" name="amount" type="text" inputmode="decimal" required></div>
+        <div class="field"><label for="method">אמצעי התשלום</label>
+          <select id="method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
+        <div class="field"><label for="received_on">תאריך קבלת התשלום</label><input id="received_on" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+      </div>
+      <button class="btn" type="submit">רישום התשלום</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{
+ "_source": "Written from Meta's public WhatsApp Cloud API documentation (developers.facebook.com/documentation/business-messaging/whatsapp), December 2026. Not recorded from a live account; ids are invented.",
+ "payload": {
+  "object": "whatsapp_business_account",
+  "entry": [
+   {
+    "id": "102290129340398",
+    "changes": [
+     {
+      "value": {
+       "messaging_product": "whatsapp",
+       "metadata": {
+        "display_phone_number": "97233741234",
+        "phone_number_id": "106540352242922"
+       },
+       "contacts": [
+        {
+         "profile": {
+          "name": "דנה לוי"
+         },
+         "wa_id": "972501234567"
+        }
+       ],
+       "messages": [
+        {
+         "from": "972501234567",
+         "id": "wamid.FIXTURE_TEXT_1",
+         "timestamp": "1798797600",
+         "type": "text",
+         "text": {
+          "body": "יש נזילה בלובי"
+         }
+        }
+       ]
+      },
+      "field": "messages"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>ייצוא מלא</h1><p>כל נתוני הבניין בקובץ אחד, בפורמטים פתוחים (PDF ו-CSV). הנתונים שייכים לנציגות, ואפשר להוריד אותם בכל עת.</p></div></div>
+<p class="confidential">חסוי: הקובץ כולל כרטסות, שמות ופירוט חובות. יש לשמור אותו במקום בטוח ולא להפיץ.</p>
+<section class="card">
+  <h2>מה בקובץ</h2>
+  <ul>{% for folder, text in items %}<li>{{ text }} <span class="muted num">{{ folder }}</span></li>{% endfor %}</ul>
+  <form method="post" action="{{ base }}/export">{{ ui.csrf() }}<button class="btn" type="submit">הכנת הקובץ והורדה (ZIP)</button></form>
+  <p class="muted">ההכנה יכולה להימשך עד דקה בבניין עם הרבה קבלות.</p>
+</section>
+{% endblock %}

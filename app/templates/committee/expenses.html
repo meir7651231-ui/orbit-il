@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>הוצאות וחשבוניות</h1><p>כל הוצאה נרשמת עם חשבונית, מאושרת בידי חבר נציגות, ורק אז נכנסת לרשימת התשלומים.</p></div></div>
+<section class="card" aria-labelledby="ex-h">
+  <h2 id="ex-h" class="sr-only">רשימת ההוצאות</h2>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>מספר</th><th>קטגוריה וספק</th><th>חשבונית</th><th class="num">סכום</th><th>מצב</th><th></th></tr></thead>
+    <tbody>
+    {% for r in pager['items'] %}
+    {% set e = r.expense %}
+    <tr>
+      <td data-label="מספר">{{ e.id }}</td>
+      <td class="lead" data-label="קטגוריה וספק">{{ e.category }}{% if r.vendor %} · {{ r.vendor }}{% endif %}{% if e.ticket_id %} · <a href="{{ base }}/tickets/{{ e.ticket_id }}">קריאה {{ e.ticket_id }}</a>{% endif %}</td>
+      <td data-label="חשבונית">{% if r.has_invoice %}<a href="{{ base }}/expenses/{{ e.id }}/invoice">{{ e.invoice_number or 'קובץ' }}</a>{% else %}{{ ui.chip('bad', 'חסרה חשבונית') }}{% endif %}{% if e.invoice_date %} <span class="muted">{{ e.invoice_date|d }}</span>{% endif %}</td>
+      <td class="num" data-label="סכום">{{ e.amount_agorot|ils }} ₪</td>
+      <td data-label="מצב">{{ ui.expense_chip(e.status.value) }}{% if r.approved_by %} <span class="muted">אישר/ה {{ r.approved_by }}</span>{% endif %}{% if e.paid_at %} <span class="muted">{{ e.paid_at|d }}</span>{% endif %}</td>
+      <td class="full">{% if e.status.value == 'pending_approval' %}
+        {% if r.block %}{{ ui.unavailable(r.block) }}{% else %}
+        <form method="post" action="{{ base }}/expenses/{{ e.id }}/approve">{{ ui.csrf() }}<button class="btn small" type="submit">אישור ההוצאה</button></form>{% endif %}{% endif %}</td>
+    </tr>
+    {% else %}<tr><td class="full empty" colspan="6">עוד לא נרשמו הוצאות.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ ui.pager(pager, base ~ '/expenses?page=', 'הוצאות') }}
+</section>
+<details class="more"><summary>רישום הוצאה חדשה</summary><div class="body">
+  <p class="muted">להוצאות שלא נולדו מקריאת שירות, למשל חשבון חשמל או ביטוח. הוצאה מקריאה נרשמת אוטומטית כשבעל המקצוע שולח חשבונית.</p>
+  <form method="post" action="{{ base }}/expenses" enctype="multipart/form-data">{{ ui.csrf() }}
+    <div class="fields">
+      <div class="field"><label for="e-cat">קטגוריה</label><input id="e-cat" name="category" type="text" maxlength="60" list="cats" required>
+        <datalist id="cats"><option value="חשמל"><option value="מים"><option value="ביטוח"><option value="ניקיון"><option value="גינון"><option value="מעלית"><option value="תיקונים"></datalist></div>
+      <div class="field"><label for="e-vendor">ספק <span class="hint">רשות</span></label><select id="e-vendor" name="vendor_id"><option value="">בלי ספק מהרשימה</option>{% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="e-amount">סכום בשקלים, כולל מע"מ</label><input class="ltr" id="e-amount" name="amount" type="text" inputmode="decimal" required></div>
+      <div class="field"><label for="e-num">מספר החשבונית</label><input class="ltr" id="e-num" name="invoice_number" type="text" maxlength="60"></div>
+      <div class="field"><label for="e-date">תאריך החשבונית</label><input id="e-date" name="invoice_date" type="date" value="{{ today.isoformat() }}"></div>
+      <div class="field"><label for="e-file">קובץ החשבונית <span class="hint">PDF או תמונה, עד 15MB</span></label><input id="e-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"></div>
+    </div>
+    <button class="btn" type="submit">רישום ההוצאה</button>
+  </form></div></details>
+{% endblock %}

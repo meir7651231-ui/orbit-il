@@ -1,0 +1,95 @@
+{
+  "_meta": {
+    "description": "רשימת כל שדות המיזוג ({{field}}) שבמסמכי 01-legal, עם המקור במודל הנתונים (סעיף 5.3 בתוכנית האב).",
+    "syntax": "{{field_name}} - אותיות לטיניות קטנות, ספרות וקו תחתון בלבד.",
+    "kinds": {
+      "db": "ערך שנקרא ישירות משדה אחד בטבלה.",
+      "derived": "ערך שמחושב או מורכב משדה/שדות בטבלאות (table/field הוא המקור הראשי; extra_sources מפרט מקורות נוספים; derivation מסביר את החישוב).",
+      "config": "ערך גלובלי של החברה מתוך הגדרות המערכת (משתנה סביבה), לא מטבלה.",
+      "runtime": "ערך שנוצר בזמן הפקת המסמך (תאריך, קישור תשלום), לא נשמר כשדה בטבלה."
+    },
+    "formats": {
+      "text": "טקסט כפי שהוא",
+      "ils": "סכום בשקלים מתוך שדה באגורות: חלוקה ב-100, שתי ספרות אחרי הנקודה רק אם אינו שלם, מפריד אלפים. סימן ₪ נמצא בתבנית, לא בערך",
+      "date": "תאריך בפורמט D.M.YYYY לפי Asia/Jerusalem",
+      "datetime": "יום בשבוע, תאריך ושעה לפי Asia/Jerusalem, למשל: יום שלישי, 12.1.2027, בשעה 20:00",
+      "period": "חודש חיוב מתוך YYYY-MM בעברית, למשל: ינואר 2027",
+      "pct": "אחוז עם שתי ספרות אחרי הנקודה, בלי הסימן % (הסימן בתבנית)",
+      "enum_he": "ערך enum מתורגם לעברית לפי values_he",
+      "list": "רשימה מופרדת בפסיקים",
+      "table": "טבלת Markdown/HTML שהמערכת מייצרת",
+      "phone": "טלפון בתצוגה מקומית, למשל 050-1234567, מתוך E.164",
+      "url": "כתובת URL מלאה"
+    },
+    "bracket_placeholders_note": "ערכים ב[סוגריים מרובעים] במסמכים אינם שדות מיזוג: אלה פרטים שבעל החברה או עורך הדין משלימים ידנית פעם אחת בנוסח הבסיס (שם החברה המלא, ח.פ., כתובת, דוא\"ל, טלפון, שם אחראי הפרטיות, סכומי ביטוח, מקום האסיפה, מחוז שיפוט, תקופות שבסוגריים). הם אינם נבדקים ב-check_fields.py.",
+    "checked_by": "01-legal/check_fields.py"
+  },
+  "fields": [
+    {"name": "brand_name", "kind": "config", "table": null, "field": null, "config_key": "BRAND_NAME", "format": "text", "description": "שם המותג של החברה (שם עבודה: ועדי)."},
+    {"name": "privacy_notice_url", "kind": "config", "table": null, "field": null, "config_key": "PRIVACY_NOTICE_URL", "format": "url", "description": "קישור ציבורי להודעת הפרטיות המלאה ולתנאי השימוש. משתנה סביבה חדש שחבילה 2 צריכה להוסיף ל-.env.example."},
+    {"name": "today_date", "kind": "runtime", "table": null, "field": null, "format": "date", "description": "תאריך הפקת המסמך."},
+    {"name": "payment_link", "kind": "runtime", "table": null, "field": null, "runtime_source": "PaymentProvider.create_payment_link(...) -> PaymentLink", "format": "url", "description": "קישור תשלום אישי לדירה, על סך היתרה הפתוחה."},
+
+    {"name": "building_name", "kind": "db", "table": "buildings", "field": "name", "format": "text", "description": "שם הבניין."},
+    {"name": "building_address", "kind": "db", "table": "buildings", "field": "address", "format": "text", "description": "רחוב ומספר בית."},
+    {"name": "building_city", "kind": "db", "table": "buildings", "field": "city", "format": "text", "description": "יישוב."},
+    {"name": "building_gush", "kind": "db", "table": "buildings", "field": "gush", "format": "text", "description": "גוש."},
+    {"name": "building_helka", "kind": "db", "table": "buildings", "field": "helka", "format": "text", "description": "חלקה."},
+    {"name": "units_count", "kind": "db", "table": "buildings", "field": "units_count", "format": "text", "description": "מספר הדירות בבניין."},
+    {"name": "bylaws_type", "kind": "db", "table": "buildings", "field": "bylaws_type", "format": "enum_he", "values_he": {"standard": "תקנון מצוי", "agreed": "תקנון מוסכם"}, "description": "סוג התקנון החל על הבית."},
+    {"name": "fee_method", "kind": "db", "table": "buildings", "field": "fee_method", "format": "enum_he", "values_he": {"fixed": "סכום קבוע לכל דירה", "by_area": "יחסי לשטח רצפת הדירה"}, "description": "שיטת חישוב התשלום החודשי של הדירות."},
+    {"name": "bank_name", "kind": "db", "table": "buildings", "field": "bank_name", "format": "text", "description": "שם הבנק של חשבון הבניין."},
+    {"name": "bank_branch", "kind": "db", "table": "buildings", "field": "bank_branch", "format": "text", "description": "מספר הסניף."},
+    {"name": "bank_account", "kind": "db", "table": "buildings", "field": "bank_account", "format": "text", "description": "מספר חשבון הבניין."},
+    {"name": "instant_limit", "kind": "db", "table": "buildings", "field": "instant_limit_agorot", "format": "ils", "description": "תקרת טיפול מיידי בלי אישור (ברירת מחדל 500 ₪)."},
+    {"name": "quotes_limit", "kind": "db", "table": "buildings", "field": "quotes_limit_agorot", "format": "ils", "description": "תקרה שמעליה נדרשות שלוש הצעות מחיר (ברירת מחדל 3,000 ₪)."},
+    {"name": "emergency_limit", "kind": "db", "table": "buildings", "field": "emergency_limit_agorot", "format": "ils", "description": "תקרת הוצאה בחירום בלי אישור מוקדם (ברירת מחדל 1,500 ₪)."},
+    {"name": "fee_per_unit", "kind": "db", "table": "buildings", "field": "fee_per_unit_agorot", "format": "ils", "description": "דמי הניהול לדירה לחודש, כולל מע\"מ (ברירת מחדל 39 ₪)."},
+    {"name": "min_fee", "kind": "db", "table": "buildings", "field": "min_fee_agorot", "format": "ils", "description": "דמי ניהול מינימליים לבניין לחודש, כולל מע\"מ (ברירת מחדל 590 ₪)."},
+    {"name": "monthly_management_fee", "kind": "derived", "table": "buildings", "field": "fee_per_unit_agorot", "extra_sources": [{"table": "buildings", "field": "units_count"}, {"table": "buildings", "field": "min_fee_agorot"}], "derivation": "max(units_count * fee_per_unit_agorot, min_fee_agorot)", "format": "ils", "description": "דמי הניהול החודשיים לבניין כולו, כולל מע\"מ."},
+    {"name": "start_date", "kind": "db", "table": "buildings", "field": "start_date", "format": "date", "description": "מועד תחילת השירות."},
+    {"name": "free_until", "kind": "db", "table": "buildings", "field": "free_until", "format": "date", "description": "היום האחרון של תקופת החינם."},
+    {"name": "late_interest_basis", "kind": "db", "table": "buildings", "field": "late_interest_basis", "format": "text", "default_he": "לא נרשם בסיס; לא נדרשות ריבית והוצאות", "description": "הבסיס (סעיף בתקנון או החלטת אסיפה) לדרישת ריבית והוצאות. כשהשדה ריק מוצג default_he."},
+
+    {"name": "committee_members_list", "kind": "derived", "table": "committee_members", "field": "person_id", "extra_sources": [{"table": "persons", "field": "full_name"}, {"table": "committee_members", "field": "role"}], "derivation": "כל חברי הנציגות של הבניין: שם מלא ותפקיד בעברית (יו\"ר / גזבר / חבר), מופרדים בפסיקים", "format": "list", "description": "רשימת חברי הנציגות המכהנים."},
+    {"name": "committee_chair_name", "kind": "derived", "table": "committee_members", "field": "role", "extra_sources": [{"table": "persons", "field": "full_name"}], "derivation": "persons.full_name של חבר הנציגות ש-role='chair'; אם אין, החבר הראשון עם can_approve", "format": "text", "description": "שם חבר הנציגות הראשי (איש הקשר)."},
+    {"name": "committee_chair_phone", "kind": "derived", "table": "committee_members", "field": "role", "extra_sources": [{"table": "persons", "field": "phone_e164"}], "derivation": "persons.phone_e164 של אותו חבר נציגות", "format": "phone", "description": "טלפון חבר הנציגות הראשי."},
+    {"name": "bank_signatories_list", "kind": "derived", "table": "committee_members", "field": "is_bank_signatory", "extra_sources": [{"table": "persons", "field": "full_name"}], "derivation": "שמות חברי הנציגות ש-is_bank_signatory=true", "format": "list", "description": "מורשי החתימה בחשבון הבניין."},
+
+    {"name": "signer_name", "kind": "derived", "table": "agreements", "field": "signed_by_person_id", "extra_sources": [{"table": "persons", "field": "full_name"}], "derivation": "persons.full_name של החותם על הסכם מסוג management", "format": "text", "description": "שם חבר הנציגות שחתם על ההסכם."},
+    {"name": "agreement_signed_at", "kind": "db", "table": "agreements", "field": "signed_at", "filter": "type='management'", "format": "date", "description": "מועד חתימת ההסכם. לפני החתימה: תאריך ההפקה."},
+    {"name": "agreement_version", "kind": "db", "table": "agreements", "field": "version", "filter": "type='management'", "format": "text", "description": "גרסת נוסח ההסכם."},
+    {"name": "privacy_notice_version", "kind": "db", "table": "agreements", "field": "version", "filter": "type='privacy_notice_version'", "format": "text", "description": "גרסת הודעת הפרטיות."},
+    {"name": "vendor_terms_version", "kind": "db", "table": "agreements", "field": "version", "filter": "type='vendor_terms'", "format": "text", "description": "גרסת תנאי ההתקשרות לספקים."},
+
+    {"name": "assembly_held_at", "kind": "db", "table": "assembly_resolutions", "field": "held_at", "format": "datetime", "description": "מועד האסיפה הכללית (מתוכנן, בהזמנה; בפועל, בפרוטוקול ובהסכם)."},
+    {"name": "assembly_subject", "kind": "db", "table": "assembly_resolutions", "field": "subject", "format": "text", "description": "נושא האסיפה."},
+    {"name": "assembly_votes_table", "kind": "derived", "table": "assembly_resolutions", "field": "votes_for_units_json", "extra_sources": [{"table": "units", "field": "number"}, {"table": "units", "field": "area_sqm"}, {"table": "persons", "field": "full_name"}], "derivation": "טבלה לכל דירה: מספר, שטח, חלק ברכוש המשותף (שטח הדירה חלקי סך השטחים), שם הבעלים, נוכחות/ייפוי כוח, הצבעה", "format": "table", "description": "טבלת נוכחות והצבעה לפרוטוקול."},
+    {"name": "assembly_share_for_pct", "kind": "db", "table": "assembly_resolutions", "field": "share_for_pct", "format": "pct", "description": "שיעור הרכוש המשותף הצמוד לדירות שהצביעו בעד."},
+    {"name": "assembly_required_pct", "kind": "db", "table": "assembly_resolutions", "field": "required_pct", "format": "pct", "description": "השיעור הנדרש (ברירת מחדל 66.67)."},
+    {"name": "assembly_passed", "kind": "db", "table": "assembly_resolutions", "field": "passed", "format": "enum_he", "values_he": {"true": "ההחלטה התקבלה ברוב הנדרש", "false": "ההחלטה לא התקבלה"}, "description": "תוצאת ההחלטה."},
+
+    {"name": "unit_number", "kind": "db", "table": "units", "field": "number", "format": "text", "description": "מספר הדירה."},
+    {"name": "unit_area_sqm", "kind": "db", "table": "units", "field": "area_sqm", "format": "text", "description": "שטח הדירה במ\"ר."},
+    {"name": "unit_monthly_fee", "kind": "db", "table": "units", "field": "monthly_fee_agorot", "format": "ils", "description": "התשלום החודשי של הדירה לבית המשותף."},
+    {"name": "owner_name", "kind": "derived", "table": "unit_persons", "field": "role", "extra_sources": [{"table": "persons", "field": "full_name"}], "derivation": "persons.full_name של מי ש-role='owner' בדירה ו-to_date ריק; כמה בעלים מופרדים ב'ו'", "format": "text", "description": "שם בעל/י הדירה."},
+    {"name": "recipient_name", "kind": "derived", "table": "unit_persons", "field": "is_payer", "extra_sources": [{"table": "persons", "field": "full_name"}], "derivation": "persons.full_name של נמען ההודעה: מי ש-is_payer=true בדירה; בעותק שנשלח לבעל הדירה, שם הבעלים", "format": "text", "description": "שם נמען ההודעה (המשלם בפועל)."},
+
+    {"name": "charge_period", "kind": "db", "table": "charges", "field": "period", "format": "period", "description": "חודש החיוב."},
+    {"name": "charge_amount", "kind": "db", "table": "charges", "field": "amount_agorot", "format": "ils", "description": "סכום החיוב החודשי."},
+
+    {"name": "debt_case_id", "kind": "db", "table": "debt_cases", "field": "id", "format": "text", "description": "מספר הפנייה (מזהה תיק החוב)."},
+    {"name": "debt_total", "kind": "db", "table": "debt_cases", "field": "total_agorot", "format": "ils", "description": "סך החוב הפתוח של הדירה במועד ההפקה."},
+    {"name": "debt_table", "kind": "derived", "table": "charges", "field": "amount_agorot", "extra_sources": [{"table": "charges", "field": "period"}, {"table": "charges", "field": "type"}, {"table": "charges", "field": "status"}, {"table": "payment_allocations", "field": "amount_agorot"}], "derivation": "שורה לכל חיוב בסטטוס open/partial של הדירה: חודש, סוג, סכום החיוב, שולם על החשבון, יתרה. חיובי interest מופיעים רק אם buildings.late_interest_basis אינו ריק", "format": "table", "description": "טבלת פירוט החוב."},
+    {"name": "letter_date", "kind": "db", "table": "debt_actions", "field": "at", "format": "date", "description": "תאריך ההודעה או המכתב."},
+    {"name": "pay_by_date", "kind": "derived", "table": "debt_actions", "field": "at", "derivation": "debt_actions.at של שלב warning_letter ועוד 14 יום", "format": "date", "description": "המועד האחרון לתשלום לפי מכתב ההתראה."},
+
+    {"name": "vendor_name", "kind": "db", "table": "vendors", "field": "name", "format": "text", "description": "שם הספק."},
+    {"name": "vendor_trade", "kind": "db", "table": "vendors", "field": "trade", "format": "enum_he", "values_he": {"cleaning": "ניקיון", "gardening": "גינון", "elevator": "מעליות", "plumbing": "אינסטלציה", "electric": "חשמל", "locksmith": "מנעולנות", "other": "אחר"}, "description": "תחום העיסוק של הספק."},
+    {"name": "vendor_phone", "kind": "db", "table": "vendors", "field": "phone_e164", "format": "phone", "description": "טלפון הספק."},
+    {"name": "vendor_license_number", "kind": "db", "table": "vendors", "field": "license_number", "format": "text", "default_he": "לא נדרש", "description": "מספר הרישיון המקצועי."},
+    {"name": "vendor_license_expiry", "kind": "db", "table": "vendors", "field": "license_expiry", "format": "date", "default_he": "לא רלוונטי", "description": "תוקף הרישיון."},
+    {"name": "vendor_insurance_expiry", "kind": "db", "table": "vendors", "field": "insurance_expiry", "format": "date", "description": "תוקף הביטוח."},
+    {"name": "vendor_night_callout", "kind": "db", "table": "vendors", "field": "night_callout_agorot", "format": "ils", "description": "תעריף קריאת חירום/לילה."}
+  ]
+}

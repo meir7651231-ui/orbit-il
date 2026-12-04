@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+<div class="page-head"><div><h1>ספקים וכוננים</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · אילו ספקים עובדים עם הבניין, מי הספק הקבוע בכל תחום, ומי הכונן בחירום ובאיזה סדר. הנציגות רואה את <a href="{{ base }}/vendors">מסך הספקים</a>.</p></div>
+  <a class="btn secondary" href="/admin/vendors">כרטיסי הספקים</a></div>
+{% if gaps %}<div class="notice warn" role="status"><strong>חסרים כוננים.</strong> בתחומים האלה יש פחות משני כוננים פעילים: {% for g in gaps %}{{ g|category }}{% if not loop.last %}, {% endif %}{% endfor %}. בחירום פונים לכונן הראשון, ואם אינו עונה, לשני.</div>{% endif %}
+{% for l in links %}
+{% set vd = l.vendor %}
+<section class="card" aria-labelledby="l-{{ l.id }}">
+  <div class="card-head"><h2 id="l-{{ l.id }}">{{ vd.name }}</h2>
+    <span>{{ ui.chip('plain', l.trade|category) }}{% if l.is_default %} {{ ui.chip('good', 'ספק קבוע') }}{% endif %}{% if l.is_on_call %} {{ ui.chip('info', 'כונן ' ~ l.on_call_priority) }}{% endif %}
+      {% if not vd.active %} {{ ui.chip('bad', 'לא פעיל') }}{% endif %}{% if vd.available_shabbat_holidays %} {{ ui.chip('plain', 'זמין בשבת ובחג') }}{% endif %}</span></div>
+  <p><span class="num">{{ vd.phone_e164|phone }}</span> · <a href="/admin/vendors/{{ vd.id }}">כרטיס הספק</a>{% if l.is_on_call and not vd.available_shabbat_holidays %} · <span class="muted">לא ייקרא בשבת ובחג</span>{% endif %}</p>
+  <details class="sub"><summary>עריכת השיוך</summary>
+  <form method="post" action="{{ admin_base }}/vendors/{{ l.id }}">{{ ui.csrf() }}
+    <div class="fields">
+      <div class="field"><label for="tr-{{ l.id }}">תחום בבניין</label><select id="tr-{{ l.id }}" name="trade">{% for t in trades %}<option value="{{ t }}"{% if l.trade.value == t %} selected{% endif %}>{{ t|category }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="pr-{{ l.id }}">המקום בתור הכוננים <span class="hint">1: נקרא ראשון. רק לכונן</span></label><input class="ltr" id="pr-{{ l.id }}" name="on_call_priority" type="number" min="1" max="20" value="{{ l.on_call_priority or '' }}"></div>
+      <div class="field"><label for="cm-{{ l.id }}">תשלום חודשי לפי חוזה, בשקלים <span class="hint">ריק: אין חוזה, עבודה לפי קריאה</span></label><input class="ltr" id="cm-{{ l.id }}" name="contract_monthly" type="text" inputmode="decimal" value="{{ plain(l.contract_monthly_agorot) }}"></div>
+      <div class="field"><label for="ce-{{ l.id }}">סוף החוזה</label><input id="ce-{{ l.id }}" name="contract_end_date" type="date" value="{{ l.contract_end_date.isoformat() if l.contract_end_date else '' }}"></div>
+    </div>
+    <div class="field"><label class="check" for="df-{{ l.id }}"><input id="df-{{ l.id }}" name="is_default" type="checkbox" value="1"{% if l.is_default %} checked{% endif %}> הספק הקבוע של הבניין בתחום הזה (מקבל ראשון קריאות רגילות)</label></div>
+    <div class="field"><label class="check" for="oc-{{ l.id }}"><input id="oc-{{ l.id }}" name="is_on_call" type="checkbox" value="1"{% if l.is_on_call %} checked{% endif %}> כונן חירום בתחום הזה</label></div>
+    <button class="btn secondary" type="submit">שמירה</button>
+  </form>
+  <form method="post" action="{{ admin_base }}/vendors/{{ l.id }}/remove">{{ ui.csrf() }}<button class="btn danger small" type="submit">הסרת השיוך לבניין</button></form>
+  </details>
+</section>
+{% else %}<div class="card"><p class="empty">עוד לא שויכו ספקים לבניין.</p></div>{% endfor %}
+<details class="more"{% if not links %} open{% endif %}><summary>שיוך ספק לבניין</summary><div class="body">
+  {% if all_vendors %}
+  <form method="post" action="{{ admin_base }}/vendors">{{ ui.csrf() }}
+    <div class="fields">
+      <div class="field"><label for="nv-vendor">ספק</label><select id="nv-vendor" name="vendor_id" required>{% for vd in all_vendors %}<option value="{{ vd.id }}">{{ vd.name }} ({{ vd.trade|category }})</option>{% endfor %}</select></div>
+      <div class="field"><label for="nv-trade">תחום בבניין <span class="hint">ריק: התחום שבכרטיס הספק</span></label><select id="nv-trade" name="trade"><option value="">לפי כרטיס הספק</option>{% for t in trades %}<option value="{{ t }}">{{ t|category }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="nv-pr">המקום בתור הכוננים <span class="hint">רק לכונן; ריק: אחרון</span></label><input class="ltr" id="nv-pr" name="on_call_priority" type="number" min="1" max="20"></div>
+      <div class="field"><label for="nv-cm">תשלום חודשי לפי חוזה, בשקלים <span class="hint">ריק: אין חוזה</span></label><input class="ltr" id="nv-cm" name="contract_monthly" type="text" inputmode="decimal"></div>
+      <div class="field"><label for="nv-ce">סוף החוזה</label><input id="nv-ce" name="contract_end_date" type="date"></div>
+    </div>
+    <div class="field"><label class="check" for="nv-df"><input id="nv-df" name="is_default" type="checkbox" value="1"> הספק הקבוע של הבניין בתחום הזה</label></div>
+    <div class="field"><label class="check" for="nv-oc"><input id="nv-oc" name="is_on_call" type="checkbox" value="1"> כונן חירום בתחום הזה</label></div>
+    <button class="btn" type="submit">שיוך לבניין</button>
+  </form>
+  {% else %}<p class="empty">אין ספקים פעילים במערכת.</p>{% endif %}
+  <p class="muted">ספק שעוד אין לו כרטיס: <a href="/admin/vendors/new">פתיחת כרטיס ספק חדש</a>.</p></div></details>
+{% endblock %}

@@ -1,0 +1,15 @@
+{
+ "_source": "Written from Morning (Green Invoice) public API reference as summarised on developers.morning.co and from remembered field names (POST /account/token, POST /documents, type 305). UNVERIFIED against a live or sandbox account; ids are invented.",
+ "status": 201,
+ "json": {
+  "id": "5f3c2b1a-0000-4000-8000-fixture00001",
+  "number": 10021,
+  "signed": true,
+  "lang": "he",
+  "url": {
+   "origin": "https://files.greeninvoice.co.il/fixture/10021.pdf",
+   "he": "https://files.greeninvoice.co.il/fixture/10021-he.pdf",
+   "en": "https://files.greeninvoice.co.il/fixture/10021-en.pdf"
+  }
+ }
+}

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כניסה · {{ brand }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main class="center" id="main">
+  <div class="card">
+    <h1>כניסה ל{{ brand }}</h1>
+    {% if flash %}<div class="notice {{ 'bad' if flash[0] == 'err' else 'good' }}" role="status">{{ flash[1] }}</div>{% endif %}
+    {% if error %}<div class="notice bad" role="alert">{{ error }}</div>{% endif %}
+    {% if note %}<div class="notice info" role="status">{{ note }}</div>{% endif %}
+    {% if step == 'code' %}
+    <form method="post" action="/login/verify" autocomplete="off">
+      <input type="hidden" name="login_token" value="{{ login_token }}">
+      <input type="hidden" name="phone" value="{{ phone }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field">
+        <label for="code">קוד הכניסה <span class="hint">6 ספרות שנשלחו בוואטסאפ למספר {{ phone }}</span></label>
+        <input class="code-input" id="code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" required autofocus>
+      </div>
+      <button class="btn" type="submit">כניסה</button>
+    </form>
+    <p class="muted"><a href="/login{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">לא קיבלתי קוד, או מספר אחר</a></p>
+    {% else %}
+    <form method="post" action="/login">
+      <input type="hidden" name="login_token" value="{{ login_token }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field">
+        <label for="phone">מספר הטלפון הנייד שלך <span class="hint">נשלח אליו קוד חד-פעמי בוואטסאפ</span></label>
+        <input class="ltr" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="050-1234567" value="{{ phone }}" required autofocus>
+      </div>
+      <button class="btn" type="submit">שלחו לי קוד</button>
+    </form>
+    <p class="muted">הכניסה מיועדת לחברי נציגות ולבעלי דירות בבניינים שבניהול {{ brand }}.</p>
+    {% endif %}
+  </div>
+</main>
+</body>
+</html>

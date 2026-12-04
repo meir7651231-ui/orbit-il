@@ -1,0 +1,33 @@
+{
+ "_source": "Written from Grow's public API reference (developers.grow.business), December 2026: createPaymentProcess, the server-to-server callback (field list quoted from the reference), approveTransaction, createTransactionWithToken, refundTransaction, getTransactionInfo. The reference publishes NO example of the JSON answers; the shape {status, err, data} used here is the one Grow/Meshulam integrations commonly show and is UNVERIFIED. Ids are invented.",
+ "form": {
+  "err": "",
+  "status": "1",
+  "data[asmachta]": "0289199",
+  "data[cardSuffix]": "1177",
+  "data[cardType]": "Local",
+  "data[cardTypeCode]": "1",
+  "data[cardBrand]": "Mastercard",
+  "data[cardBrandCode]": "2",
+  "data[cardExp]": "0128",
+  "data[firstPaymentSum]": "0",
+  "data[periodicalPaymentSum]": "0",
+  "data[status]": "שולם",
+  "data[statusCode]": "2",
+  "data[transactionTypeId]": "1",
+  "data[paymentType]": "2",
+  "data[sum]": "350",
+  "data[paymentsNum]": "0",
+  "data[allPaymentsNum]": "1",
+  "data[paymentDate]": "05/01/27",
+  "data[description]": "תשלום לבית המשותף",
+  "data[fullName]": "דנה לוי",
+  "data[payerPhone]": "0501234567",
+  "data[payerEmail]": "",
+  "data[transactionId]": "145111110",
+  "data[transactionToken]": "c68d98d4c3f19b30hgy7362e9g5g5g5862",
+  "data[processId]": "332002",
+  "data[processToken]": "f01644c3f19b30h825eg5g5g5g3b0",
+  "data[payerBankAccountDetails]": ""
+ }
+}

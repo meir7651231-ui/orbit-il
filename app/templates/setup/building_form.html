@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block content %}
+{% set v = values %}
+<div class="page-head">
+  {% if building %}
+  <div><h1>פרטי הבניין</h1><p><a href="{{ base }}/setup">ניהול הבניין</a> · {{ units_total|count_he('דירה אחת', 'דירות') }} · {{ approvers|count_he('חבר נציגות אחד רשאי לאשר', 'חברי נציגות רשאים לאשר') if approvers else 'אין חבר נציגות שרשאי לאשר' }}</p></div>
+  <span>{{ ui.chip('good' if building.status.value == 'active' else ('warn' if building.status.value in ('onboarding', 'offboarding') else 'plain'), building.status|building_status) }}</span>
+  {% else %}
+  <div><h1>בניין חדש</h1><p><a href="/admin">כל הבניינים</a> · הבניין נוצר במצב "בקליטה". דירות ודיירים נקלטים אחר כך מקובץ האקסל או ידנית.</p></div>
+  {% endif %}
+</div>
+{% if error %}<div class="notice bad" role="alert"><strong>הפרטים לא נשמרו.</strong> {{ error }}</div>{% endif %}
+{% if building %}
+<section class="card" aria-labelledby="st-h">
+  <h2 id="st-h">מצב הבניין</h2>
+  <dl class="facts">
+    <dt>סטטוס</dt><dd>{{ building.status|building_status }}</dd>
+    <dt>תחילת השירות</dt><dd>{{ building.start_date|d }}</dd>
+    {% if building.end_date %}<dt>יום השירות האחרון</dt><dd>{{ building.end_date|d }}</dd>{% endif %}
+  </dl>
+  <div class="actions">
+    {% if building.status.value in ('onboarding', 'lead') %}<a class="btn" href="{{ admin_base }}/activate">הפעלת הבניין</a>{% endif %}
+    <a class="btn secondary" href="{{ admin_base }}/committee">חברי הנציגות</a>
+    <a class="btn secondary" href="{{ admin_base }}/vendors">ספקים וכוננים</a>
+    <a class="btn secondary" href="{{ base }}/setup/units">דירות ואנשים</a>
+    {% if building.status.value != 'lead' %}<a class="btn secondary" href="{{ admin_base }}/offboarding">סיום התקשרות</a>{% endif %}
+  </div>
+</section>
+{% if units_total == 0 %}
+<section class="card" aria-labelledby="imp-h">
+  <h2 id="imp-h">קליטת הדירות מקובץ אקסל</h2>
+  <p class="muted">לבניין עוד אין דירות. הנציגות ממלאת את <a href="/static/building-template.xlsx">תבנית האקסל</a>; אם יש בקובץ שגיאה אחת, דבר לא נשמר והשגיאות מוצגות לתיקון. אפשר גם להוסיף דירות אחת אחת במסך "דירות ואנשים".</p>
+  <form method="post" action="{{ admin_base }}/import-file" enctype="multipart/form-data">{{ ui.csrf() }}
+    <div class="field"><label for="imp">קובץ הבניין <span class="hint">xlsx</span></label><input id="imp" name="file" type="file" accept=".xlsx" required></div>
+    <button class="btn" type="submit">בדיקה וקליטה</button></form>
+</section>
+{% endif %}
+{% endif %}
+<form method="post" action="{{ admin_base ~ '/details' if building else '/admin/buildings/new' }}">{{ ui.csrf() }}
+<section class="card" aria-labelledby="b1-h">
+  <h2 id="b1-h">הבניין</h2>
+  <div class="fields">
+    <div class="field"><label for="b-name">שם הבניין <span class="hint">כפי שיופיע במסכים ובדוחות</span></label><input id="b-name" name="name" type="text" maxlength="200" value="{{ v.name }}" required></div>
+    <div class="field"><label for="b-address">רחוב ומספר</label><input id="b-address" name="address" type="text" maxlength="300" value="{{ v.address }}" required></div>
+    <div class="field"><label for="b-city">עיר</label><input id="b-city" name="city" type="text" maxlength="100" value="{{ v.city }}" required></div>
+    <div class="field"><label for="b-gush">גוש <span class="hint">נדרש למכתבי התראה ולתביעה</span></label><input class="ltr" id="b-gush" name="gush" type="text" maxlength="20" value="{{ v.gush }}"></div>
+    <div class="field"><label for="b-helka">חלקה</label><input class="ltr" id="b-helka" name="helka" type="text" maxlength="20" value="{{ v.helka }}"></div>
+    <div class="field"><label for="b-bylaws">תקנון</label><select id="b-bylaws" name="bylaws_type"><option value="standard"{% if v.bylaws_type == 'standard' %} selected{% endif %}>תקנון מצוי</option><option value="agreed"{% if v.bylaws_type == 'agreed' %} selected{% endif %}>תקנון מוסכם</option></select></div>
+  </div>
+  <div class="field"><label class="check" for="b-elevator"><input id="b-elevator" name="has_elevator" type="checkbox" value="1"{% if v.has_elevator %} checked{% endif %}> יש מעלית בבניין</label></div>
+</section>
+<section class="card" aria-labelledby="b2-h">
+  <h2 id="b2-h">חשבון הבנק של הבניין וסליקה</h2>
+  <p class="muted">הפרטים מוצגים לדיירים בבקשות התשלום ובמכתבים. הכסף נכנס ישירות לחשבון הבניין; המערכת אינה מעבירה כספים.</p>
+  <div class="fields">
+    <div class="field"><label for="b-bank">שם הבנק</label><input id="b-bank" name="bank_name" type="text" maxlength="100" value="{{ v.bank_name }}"></div>
+    <div class="field"><label for="b-branch">סניף</label><input class="ltr" id="b-branch" name="bank_branch" type="text" maxlength="20" value="{{ v.bank_branch }}"></div>
+    <div class="field"><label for="b-account">מספר החשבון</label><input class="ltr" id="b-account" name="bank_account" type="text" maxlength="40" value="{{ v.bank_account }}"></div>
+    <div class="field"><label for="b-ref">מזהה חשבון הסליקה של הבניין <span class="hint">מספק הסליקה, בצורה userId:pageCode. זה מזהה ולא סיסמה</span></label><input class="ltr" id="b-ref" name="payment_provider_account_ref" type="text" maxlength="200" value="{{ v.payment_provider_account_ref }}"></div>
+    <div class="field"><label for="b-openbank">יתרת הבנק לפני השורה הראשונה בדף הבנק, בשקלים
+      <span class="hint">{{ 'רשות; אם ריק, נקבעת מדף הבנק הראשון' if opening_editable else 'נקבעה ואינה ניתנת לשינוי אחרי ההפעלה או אחרי העלאת דף בנק' }}</span></label>
+      <input class="ltr" id="b-openbank" name="opening_bank_balance" type="text" inputmode="decimal" value="{{ v.opening_bank_balance }}"{% if not opening_editable %} disabled{% endif %}></div>
+  </div>
+</section>
+<section class="card" aria-labelledby="b3-h">
+  <h2 id="b3-h">התשלום החודשי של הדיירים</h2>
+  <p class="muted">שינוי כאן חל רק על חיובים שייווצרו מעכשיו. חיובים שכבר נוצרו אינם משתנים.</p>
+  <div class="fields">
+    <div class="field"><label for="b-method">שיטת החיוב</label><select id="b-method" name="fee_method"><option value="fixed"{% if v.fee_method == 'fixed' %} selected{% endif %}>סכום קבוע לכל דירה</option><option value="by_area"{% if v.fee_method == 'by_area' %} selected{% endif %}>לפי שטח הדירה</option></select></div>
+    <div class="field"><label for="b-budget">תקציב חודשי של הבניין בשקלים <span class="hint">רק בחיוב לפי שטח: הסכום שמתחלק בין הדירות</span></label><input class="ltr" id="b-budget" name="monthly_budget" type="text" inputmode="decimal" value="{{ v.monthly_budget }}"></div>
+  </div>
+  <div class="field"><label for="b-interest">הבסיס לחיוב ריבית פיגורים <span class="hint">למשל: סעיף בתקנון המוסכם או החלטת אסיפה. בלי בסיס רשום לא מחויבת ריבית</span></label><textarea id="b-interest" name="late_interest_basis" maxlength="2000">{{ v.late_interest_basis }}</textarea></div>
+</section>
+<section class="card" aria-labelledby="b4-h">
+  <h2 id="b4-h">תקרות אישור להוצאות</h2>
+  <p class="muted">לפי הסכם הניהול עם הנציגות. הסכומים בשקלים, כולל מע"מ.</p>
+  <div class="fields">
+    <div class="field"><label for="b-instant">עד הסכום הזה: תיקון בלי אישור מראש</label><input class="ltr" id="b-instant" name="instant_limit" type="text" inputmode="decimal" value="{{ v.instant_limit }}" required></div>
+    <div class="field"><label for="b-quotes">מעל הסכום הזה: שלוש הצעות מחיר</label><input class="ltr" id="b-quotes" name="quotes_limit" type="text" inputmode="decimal" value="{{ v.quotes_limit }}" required></div>
+    <div class="field"><label for="b-emergency">תקרה לטיפול חירום בלי אישור</label><input class="ltr" id="b-emergency" name="emergency_limit" type="text" inputmode="decimal" value="{{ v.emergency_limit }}" required></div>
+  </div>
+</section>
+<section class="card" aria-labelledby="b5-h">
+  <h2 id="b5-h">חירום</h2>
+  <div class="field"><label for="b-valve">איפה הברז הראשי של המים <span class="hint">נמסר לדייר שמדווח על הצפה</span></label><textarea id="b-valve" name="main_water_valve_note" maxlength="2000">{{ v.main_water_valve_note }}</textarea></div>
+  <div class="fields">
+    <div class="field"><label for="b-n1">מוקד החילוץ של חברת המעליות</label><input class="ltr" id="b-n1" name="elevator_rescue" type="tel" maxlength="20" value="{{ v.elevator_rescue }}"></div>
+    <div class="field"><label for="b-n2">מוקד חברת הגז</label><input class="ltr" id="b-n2" name="gas_company" type="tel" maxlength="20" value="{{ v.gas_company }}"></div>
+    <div class="field"><label for="b-n3">חברת החשמל</label><input class="ltr" id="b-n3" name="electric_company" type="tel" maxlength="20" value="{{ v.electric_company }}"></div>
+    <div class="field"><label for="b-n4">מוקד המים</label><input class="ltr" id="b-n4" name="water" type="tel" maxlength="20" value="{{ v.water }}"></div>
+    <div class="field"><label for="b-n5">מוקד עירוני</label><input class="ltr" id="b-n5" name="municipality" type="tel" maxlength="20" value="{{ v.municipality }}"></div>
+  </div>
+</section>
+<section class="card" aria-labelledby="b6-h">
+  <h2 id="b6-h">דמי הניהול של החברה</h2>
+  <p class="muted">מה שהחברה גובה מהבניין, לפי הסכם הניהול. הסכומים בשקלים לחודש, לפני מע"מ.</p>
+  <div class="fields">
+    <div class="field"><label for="b-perunit">דמי ניהול לדירה</label><input class="ltr" id="b-perunit" name="fee_per_unit" type="text" inputmode="decimal" value="{{ v.fee_per_unit }}" required></div>
+    <div class="field"><label for="b-minfee">מינימום לבניין</label><input class="ltr" id="b-minfee" name="min_fee" type="text" inputmode="decimal" value="{{ v.min_fee }}" required></div>
+    <div class="field"><label for="b-free">בלי דמי ניהול עד <span class="hint">נקבע בהפעלה לסוף החודש הראשון; אפשר להאריך</span></label><input id="b-free" name="free_until" type="date" value="{{ v.free_until }}"></div>
+  </div>
+</section>
+<p><button class="btn" type="submit">{{ 'שמירת פרטי הבניין' if building else 'יצירת הבניין' }}</button></p>
+</form>
+{% endblock %}

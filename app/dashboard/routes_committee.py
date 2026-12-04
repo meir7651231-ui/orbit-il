@@ -1,0 +1,1075 @@
+"""Committee screens: /dashboard/{building_id}/...
+
+Every route is created with auth.building_router(), so it carries {building_id} and is
+covered by the isolation guarantee (tests/core/test_isolation.py): a committee member
+of another building, an apartment owner and an anonymous caller never get in. The
+company owner (admin) may open every building, but approvals stay with the committee.
+
+The screens hold no business rules. Each action checks that the record belongs to the
+building in the path (the functions of packages 3 and 5 that take only a record id do
+not know who is asking) and then calls the existing function.
+"""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from fastapi import Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.billing import bank_import, charges, common, debt, expenses, ledger, payments, receipts
+from app.billing.common import BillingError
+from app.core import api as core_api
+from app.core import audit, documents, files
+from app.core.auth import CurrentUser, building_router, get_current_user
+from app.core.db import get_db
+from app.core.models import (
+    Agreement,
+    AgreementType,
+    AssemblyResolution,
+    BankTransaction,
+    Building,
+    Charge,
+    CommitteeMember,
+    DebtAction,
+    DebtCase,
+    DebtStage,
+    Document,
+    DocumentType,
+    Expense,
+    ExpenseStatus,
+    MonthlyReport,
+    Payment,
+    PaymentBatch,
+    PaymentBatchStatus,
+    Receipt,
+    ReportStatus,
+    Ticket,
+    TicketStatus,
+    Trade,
+    Unit,
+    Vendor,
+)
+from app.core.timeutil import local_today, period_of, to_local
+from app.dashboard import alerts, reports, web
+from app.dashboard.web import redirect, render
+from app.dispatch import approvals, completion, emergency, quotes, sla, tickets, vendor_quality
+from app.dispatch import jobs as dispatch_jobs
+
+router = building_router("/dashboard", tags=["dashboard"])
+
+ERRORS_HE = [
+    ("must add up to the overdue debt", "סכום התשלומים בהסדר חייב להיות שווה בדיוק לחוב שבפיגור."),
+    ("instalment dates must be in order", "מועדי התשלומים בהסדר חייבים להיות בסדר עולה ולא בעבר."),
+    ("already has an active payment plan", "לתיק הזה כבר יש הסדר תשלומים פעיל."),
+    ("has an active payment plan", "לתיק יש הסדר תשלומים פעיל, ולכן המכתב אינו נשלח."),
+    ("no longer the current step", "המכתב הזה כבר אינו השלב הנוכחי של התיק."),
+    ("the debt was paid", "החוב שולם בינתיים, והתיק נסגר."),
+    ("no registered owner", "לדירה אין בעלים רשומים שאפשר למען אליהם את המכתב."),
+    ("their own unit", alerts.OWN_UNIT),
+    ("own unit", alerts.OWN_UNIT),
+    ("to themselves", alerts.VENDOR_IS_YOU),
+    ("have an interest", "יש לך עניין אישי בהוצאה הזאת, ולכן חבר נציגות אחר צריך לאשר אותה."),
+    ("bank signatory", alerts.NOT_SIGNATORY),
+    ("committee member", alerts.NOT_MEMBER),
+    ("only an incoming transfer", "רק העברה נכנסת (זכות) אפשר לשייך לדירה."),
+    ("already matched", "התנועה הזאת כבר זוהתה."),
+    ("not waiting for approval", "הקריאה כבר אינה ממתינה לאישור."),
+    ("no such quote", "ההצעה הזאת כבר אינה ממתינה לאישור."),
+    ("must be approved before", "הוצאה צריכה אישור של חבר נציגות לפני התשלום."),
+    ("already reversed", "התשלום הזה כבר בוטל."),
+    ("already asked", "הספק הזה כבר קיבל בקשה להצעת מחיר."),
+    ("not active or its licence", "הספק אינו פעיל, או שתוקף הרישיון או הביטוח שלו פג."),
+]
+
+
+def explain(exc: Exception) -> str:
+    """A Hebrew sentence for an error raised by packages 3 and 5 (their messages are English)."""
+    message = str(exc)
+    if any("֐" <= ch <= "׿" for ch in message):
+        return message
+    for needle, text in ERRORS_HE:
+        if needle in message:
+            return text
+    return f"הפעולה לא בוצעה. ({message})"
+
+
+ACTION_ERRORS = (BillingError, approvals.ApprovalError, PermissionError, ValueError, LookupError)
+LIST_PAGE = 40          # rows per page of the long lists (package 9; docs/wp6-handoff.md, open item 10)
+
+
+def paginate(items: list, page_no: int | None, per_page: int) -> dict:
+    from app.dashboard import masterdata
+
+    return masterdata.paginate(items, page_no, per_page)
+
+
+# ---- shared helpers -------------------------------------------------------------------------
+def building_of(building_id: int, db: Session = Depends(get_db)) -> Building:
+    building = db.get(Building, building_id)
+    if building is None:                      # only the admin gets here: others were stopped with 403
+        raise HTTPException(status_code=404, detail="הבניין לא נמצא")
+    return building
+
+
+def url(building_id: int, tail: str = "") -> str:
+    return f"/dashboard/{building_id}{tail}"
+
+
+def page(request: Request, template: str, user: CurrentUser, building: Building, db: Session, **context) -> HTMLResponse:
+    return render(request, template, user=user, building=building, base=url(building.id), section="committee",
+                  statement=alerts.statement_status(db, building.id), **context)
+
+
+def lock(db: Session) -> None:
+    """Before recording a payment or importing a statement: start a fresh transaction that
+    holds the write lock, so receipt numbers are given one at a time (package 3 rule)."""
+    db.rollback()
+    common.write_lock(db)
+
+
+def own(db: Session, model, record_id: int, building_id: int, what: str = "הרשומה"):
+    """A record by id, only if it belongs to the building in the path (404 otherwise)."""
+    row = db.get(model, record_id)
+    if row is None or getattr(row, "building_id", None) != building_id:
+        raise HTTPException(status_code=404, detail=f"{what} לא נמצאה בבניין הזה")
+    return row
+
+
+def unit_of(db: Session, unit_id: int, building_id: int) -> Unit:
+    return own(db, Unit, unit_id, building_id, "הדירה")
+
+
+def case_of(db: Session, case_id: int, building_id: int) -> DebtCase:
+    return own(db, DebtCase, case_id, building_id, "תיק החוב")
+
+
+def parse_amount(text: str) -> int:
+    try:
+        amount = common.to_agorot(text)
+    except (BillingError, ValueError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail="הסכום אינו תקין. יש להקליד מספר, למשל 350 או 350.50.") from exc
+    if amount <= 0:
+        raise HTTPException(status_code=422, detail="הסכום חייב להיות גדול מאפס.")
+    return amount
+
+
+def parse_date(text: str, what: str = "התאריך") -> date:
+    try:
+        return date.fromisoformat(text.strip())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"{what} אינו תקין.") from exc
+
+
+def same_day_in(day: date, months: int) -> date:
+    """The same day of the month, `months` later (the 29th-31st fall back to the 28th)."""
+    start = common.add_months(day, months)
+    return start.replace(day=min(day.day, 28))
+
+
+def unit_people_rows(db: Session, unit_id: int) -> list[dict]:
+    unit = db.get(Unit, unit_id)
+    today = local_today()
+    rows = []
+    for link in unit.unit_persons:
+        if link.to_date is not None and link.to_date < today:
+            continue
+        rows.append({"name": link.person.full_name, "phone": link.person.phone_e164, "role": link.role.value,
+                     "is_payer": link.is_payer, "person_id": link.person_id})
+    return rows
+
+
+def waiting_for_committee(db: Session, user: CurrentUser, building_id: int) -> dict:
+    """Everything that waits for a committee decision in the building."""
+    pending = approvals.pending(db, building_id)
+    pending_expenses = expenses.pending_approval(db, building_id)
+    letters = []
+    for case in debt.open_cases(db, building_id):
+        if case.stage != DebtStage.WARNING_LETTER:
+            continue
+        action = debt.last_action(db, case.id, DebtStage.WARNING_LETTER)
+        if action is not None and action.approved_by_person_id is None:
+            letters.append({"case": case, "action": action, "unit": db.get(Unit, case.unit_id)})
+    batches = list(db.scalars(select(PaymentBatch).where(PaymentBatch.building_id == building_id,
+                                                         PaymentBatch.status == PaymentBatchStatus.SENT_TO_COMMITTEE)))
+    return {"tickets": pending["tickets"], "expenses": pending_expenses, "letters": letters, "batches": batches,
+            "count": len(pending["tickets"]) + len(pending_expenses) + len(letters) + len(batches)}
+
+
+# =============================================================================================
+# Overview
+# =============================================================================================
+@router.get("", response_class=HTMLResponse)
+def overview(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+             db: Session = Depends(get_db)) -> HTMLResponse:
+    period = period_of(local_today())
+    reconciliation = ledger.reconcile(db, building.id)
+    collection = ledger.collection_status(db, building.id, period)
+    previous = ledger.collection_status(db, building.id, common.shift_period(period, -1))
+    if collection.charged_agorot == 0 and previous.charged_agorot > 0:
+        # the month has no charges yet (a building that was just loaded): show the last charged month
+        collection, previous = previous, ledger.collection_status(db, building.id, common.shift_period(period, -2))
+    return page(request, "committee/overview.html", user, building, db, title="מבט על",
+                period=period, reconciliation=reconciliation, collection=collection, previous=previous,
+                tickets=sla.overview(db, building.id), waiting=waiting_for_committee(db, user, building.id),
+                approver_block=alerts.approver_block(db, user, building.id),
+                blocked_reports=alerts.blocked_reports(db, building.id),
+                ladder_errors=alerts.ladder_errors(db, building_id=building.id),
+                unmatched=len(bank_import.unmatched_queue(db, building.id)),
+                committee=list(db.scalars(select(CommitteeMember).where(CommitteeMember.building_id == building.id)
+                                          .order_by(CommitteeMember.id))))
+
+
+# =============================================================================================
+# Units and unit statements
+# =============================================================================================
+@router.get("/units", response_class=HTMLResponse)
+def units_list(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+               db: Session = Depends(get_db)) -> HTMLResponse:
+    today = local_today()
+    rows = []
+    for unit, balance in ledger.unit_balances(db, building.id):
+        people = unit_people_rows(db, unit.id)
+        rows.append({"unit": unit, "balance": balance, "overdue": debt.overdue_total(db, unit.id, today),
+                     "owners": [p for p in people if p["role"] == "owner"],
+                     "tenants": [p for p in people if p["role"] == "tenant"]})
+    audit.record(db, action="unit_balances_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
+    db.commit()
+    return page(request, "committee/units.html", user, building, db, title="דירות", rows=rows)
+
+
+@router.get("/units/{unit_id}", response_class=HTMLResponse)
+def unit_detail(request: Request, unit_id: int, building: Building = Depends(building_of),
+                user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
+    unit = unit_of(db, unit_id, building.id)
+    statement = ledger.unit_statement(db, unit.id)
+    audit.record(db, action="unit_statement_viewed", entity="units", entity_id=unit.id, building_id=building.id)
+    db.commit()
+    return page(request, "committee/unit.html", user, building, db, title=f"דירה {unit.number}", unit=unit,
+                unit_statement=statement, people=unit_people_rows(db, unit.id),
+                receipts=receipts.list_receipts(db, unit.id, limit=24), case=debt.open_case(db, unit.id),
+                overdue=debt.overdue_total(db, unit.id, local_today()), today=local_today())
+
+
+@router.get("/units/{unit_id}/statement.{fmt}")
+def unit_statement_file(unit_id: int, fmt: str, building: Building = Depends(building_of),
+                        db: Session = Depends(get_db)) -> Response:
+    unit = unit_of(db, unit_id, building.id)
+    if fmt == "csv":
+        data = ledger.unit_statement_csv(db, unit.id)
+    elif fmt == "pdf":
+        data = ledger.unit_statement_pdf(db, unit.id)
+    else:
+        raise HTTPException(status_code=404, detail="הקובץ לא נמצא")
+    audit.record(db, action="unit_statement_downloaded", entity="units", entity_id=unit.id, building_id=building.id)
+    db.commit()
+    return web.bytes_response(data, f"karteset-dira-{unit.number}.{fmt}")
+
+
+@router.get("/receipts/{receipt_id}.pdf")
+def receipt_file(receipt_id: int, building: Building = Depends(building_of), db: Session = Depends(get_db)) -> Response:
+    receipt = own(db, Receipt, receipt_id, building.id, "הקבלה")
+    key = receipts.ensure_pdf(db, receipt)
+    db.commit()
+    return web.file_response(key, filename=f"kabala-{receipt.number:06d}.pdf", inline=True)
+
+
+# =============================================================================================
+# Charges and payments
+# =============================================================================================
+@router.get("/billing", response_class=HTMLResponse)
+def billing(request: Request, period: str | None = None, cpage: int | None = Query(None, ge=1, le=100_000),
+            ppage: int | None = Query(None, ge=1, le=100_000), building: Building = Depends(building_of),
+            user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
+    periods = sorted({p for p in db.scalars(select(Charge.period).where(Charge.building_id == building.id).distinct())
+                      if common.PERIOD_RE.match(p or "")}, reverse=True)
+    current = period_of(local_today())
+    if period is None or not common.PERIOD_RE.match(period):
+        period = current if current in periods or not periods else periods[0]
+    units = {u.id: u for u in charges.building_units(db, building.id)}
+    charge_rows = []
+    for charge in db.scalars(select(Charge).where(Charge.building_id == building.id, Charge.period == period)
+                             .order_by(Charge.unit_id, Charge.id)):
+        charge_rows.append({"charge": charge, "unit": units.get(charge.unit_id),
+                            "paid": min(payments.charge_paid(db, charge.id), charge.amount_agorot) if charge.status.value != "cancelled" else 0})
+    start, end = common.period_start(period), common.period_end(period)
+    payment_rows = []
+    for payment in db.scalars(select(Payment).where(Payment.building_id == building.id).order_by(Payment.received_at.desc(), Payment.id.desc())):
+        day = to_local(payment.received_at).date()
+        if not start <= day <= end:
+            continue
+        receipt = db.get(Receipt, payment.receipt_id) if payment.receipt_id else None
+        payment_rows.append({"payment": payment, "unit": units.get(payment.unit_id), "receipt": receipt,
+                             "reversed": payments.find_reversal(db, payment.id) is not None})
+    return page(request, "committee/billing.html", user, building, db, title="חיובים ותשלומים", period=period,
+                periods=periods, collection=ledger.collection_status(db, building.id, period),
+                charges_pager=paginate(charge_rows, cpage, LIST_PAGE), payments_pager=paginate(payment_rows, ppage, LIST_PAGE),
+                units=list(units.values()), today=local_today(),
+                next_period=common.shift_period(current, 1), current_period=current)
+
+
+@router.post("/billing/payments")
+def record_manual_payment(building_id: int, unit_id: int = Form(...), amount: str = Form(...), method: str = Form(...),
+                          received_on: str = Form(""), back: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                          db: Session = Depends(get_db)) -> Response:
+    """Cash or a cheque the committee deposited and reports, or a transfer it identified
+    (plan obstacle 5). Calls payments.record_payment with source=manual."""
+    target = url(building_id, f"/units/{unit_id}" if back == "unit" else "/billing")
+    if method not in ("cash_reported", "cheque", "bank_transfer"):
+        return redirect(target, err="אמצעי התשלום אינו תקין.")
+    agorot = parse_amount(amount)
+    day = parse_date(received_on) if received_on.strip() else local_today()
+    if day > local_today():
+        return redirect(target, err="תאריך התשלום אינו יכול להיות בעתיד.")
+    lock(db)
+    unit = unit_of(db, unit_id, building_id)
+    try:
+        from app.core.timeutil import local_to_utc, utcnow
+
+        received_at = utcnow() if day == local_today() else local_to_utc(day, to_local(utcnow()).time().replace(microsecond=0))
+        payment = payments.record_payment(db, building_id=building_id, unit_id=unit.id, amount_agorot=agorot, method=method,
+                                          source="manual", received_at=received_at)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    audit.record(db, action="manual_payment_recorded", entity="payments", entity_id=payment.id, building_id=building_id,
+                 after={"unit_id": unit.id, "amount_agorot": agorot, "method": method})
+    db.commit()
+    return redirect(target, ok=f"התשלום נרשם לדירה {unit.number}, והופקה קבלה.")
+
+
+@router.post("/billing/payments/{payment_id}/reverse")
+def reverse_payment(building_id: int, payment_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                    db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/billing")
+    if not reason.strip():
+        return redirect(target, err="כדי לבטל תשלום צריך לכתוב סיבה (למשל: צ'ק חזר).")
+    lock(db)
+    own(db, Payment, payment_id, building_id, "התשלום")
+    try:
+        payments.reverse_payment(db, payment_id, reason.strip())
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="התשלום בוטל. הקבלה נשארת במספור, והחיוב חזר להיות פתוח.")
+
+
+@router.post("/billing/charges/{charge_id}/cancel")
+def cancel_charge(building_id: int, charge_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> Response:
+    charge = own(db, Charge, charge_id, building_id, "החיוב")
+    target = url(building_id, f"/billing?period={charge.period}")
+    if not reason.strip():
+        return redirect(target, err="כדי לבטל חיוב צריך לכתוב סיבה.")
+    try:
+        charges.cancel_charge(db, charge.id, reason.strip())
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="החיוב בוטל.")
+
+
+@router.post("/billing/special-charge")
+def special_charge(building_id: int, description: str = Form(""), per_unit: str = Form(...), period: str = Form(...),
+                   confirm: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                   db: Session = Depends(get_db)) -> Response:
+    """A special charge the assembly approved, the same amount for every unit."""
+    target = url(building_id, "/billing")
+    if not description.strip():
+        return redirect(target, err="צריך לכתוב תיאור לחיוב המיוחד.")
+    if confirm != "yes":
+        return redirect(target, err="חיוב מיוחד דורש החלטת אסיפה כללית. יש לסמן שההחלטה התקבלה.")
+    agorot = parse_amount(per_unit)
+    try:
+        created = charges.create_special_charges(db, building_id, common.check_period(period), description.strip()[:200],
+                                                 per_unit_agorot=agorot)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    audit.record(db, action="special_charge_created", entity="buildings", entity_id=building_id, building_id=building_id,
+                 after={"description": description.strip()[:200], "per_unit_agorot": agorot, "units": len(created)})
+    db.commit()
+    return redirect(url(building_id, f"/billing?period={period}"), ok=f"נוצר חיוב מיוחד ל-{len(created)} דירות.")
+
+
+# =============================================================================================
+# Debtors (plan 4.6). Visible to the committee (and the company owner) only: plan 2.6.
+# =============================================================================================
+def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
+    unit = db.get(Unit, case.unit_id)
+    today = local_today()
+    actions = debt.case_actions(db, case.id)
+    letter = debt.last_action(db, case.id, DebtStage.WARNING_LETTER) if case.stage == DebtStage.WARNING_LETTER else None
+    pending_letter = letter if letter is not None and letter.approved_by_person_id is None else None
+    plan = debt.active_plan(db, case.id)
+    contacts = list(db.scalars(select(audit.AuditLog).where(
+        audit.AuditLog.action == "debt_contact", audit.AuditLog.entity == "debt_cases",
+        audit.AuditLog.entity_id == case.id).order_by(audit.AuditLog.id.desc())))
+    return {"case": case, "unit": unit, "people": unit_people_rows(db, unit.id), "actions": actions,
+            "overdue": debt.overdue_total(db, unit.id, today),
+            "days": (today - (to_local(case.opened_at).date() - timedelta(days=10))).days,
+            "pending_letter": pending_letter, "plan": plan, "contacts": contacts,
+            "block": alerts.unit_approval_block(db, user, case.building_id, unit.id),
+            "names": alerts.person_names(db, {a.approved_by_person_id for a in actions} | {plan.approved_by_person_id if plan else None})}
+
+
+@router.get("/debtors", response_class=HTMLResponse)
+def debtors(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+            db: Session = Depends(get_db)) -> HTMLResponse:
+    cases = [case_view(db, user, case) for case in debt.open_cases(db, building.id)]
+    with_case = {c["unit"].id for c in cases}
+    others = [{"unit": unit, "overdue": overdue} for unit, overdue in ledger.overdue_by_unit(db, building.id)
+              if unit.id not in with_case]
+    audit.record(db, action="debtor_list_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
+    db.commit()
+    return page(request, "committee/debtors.html", user, building, db, title="חייבים", cases=cases, others=others,
+                total=ledger.total_debt(db, building.id), today=local_today(),
+                first_instalment=(local_today() + timedelta(days=7)).isoformat())
+
+
+@router.post("/debtors/letters/{action_id}/approve")
+def approve_letter(building_id: int, action_id: int, user: CurrentUser = Depends(get_current_user),
+                   db: Session = Depends(get_db)) -> Response:
+    """Acceptance criterion 8: approving a warning letter from the screen updates the
+    records and is written to audit_log (debt.approve_warning_letter does both)."""
+    target = url(building_id, "/debtors")
+    action = db.get(DebtAction, action_id)
+    case = db.get(DebtCase, action.debt_case_id) if action is not None else None
+    if case is None or case.building_id != building_id:
+        raise HTTPException(status_code=404, detail="המכתב לא נמצא בבניין הזה")
+    block = alerts.unit_approval_block(db, user, building_id, case.unit_id)
+    if block:
+        return redirect(target, err=block)
+    try:
+        debt.approve_warning_letter(db, action.id, user.person_id)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="המכתב אושר ונשלח לבעל הדירה בוואטסאפ. נא לשלוח אותו גם בדואר רשום ולהעלות את אישור המשלוח.")
+
+
+@router.post("/debtors/{case_id}/plan")
+def create_plan(building_id: int, case_id: int, installments: int = Form(...), first_date: str = Form(...),
+                user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """A payment plan of equal monthly instalments over the unit's overdue debt."""
+    target = url(building_id, "/debtors")
+    case = case_of(db, case_id, building_id)
+    block = alerts.unit_approval_block(db, user, building_id, case.unit_id)
+    if block:
+        return redirect(target, err=block)
+    if not 1 <= installments <= 24:
+        return redirect(target, err="מספר התשלומים צריך להיות בין 1 ל-24.")
+    first = parse_date(first_date, "מועד התשלום הראשון")
+    total = debt.overdue_total(db, case.unit_id, local_today())
+    if total <= 0:
+        return redirect(target, err="לדירה אין חוב בפיגור.")
+    amounts = common.split_by_weights(total, {i: 1 for i in range(installments)})
+    plan_rows = [{"due_date": same_day_in(first, i).isoformat(), "amount_agorot": amounts[i]} for i in range(installments)]
+    try:
+        debt.create_payment_plan(db, case.id, plan_rows, user.person_id)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="הסדר התשלומים נרשם. הטיפול בחוב מוקפא כל עוד ההסדר מקוים.")
+
+
+@router.post("/debtors/{case_id}/contact")
+def record_contact(building_id: int, case_id: int, note: str = Form(""), channel: str = Form("phone"),
+                   user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/debtors")
+    case = case_of(db, case_id, building_id)
+    if not note.strip():
+        return redirect(target, err="צריך לכתוב מה סוכם בשיחה.")
+    debt.record_contact(db, case.id, user.person_id, note.strip()[:1000], channel if channel in ("phone", "meeting", "whatsapp") else "phone")
+    db.commit()
+    return redirect(target, ok="השיחה נרשמה בתיק.")
+
+
+@router.post("/debtors/{case_id}/claim-file")
+def claim_file_download(building_id: int, case_id: int, user: CurrentUser = Depends(get_current_user),
+                        db: Session = Depends(get_db)) -> Response:
+    case = case_of(db, case_id, building_id)
+    try:
+        built = debt.build_claim_file(db, case.id)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(url(building_id, "/debtors"), err=explain(exc))
+    db.commit()
+    return web.bytes_response(built.zip_bytes, f"tik-tvia-dira-{db.get(Unit, case.unit_id).number}.zip")
+
+
+@router.get("/debtors/actions/{action_id}/document")
+def debt_document(building_id: int, action_id: int, db: Session = Depends(get_db)) -> Response:
+    action = db.get(DebtAction, action_id)
+    case = db.get(DebtCase, action.debt_case_id) if action is not None else None
+    if case is None or case.building_id != building_id or not action.document_file_path:
+        raise HTTPException(status_code=404, detail="המסמך לא נמצא בבניין הזה")
+    audit.record(db, action="debt_document_downloaded", entity="debt_actions", entity_id=action.id, building_id=building_id)
+    db.commit()
+    return web.file_response(action.document_file_path, inline=True)
+
+
+# =============================================================================================
+# Tickets (plan 4.4)
+# =============================================================================================
+def ticket_of(db: Session, ticket_id: int, building_id: int) -> Ticket:
+    return own(db, Ticket, ticket_id, building_id, "הקריאה")
+
+
+@router.get("/tickets", response_class=HTMLResponse)
+def tickets_list(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> HTMLResponse:
+    closed = list(db.scalars(select(Ticket).where(Ticket.building_id == building.id, Ticket.status.in_(tickets.FINAL),
+                                                  Ticket.parent_ticket_id.is_(None))
+                             .order_by(Ticket.id.desc()).limit(30)))
+    return page(request, "committee/tickets.html", user, building, db, title="קריאות שירות",
+                overview=sla.overview(db, building.id), closed=closed,
+                vendors=alerts.vendor_names(db, {t.assigned_vendor_id for t in closed}),
+                units=charges.building_units(db, building.id), trades=[t.value for t in Trade])
+
+
+@router.post("/tickets")
+def open_ticket(building_id: int, category: str = Form(...), description: str = Form(""), location: str = Form(""),
+                urgency: str = Form("normal"), unit_id: str = Form(""), estimate: str = Form(""),
+                user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """A committee member opens a ticket (also on behalf of a resident: plan obstacle 5)."""
+    target = url(building_id, "/tickets")
+    if category not in {t.value for t in Trade} or urgency not in ("normal", "urgent"):
+        return redirect(target, err="הקטגוריה או הדחיפות אינן תקינות.")
+    if len(description.strip()) < 5:
+        return redirect(target, err="צריך תיאור קצר של התקלה.")
+    unit = unit_of(db, int(unit_id), building_id) if unit_id.strip().isdigit() else None
+    try:
+        ticket = dispatch_jobs.open_ticket(
+            db, building_id, category=category, description=description.strip()[:2000], location=location.strip()[:300] or None,
+            urgency=urgency, reporter_person_id=user.person_id, unit_id=unit.id if unit else None,
+            estimate_agorot=parse_amount(estimate) if estimate.strip() else None)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(url(building_id, f"/tickets/{ticket.id}"), ok=f"קריאה מספר {ticket.id} נפתחה.")
+
+
+@router.get("/tickets/{ticket_id}", response_class=HTMLResponse)
+def ticket_detail(request: Request, ticket_id: int, building: Building = Depends(building_of),
+                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
+    ticket = ticket_of(db, ticket_id, building.id)
+    view = tickets.view(db, ticket.id, building.id)
+    comparison = quotes.comparison(db, ticket.id) if quotes.of_ticket(db, ticket.id) else None
+    blocks = {}
+    if comparison:
+        for row in comparison["rows"]:
+            blocks[row["quote_id"]] = alerts.spending_approval_block(db, user, building.id, ticket, row["vendor_id"])
+    expense = completion.expense_of(db, ticket)
+    state = emergency.state(db, ticket.id) if ticket.urgency.value == "emergency" else None
+    people_ids = {view["approved_by_person_id"]}
+    for event in view["timeline"]:
+        if event["actor"].startswith("person:"):
+            people_ids.add(int(event["actor"].split(":")[1]))
+    return page(request, "committee/ticket.html", user, building, db, title=f"קריאה {ticket.id}", ticket=view,
+                comparison=comparison, blocks=blocks, expense=expense,
+                awaiting=view["stage"] == TicketStatus.AWAITING_APPROVAL.value and view["status"] not in ("closed", "cancelled"),
+                approver_block=alerts.approver_block(db, user, building.id),
+                emergency=state, em_vendors=alerts.vendor_names(db, {d["vendor_id"] for d in state["dispatches"]}) if state else {},
+                names=alerts.person_names(db, people_ids),
+                vendor_names=alerts.vendor_names(db, {int(e["actor"].split(":")[1]) for e in view["timeline"]
+                                                      if e["actor"].startswith("vendor:")}),
+                has_comparison_pdf=tickets.last_event(db, ticket.id, "comparison_pdf") is not None,
+                is_final=ticket.status in tickets.FINAL)
+
+
+@router.post("/tickets/{ticket_id}/approve")
+def approve_quote(building_id: int, ticket_id: int, quote_id: int = Form(...), note: str = Form(""),
+                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """Acceptance criterion 8: approving a quote from the screen (approvals.approve updates
+    the ticket and the quote, sends the work order and writes audit_log)."""
+    target = url(building_id, f"/tickets/{ticket_id}")
+    ticket = ticket_of(db, ticket_id, building_id)
+    quote = db.get(quotes.Quote, quote_id)
+    if quote is None or quote.ticket_id != ticket.id:
+        raise HTTPException(status_code=404, detail="ההצעה לא נמצאה בקריאה הזאת")
+    block = alerts.spending_approval_block(db, user, building_id, ticket, quote.vendor_id)
+    if block:
+        return redirect(target, err=block)
+    try:
+        approvals.approve(db, ticket.id, user.person_id, quote_id=quote.id, note=note.strip())
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="ההצעה אושרה, והזמנת העבודה נשלחה לבעל המקצוע.")
+
+
+@router.post("/tickets/{ticket_id}/reject")
+def reject_quotes(building_id: int, ticket_id: int, note: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, f"/tickets/{ticket_id}")
+    ticket = ticket_of(db, ticket_id, building_id)
+    block = alerts.approver_block(db, user, building_id)
+    if block:
+        return redirect(target, err=block)
+    try:
+        approvals.reject(db, ticket.id, user.person_id, note.strip())
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="הבקשה נדחתה. הקריאה הועברה למנהל החברה להמשך טיפול.")
+
+
+@router.post("/tickets/{ticket_id}/cancel")
+def cancel_ticket(building_id: int, ticket_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, f"/tickets/{ticket_id}")
+    ticket = ticket_of(db, ticket_id, building_id)
+    if not reason.strip():
+        return redirect(target, err="כדי לבטל קריאה צריך לכתוב סיבה.")
+    try:
+        dispatch_jobs.cancel_ticket(db, ticket.id, user.person_id, reason.strip()[:500])
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="הקריאה בוטלה, ומי שנוגע בדבר קיבל הודעה.")
+
+
+@router.post("/tickets/{ticket_id}/verify")
+def verify_ticket(building_id: int, ticket_id: int, user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> Response:
+    """A committee member confirms that the work was done (instead of waiting for the reporter)."""
+    target = url(building_id, f"/tickets/{ticket_id}")
+    ticket = ticket_of(db, ticket_id, building_id)
+    try:
+        completion.verify(db, ticket, how="committee", actor=user.actor)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="נרשם שהתקלה טופלה.")
+
+
+@router.get("/tickets/{ticket_id}/comparison.pdf")
+def comparison_file(building_id: int, ticket_id: int, db: Session = Depends(get_db)) -> Response:
+    ticket = ticket_of(db, ticket_id, building_id)
+    event = tickets.last_event(db, ticket.id, "comparison_pdf")
+    key = (event.data_json or {}).get("file_path") if event else None
+    if not key:
+        raise HTTPException(status_code=404, detail="לקריאה הזאת אין השוואת הצעות")
+    return web.file_response(key, filename=f"hashvaat-hatzaot-{ticket.id}.pdf", inline=True)
+
+
+# =============================================================================================
+# Expenses and invoices
+# =============================================================================================
+@router.get("/expenses", response_class=HTMLResponse)
+def expenses_list(request: Request, page_no: int | None = Query(None, alias="page", ge=1, le=100_000),
+                  building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> HTMLResponse:
+    rows = []
+    all_expenses = list(db.scalars(select(Expense).where(Expense.building_id == building.id).order_by(Expense.id.desc()).limit(300)))
+    vendor_names = alerts.vendor_names(db, {e.vendor_id for e in all_expenses})
+    names = alerts.person_names(db, {e.approved_by_person_id for e in all_expenses})
+    for expense in all_expenses:
+        block = None
+        if expense.status == ExpenseStatus.PENDING_APPROVAL:
+            ticket = db.get(Ticket, expense.ticket_id) if expense.ticket_id else None
+            block = alerts.spending_approval_block(db, user, building.id, ticket, expense.vendor_id)
+        rows.append({"expense": expense, "vendor": vendor_names.get(expense.vendor_id), "block": block,
+                     "approved_by": names.get(expense.approved_by_person_id), "has_invoice": expenses.has_invoice(expense)})
+    vendors = [link.vendor for link in db.scalars(select(vendor_quality.BuildingVendor).where(
+        vendor_quality.BuildingVendor.building_id == building.id))]
+    # an expense that waits for approval is never hidden on a later page
+    rows.sort(key=lambda r: r["expense"].status != ExpenseStatus.PENDING_APPROVAL)
+    return page(request, "committee/expenses.html", user, building, db, title="הוצאות וחשבוניות",
+                pager=paginate(rows, page_no, LIST_PAGE), vendors=vendors, today=local_today())
+
+
+@router.post("/expenses")
+async def record_expense(building_id: int, category: str = Form(""), amount: str = Form(...), vendor_id: str = Form(""),
+                         invoice_number: str = Form(""), invoice_date: str = Form(""), file: UploadFile | None = File(None),
+                         user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """An expense that did not come from a ticket (electricity, insurance...). It waits for
+    a committee member's approval like every other expense."""
+    target = url(building_id, "/expenses")
+    if not category.strip():
+        return redirect(target, err="צריך לבחור או לכתוב קטגוריה.")
+    agorot = parse_amount(amount)
+    vendor = None
+    if vendor_id.strip().isdigit():
+        link = db.scalar(select(vendor_quality.BuildingVendor).where(
+            vendor_quality.BuildingVendor.building_id == building_id,
+            vendor_quality.BuildingVendor.vendor_id == int(vendor_id)))
+        if link is None:
+            return redirect(target, err="הספק אינו ברשימת הספקים של הבניין.")
+        vendor = link.vendor
+    key = None
+    if file is not None and file.filename:
+        data = await core_api._read_upload(file, files.ALLOWED_UPLOAD_SUFFIXES)
+        key = files.get_storage().save(files.building_key(building_id, "invoices", file.filename), data)
+    if not invoice_number.strip() and key is None:
+        return redirect(target, err="הוצאה נרשמת רק עם חשבונית: מספר חשבונית או קובץ.")
+    try:
+        expense = expenses.record_expense(
+            db, building_id, category=category.strip(), amount_agorot=agorot, vendor_id=vendor.id if vendor else None,
+            invoice_number=invoice_number.strip()[:60] or None, invoice_file_path=key,
+            invoice_date=parse_date(invoice_date, "תאריך החשבונית") if invoice_date.strip() else local_today())
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok=f"הוצאה מספר {expense.id} נרשמה וממתינה לאישור חבר נציגות.")
+
+
+@router.post("/expenses/{expense_id}/approve")
+def approve_expense(building_id: int, expense_id: int, back: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                    db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "" if back == "overview" else "/expenses")
+    expense = own(db, Expense, expense_id, building_id, "ההוצאה")
+    ticket = db.get(Ticket, expense.ticket_id) if expense.ticket_id else None
+    block = alerts.spending_approval_block(db, user, building_id, ticket, expense.vendor_id)
+    if block:
+        return redirect(target, err=block)
+    try:
+        approvals.approve_expense(db, expense.id, user.person_id)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    audit.record(db, action="expense_approved", entity="expenses", entity_id=expense.id, building_id=building_id,
+                 after={"amount_agorot": expense.amount_agorot})
+    db.commit()
+    return redirect(target, ok="ההוצאה אושרה ותיכנס לרשימת התשלומים הבאה.")
+
+
+@router.get("/expenses/{expense_id}/invoice")
+def expense_invoice(building_id: int, expense_id: int, db: Session = Depends(get_db)) -> Response:
+    """The link of every expense line in the monthly report (acceptance criterion 7)."""
+    expense = own(db, Expense, expense_id, building_id, "ההוצאה")
+    data, filename = reports.expense_voucher(db, expense)
+    return web.bytes_response(data, filename, inline=True)
+
+
+# =============================================================================================
+# Payment lists (plan 4.4 step 10): no scheduled job creates them, so the screen does
+# =============================================================================================
+@router.get("/payment-batches", response_class=HTMLResponse)
+def payment_batches(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                    db: Session = Depends(get_db)) -> HTMLResponse:
+    approved = list(db.scalars(select(Expense).where(Expense.building_id == building.id,
+                                                     Expense.status == ExpenseStatus.APPROVED).order_by(Expense.id)))
+    batches = list(db.scalars(select(PaymentBatch).where(PaymentBatch.building_id == building.id).order_by(PaymentBatch.id.desc())))
+    return page(request, "committee/batches.html", user, building, db, title="רשימת תשלומים לביצוע",
+                ready=[e for e in approved if expenses.has_invoice(e)], missing=[e for e in approved if not expenses.has_invoice(e)],
+                batches=batches, vendors=alerts.vendor_names(db, {e.vendor_id for e in approved}),
+                names=alerts.person_names(db, {b.executed_by_person_id for b in batches}),
+                signatory_block=alerts.signatory_block(db, user, building.id),
+                pending=len(expenses.pending_approval(db, building.id)))
+
+
+@router.post("/payment-batches")
+def create_batch(building_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/payment-batches")
+    try:
+        batch = expenses.create_payment_batch(db, building_id)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    if batch is None:
+        return redirect(target, err="אין הוצאות מאושרות עם חשבונית שממתינות לתשלום.")
+    audit.record(db, action="payment_batch_created", entity="payment_batches", entity_id=batch.id, building_id=building_id,
+                 after={"total_agorot": batch.total_agorot, "items": len(batch.items_json or [])})
+    db.commit()
+    return redirect(target, ok="רשימת התשלומים נוצרה ונשלחה למורשי החתימה בוואטסאפ.")
+
+
+@router.post("/payment-batches/{batch_id}/executed")
+def batch_executed(building_id: int, batch_id: int, user: CurrentUser = Depends(get_current_user),
+                   db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/payment-batches")
+    batch = own(db, PaymentBatch, batch_id, building_id, "רשימת התשלומים")
+    block = alerts.signatory_block(db, user, building_id)
+    if block:
+        return redirect(target, err=block)
+    try:
+        expenses.mark_batch_executed(db, batch.id, user.person_id)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    return redirect(target, ok="נרשם שההעברות בוצעו. ההוצאות סומנו כמשולמות.")
+
+
+# =============================================================================================
+# Bank statement: upload and manual identification (plan 4.2 step 5, obstacle 3)
+# =============================================================================================
+@router.get("/bank", response_class=HTMLResponse)
+def bank(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+         db: Session = Depends(get_db)) -> HTMLResponse:
+    queue = bank_import.unmatched_queue(db, building.id)
+    recent = list(db.scalars(select(BankTransaction).where(BankTransaction.building_id == building.id)
+                             .order_by(BankTransaction.value_date.desc(), BankTransaction.id.desc()).limit(20)))
+    open_expenses = list(db.scalars(select(Expense).where(
+        Expense.building_id == building.id,
+        Expense.status.in_([ExpenseStatus.APPROVED, ExpenseStatus.IN_PAYMENT_BATCH, ExpenseStatus.PAID]),
+        Expense.category != common.CLEARING_FEE_CATEGORY).order_by(Expense.id.desc()).limit(200)))
+    matched_expense_ids = set(db.scalars(select(BankTransaction.matched_expense_id).where(
+        BankTransaction.building_id == building.id, BankTransaction.matched_expense_id.is_not(None))))
+    open_expenses = [e for e in open_expenses if e.id not in matched_expense_ids]
+    return page(request, "committee/bank.html", user, building, db, title="דף בנק", queue=queue, recent=recent,
+                reconciliation=ledger.reconcile(db, building.id), units=charges.building_units(db, building.id),
+                open_expenses=open_expenses, vendors=alerts.vendor_names(db, {e.vendor_id for e in open_expenses}))
+
+
+def _after_bank_change(db: Session, building_id: int) -> str:
+    """A blocked month may now be closable (plan 4.7 step 1)."""
+    done = reports.retry_blocked(db, building_id)
+    if not done:
+        return ""
+    return " " + " ".join(f"חודש {web.fmt_period(r.period)} נסגר והדוח הופק." for r in done)
+
+
+@router.post("/bank/upload")
+async def bank_upload(building_id: int, file: UploadFile = File(...), user: CurrentUser = Depends(get_current_user),
+                      db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/bank")
+    try:
+        data = await core_api._read_upload(file, {".csv", ".xlsx", ".xls"})
+    except HTTPException as exc:
+        return redirect(target, err=f"{exc.detail}. אפשר להעלות קובץ CSV או Excel שהורד מאתר הבנק.")
+    lock(db)
+    try:
+        result = bank_import.import_statement(db, building_id, data, file.filename or "")
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    if not result.ok:
+        db.rollback()
+        return redirect(target, err="הקובץ לא נקלט, ולא נשמר ממנו דבר: " + "; ".join(result.errors[:5]))
+    matched = len(result.match.matched) if result.match else 0
+    waiting = len(result.match.unmatched) if result.match else 0
+    extra = _after_bank_change(db, building_id)
+    db.commit()
+    return redirect(target, ok=(f"דף הבנק נקלט: {result.inserted} תנועות חדשות ({result.duplicates} כבר היו במערכת). "
+                                f"זוהו אוטומטית {matched}; ממתינות לזיהוי ידני {waiting}.{extra}"))
+
+
+def _bank_action(db: Session, building_id: int, action, ok: str) -> Response:
+    target = url(building_id, "/bank")
+    try:
+        action()
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    extra = _after_bank_change(db, building_id)
+    db.commit()
+    return redirect(target, ok=ok + extra)
+
+
+@router.post("/bank/transactions/{transaction_id}/match-unit")
+def bank_match_unit(building_id: int, transaction_id: int, unit_id: int = Form(...),
+                    user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    lock(db)
+    own(db, BankTransaction, transaction_id, building_id, "התנועה")
+    unit = unit_of(db, unit_id, building_id)
+    return _bank_action(db, building_id, lambda: bank_import.match_to_unit(db, building_id, transaction_id, unit.id),
+                        f"ההעברה שויכה לדירה {unit.number}, ונרשם תשלום עם קבלה.")
+
+
+@router.post("/bank/transactions/{transaction_id}/match-expense")
+def bank_match_expense(building_id: int, transaction_id: int, expense_id: int = Form(...),
+                       user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    own(db, BankTransaction, transaction_id, building_id, "התנועה")
+    own(db, Expense, expense_id, building_id, "ההוצאה")
+    return _bank_action(db, building_id, lambda: bank_import.match_to_expense(db, building_id, transaction_id, expense_id),
+                        "התנועה שויכה להוצאה.")
+
+
+@router.post("/bank/transactions/{transaction_id}/ignore")
+def bank_ignore(building_id: int, transaction_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> Response:
+    own(db, BankTransaction, transaction_id, building_id, "התנועה")
+    if not reason.strip():
+        return redirect(url(building_id, "/bank"), err="צריך לכתוב למה התנועה אינה שייכת לפנקס.")
+    return _bank_action(db, building_id, lambda: bank_import.ignore_transaction(db, building_id, transaction_id, reason.strip()[:300]),
+                        "התנועה סומנה כלא שייכת לפנקס.")
+
+
+# =============================================================================================
+# Vendors
+# =============================================================================================
+@router.get("/vendors", response_class=HTMLResponse)
+def vendors(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+            db: Session = Depends(get_db)) -> HTMLResponse:
+    rows = vendor_quality.building_vendors(db, building.id)
+    phones = {v.id: v.phone_e164 for v in db.scalars(select(Vendor).where(Vendor.id.in_([r["vendor_id"] for r in rows] or [0])))}
+    return page(request, "committee/vendors.html", user, building, db, title="ספקים", rows=rows, phones=phones,
+                today=local_today(), soon=local_today() + timedelta(days=30))
+
+
+# =============================================================================================
+# Documents: agreement, protocols, uploads
+# =============================================================================================
+@router.get("/documents", response_class=HTMLResponse)
+def documents_page(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                   db: Session = Depends(get_db)) -> HTMLResponse:
+    agreements = list(db.scalars(select(Agreement).where(Agreement.building_id == building.id).order_by(Agreement.id.desc())))
+    assemblies = list(db.scalars(select(AssemblyResolution).where(AssemblyResolution.building_id == building.id)
+                                 .order_by(AssemblyResolution.id.desc())))
+    docs = list(db.scalars(select(Document).where(Document.building_id == building.id).order_by(Document.id.desc())))
+    return page(request, "committee/documents.html", user, building, db, title="מסמכים", agreements=agreements,
+                assemblies=assemblies, docs=docs, doc_types=[t.value for t in DocumentType],
+                names=alerts.person_names(db, {a.signed_by_person_id for a in agreements} | {d.uploaded_by_person_id for d in docs}),
+                units=charges.building_units(db, building.id))
+
+
+@router.post("/documents")
+async def upload_document(building_id: int, file: UploadFile = File(...), doc_type: str = Form(...), title: str = Form(""),
+                          unit_id: str = Form(""), user: CurrentUser = Depends(get_current_user),
+                          db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/documents")
+    try:
+        await core_api.upload_document(building_id, file=file, doc_type=doc_type, unit_id=int(unit_id) if unit_id.strip().isdigit() else None,
+                                       debt_case_id=None, title=title.strip()[:300] or None, notes=None, user=user, db=db)
+    except HTTPException as exc:
+        db.rollback()
+        return redirect(target, err=str(exc.detail))
+    return redirect(target, ok="המסמך נשמר.")
+
+
+@router.get("/documents/{document_id}/file")
+def document_file(building_id: int, document_id: int, db: Session = Depends(get_db)) -> Response:
+    doc = own(db, Document, document_id, building_id, "המסמך")
+    audit.record(db, action="document_downloaded", entity="documents", entity_id=doc.id, building_id=building_id)
+    db.commit()
+    return web.file_response(doc.file_path, filename=doc.original_filename or f"document-{doc.id}")
+
+
+@router.get("/documents/agreements/{agreement_id}.pdf")
+def agreement_file(building_id: int, agreement_id: int, db: Session = Depends(get_db)) -> Response:
+    """The signed file when one was stored; otherwise the agreement text filled with the
+    building's details (a copy for reading, not the signed original)."""
+    agreement = own(db, Agreement, agreement_id, building_id, "ההסכם")
+    if agreement.file_path and files.get_storage().exists(agreement.file_path):
+        return web.file_response(agreement.file_path, filename=f"heskem-nihul-{agreement.version}.pdf", inline=True)
+    if agreement.type != AgreementType.MANAGEMENT:
+        raise HTTPException(status_code=404, detail="הקובץ לא נמצא")
+    doc = documents.render_pdf(db, "management-agreement", building_id, strict=False)
+    return web.bytes_response(doc.pdf, f"heskem-nihul-{agreement.version}-otek.pdf", inline=True)
+
+
+@router.get("/documents/assemblies/{assembly_id}.pdf")
+def assembly_protocol(building_id: int, assembly_id: int, db: Session = Depends(get_db)) -> Response:
+    assembly = own(db, AssemblyResolution, assembly_id, building_id, "הפרוטוקול")
+    if assembly.protocol_file_path and files.get_storage().exists(assembly.protocol_file_path):
+        return web.file_response(assembly.protocol_file_path, filename=f"protokol-{assembly.id}.pdf", inline=True)
+    doc = documents.render_pdf(db, "assembly-kit", building_id, section="protocol", assembly_resolution_id=assembly.id, strict=False)
+    return web.bytes_response(doc.pdf, f"protokol-{assembly.id}.pdf", inline=True)
+
+
+# =============================================================================================
+# Reports: month close, monthly PDFs, six-monthly statement, annual pack, ledger
+# =============================================================================================
+@router.get("/reports", response_class=HTMLResponse)
+def reports_page(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> HTMLResponse:
+    rows = list(db.scalars(select(MonthlyReport).where(MonthlyReport.building_id == building.id).order_by(MonthlyReport.period.desc())))
+    today = local_today()
+    current = period_of(today)
+    first = period_of(building.start_date) if building.start_date else common.shift_period(current, -12)
+    closable, cursor = [], common.shift_period(current, -1)
+    while cursor >= first and len(closable) < 12:
+        closable.append(cursor)
+        cursor = common.shift_period(cursor, -1)
+    generated = list(db.scalars(select(Document).where(Document.building_id == building.id, Document.notes == "generated")
+                                .order_by(Document.id.desc())))
+    return page(request, "committee/reports.html", user, building, db, title="דוחות", rows=rows, closable=closable,
+                years=[today.year, today.year - 1], generated=generated, this_year=today.year,
+                default_half=1 if today.month > 6 else 2, default_half_year=today.year if today.month > 6 else today.year - 1)
+
+
+@router.post("/reports/close")
+def close_month(building_id: int, period: str = Form(...), user: CurrentUser = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, "/reports")
+    if not common.PERIOD_RE.match(period) or period >= period_of(local_today()):
+        return redirect(target, err="אפשר לסגור רק חודש שהסתיים.")
+    try:
+        report = reports.close_month(db, building_id, period)
+    except ACTION_ERRORS as exc:
+        db.rollback()
+        return redirect(target, err=explain(exc))
+    db.commit()
+    name = web.fmt_period(period)
+    if report.status == ReportStatus.BLOCKED:
+        gaps = len((report.totals_json or {}).get("gaps", []))
+        found = "נמצא פער אחד" if gaps == 1 else f"נמצאו {gaps} פערים"
+        return redirect(target, err=f"אי אפשר לסגור את {name}: {found}. הרשימה מופיעה למטה.")
+    if report.status == ReportStatus.SENT:
+        return redirect(target, ok=f"חודש {name} נסגר, והדוח נשלח לנציגות ולבעלי הדירות.")
+    return redirect(target, ok=f"חודש {name} נסגר והדוח הופק. הוא יישלח אחרי בדיקה של מנהל החברה.")
+
+
+@router.get("/reports/{report_id}/{version}.pdf")
+def report_file(building_id: int, report_id: int, version: str, db: Session = Depends(get_db)) -> Response:
+    report = own(db, MonthlyReport, report_id, building_id, "הדוח")
+    key = {"committee": report.committee_pdf_path, "residents": report.residents_pdf_path}.get(version)
+    if not key:
+        raise HTTPException(status_code=404, detail="הדוח עוד לא הופק")
+    audit.record(db, action="report_downloaded", entity="monthly_reports", entity_id=report.id, building_id=building_id,
+                 after={"version": version})
+    db.commit()
+    return web.file_response(key, filename=f"doch-chodshi-{report.period}-{version}.pdf", inline=True)
+
+
+@router.get("/reports/half-year.pdf")
+def half_year_file(building_id: int, year: int, half: int, building: Building = Depends(building_of),
+                   db: Session = Depends(get_db)) -> Response:
+    if half not in (1, 2) or not 2000 <= year <= 2100:
+        raise HTTPException(status_code=422, detail="התקופה אינה תקינה")
+    return web.bytes_response(reports.half_year_report_pdf(db, building.id, year, half), f"doch-chatzi-shnati-{year}-{half}.pdf",
+                              inline=True)
+
+
+@router.get("/reports/annual-pack.zip")
+def annual_pack_file(building_id: int, year: int, building: Building = Depends(building_of),
+                     db: Session = Depends(get_db)) -> Response:
+    if not 2000 <= year <= 2100:
+        raise HTTPException(status_code=422, detail="השנה אינה תקינה")
+    return web.bytes_response(reports.annual_pack(db, building.id, year), f"chavilat-asefa-{year}.zip")
+
+
+@router.get("/reports/ledger.{fmt}")
+def ledger_file(building_id: int, fmt: str, year: int | None = None, building: Building = Depends(building_of),
+                db: Session = Depends(get_db)) -> Response:
+    start, end = (date(year, 1, 1), date(year, 12, 31)) if year else (None, None)
+    if fmt == "csv":
+        data = ledger.ledger_csv(db, building.id, start, end)
+    elif fmt == "pdf":
+        data = ledger.ledger_pdf(db, building.id, start, end)
+    else:
+        raise HTTPException(status_code=404, detail="הקובץ לא נמצא")
+    audit.record(db, action="ledger_downloaded", entity="buildings", entity_id=building.id, building_id=building.id)
+    db.commit()
+    return web.bytes_response(data, f"pinkas-{year or 'all'}.{fmt}")
+
+
+# =============================================================================================
+# Full export (plan 4.8 step 4)
+# =============================================================================================
+@router.get("/export", response_class=HTMLResponse)
+def export_page(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> HTMLResponse:
+    return page(request, "committee/export.html", user, building, db, title="ייצוא מלא", items=reports.EXPORT_ITEMS)
+
+
+@router.post("/export")
+def export_download(building_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    lock(db)                                      # receipts without a PDF get one here
+    built = reports.build_export(db, building_id)
+    db.commit()
+    return web.bytes_response(built.zip_bytes, f"export-building-{building_id}-{local_today().isoformat()}.zip")

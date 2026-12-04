@@ -1,0 +1,24 @@
+{
+ "_source": "Written from Anthropic's Messages API documentation (the response shape of /v1/messages; the claude-api skill bundled with Claude Code, cached 2026-11-03). Not recorded from a live key; ids are invented.",
+ "status": 200,
+ "json": {
+  "id": "msg_fixture01",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+   {
+    "type": "text",
+    "text": "שלום! אני העוזר האוטומטי של הבניין. במה אפשר לעזור?"
+   }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+   "input_tokens": 412,
+   "cache_creation_input_tokens": 0,
+   "cache_read_input_tokens": 2890,
+   "output_tokens": 96
+  }
+ }
+}

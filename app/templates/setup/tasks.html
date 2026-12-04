@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% macro task_fields(prefix, task, parts) %}
+    <div class="fields">
+      <div class="field"><label for="{{ prefix }}-title">שם המשימה</label><input id="{{ prefix }}-title" name="title" type="text" maxlength="200" value="{{ task.title if task else '' }}" required></div>
+      <div class="field"><label for="{{ prefix }}-trade">תחום</label><select id="{{ prefix }}-trade" name="trade"><option value="">בלי תחום</option>{% for t in trades %}<option value="{{ t }}"{% if task and task.trade and task.trade.value == t %} selected{% endif %}>{{ t|category }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="{{ prefix }}-vendor">ספק קבוע <span class="hint">מהספקים של הבניין; רשות</span></label><select id="{{ prefix }}-vendor" name="vendor_id"><option value="">בלי ספק קבוע</option>{% for v in vendors %}<option value="{{ v.id }}"{% if task and task.vendor_id == v.id %} selected{% endif %}>{{ v.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="{{ prefix }}-freq">תדירות</label><select id="{{ prefix }}-freq" name="freq" required>
+        {% for value, text in (('DAILY', 'ימים'), ('WEEKLY', 'שבועות'), ('MONTHLY', 'חודשים'), ('YEARLY', 'שנים')) %}<option value="{{ value }}"{% if (parts and parts.freq == value) or (not parts and value == 'WEEKLY') %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="{{ prefix }}-interval">כל כמה <span class="hint">1: כל שבוע; 2: פעם בשבועיים</span></label><input class="ltr" id="{{ prefix }}-interval" name="interval" type="number" min="1" max="99" value="{{ parts.interval if parts else 1 }}" required></div>
+      <div class="field"><label for="{{ prefix }}-due">המועד הבא</label><input id="{{ prefix }}-due" name="next_due" type="date" value="{{ task.next_due.isoformat() if task and task.next_due else today.isoformat() }}" required></div>
+    </div>
+    <fieldset class="days"><legend>ימים בשבוע <span class="hint">רק לתדירות שבועית; בלי סימון: אותו יום בשבוע כמו המועד הבא</span></legend>
+      {% for code in day_codes %}<label class="check" for="{{ prefix }}-d-{{ code }}"><input id="{{ prefix }}-d-{{ code }}" name="days" type="checkbox" value="{{ code }}"{% if parts and code in parts.days %} checked{% endif %}> {{ day_he[code] }}</label>{% endfor %}
+    </fieldset>
+{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>משימות תקופתיות</h1><p><a href="{{ base }}/setup">ניהול הבניין</a> · בבוקר של כל מועד נפתחת קריאת שירות לספק של המשימה. משימה מושהית אינה פותחת קריאות.</p></div></div>
+{% if not active %}<div class="notice info" role="status">הבניין עדיין אינו פעיל: המשימות יתחילו לפתוח קריאות אחרי ההפעלה.</div>{% endif %}
+{% for r in rows %}
+{% set t = r.task %}
+<section class="card" aria-labelledby="t-{{ t.id }}">
+  <div class="card-head"><h2 id="t-{{ t.id }}">{{ t.title }}</h2>
+    <span>{% if t.paused %}{{ ui.chip('warn', 'מושהית') }}{% else %}{{ ui.chip('good', 'פעילה') }}{% endif %}{% if t.trade %} {{ ui.chip('plain', t.trade|category) }}{% endif %}</span></div>
+  <dl class="facts">
+    <dt>תדירות</dt><dd>{{ r.rule }}</dd>
+    <dt>המועד הבא</dt><dd>{{ t.next_due|d }}{% if t.paused %} <span class="muted">(לא תיפתח קריאה כל עוד המשימה מושהית)</span>{% endif %}</dd>
+    <dt>ספק</dt><dd>{{ r.vendor.name if r.vendor else 'בלי ספק קבוע; הקריאה מנותבת כמו כל קריאה בתחום' }}</dd>
+    {% if r.open_ticket %}<dt>קריאה פתוחה</dt><dd><a href="{{ base }}/tickets/{{ r.open_ticket.id }}">קריאה {{ r.open_ticket.id }}</a></dd>{% endif %}
+  </dl>
+  <div class="actions">
+    {% if t.paused %}
+    <form method="post" action="{{ base }}/setup/tasks/{{ t.id }}/resume">{{ ui.csrf() }}<button class="btn small" type="submit">חידוש המשימה</button></form>
+    {% else %}
+    <form method="post" action="{{ base }}/setup/tasks/{{ t.id }}/pause">{{ ui.csrf() }}<button class="btn secondary small" type="submit">השהיה</button></form>
+    {% endif %}
+  </div>
+  <details class="sub"><summary>עריכה</summary>
+    <form method="post" action="{{ base }}/setup/tasks/{{ t.id }}">{{ ui.csrf() }}
+      {{ task_fields('t' ~ t.id, t, r.parts) }}
+      <button class="btn secondary" type="submit">שמירת המשימה</button>
+    </form></details>
+</section>
+{% else %}<div class="card"><p class="empty">עוד לא הוגדרו משימות תקופתיות לבניין.</p></div>{% endfor %}
+<details class="more"><summary>משימה חדשה</summary><div class="body">
+  <p class="muted">למשל: ניקיון חדר מדרגות כל שבוע בימים א' ו-ד'; בדיקת מעלית כל 6 חודשים. התדירויות שהחוק מחייב הן באחריות הנציגות והספק.</p>
+  <form method="post" action="{{ base }}/setup/tasks">{{ ui.csrf() }}
+    {{ task_fields('new', none, none) }}
+    <button class="btn" type="submit">הוספת המשימה</button>
+  </form></div></details>
+{% endblock %}

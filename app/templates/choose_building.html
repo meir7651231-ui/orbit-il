@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% set title = "בחירת בניין" %}
+{% block content %}
+<div class="page-head"><h1>באיזה בניין?</h1></div>
+<div class="card">
+  {% if buildings %}
+  <ul class="items">
+    {% for b in buildings %}<li><a href="/dashboard/{{ b.id }}"><strong>{{ b.name }}</strong></a> <span class="muted">{{ b.address }}, {{ b.city }}</span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="empty">לא רשום בניין שבו את/ה חבר/ת נציגות. אפשר לפנות למנהל החברה.</p>{% endif %}
+</div>
+{% endblock %}

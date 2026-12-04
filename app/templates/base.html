@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false}'>
+<title>{{ title }} · {{ brand }}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/vendor/htmx.min.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">דילוג לתוכן</a>
+{% import "_macros.html" as ui with context %}
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/">{{ brand }}</a>
+    <span class="where">{% if building %}{{ building.name }}, {{ building.city }}{% elif section == 'admin' %}לוח הבעלים{% elif section == 'owner' %}אזור בעלי הדירות{% endif %}</span>
+    {% if user %}
+    <div class="who">
+      <span>{{ user.full_name }}</span>
+      <form method="post" action="/logout">{{ ui.csrf() }}<button class="btn-quiet" type="submit">יציאה</button></form>
+    </div>
+    {% endif %}
+  </div>
+</header>
+<div class="frame{% if not section %} plain{% endif %}">
+  {% if section %}
+  <nav class="nav" aria-label="תפריט ראשי" hx-boost="true">
+    <input class="nav-toggle" type="checkbox" id="nav-toggle" aria-label="פתיחת התפריט">
+    <label class="nav-label" for="nav-toggle">תפריט: {{ title }}</label>
+    <ul>
+    {% macro item(href, text, count=0, calm=False, exact=False) %}
+      <li><a href="{{ href }}"{% if path == href or (not exact and path.startswith(href + '/')) %} aria-current="page"{% endif %}>
+        <span>{{ text }}</span>{% if count %}<span class="count{% if calm %} calm{% endif %}">{{ count }}<span class="sr-only"> ממתינים</span></span>{% endif %}</a></li>
+    {% endmacro %}
+    {% if section == 'committee' %}
+      {{ item(base, 'מבט על', exact=True) }}
+      {{ item(base ~ '/units', 'דירות וכרטסת') }}
+      {{ item(base ~ '/billing', 'חיובים ותשלומים') }}
+      {{ item(base ~ '/debtors', 'חייבים') }}
+      {{ item(base ~ '/tickets', 'קריאות שירות') }}
+      {{ item(base ~ '/expenses', 'הוצאות וחשבוניות') }}
+      {{ item(base ~ '/payment-batches', 'רשימת תשלומים') }}
+      {{ item(base ~ '/bank', 'דף בנק') }}
+      {{ item(base ~ '/vendors', 'ספקים') }}
+      {{ item(base ~ '/documents', 'מסמכים') }}
+      {{ item(base ~ '/reports', 'דוחות') }}
+      {{ item(base ~ '/export', 'ייצוא מלא') }}
+      {{ item(base ~ '/setup', 'ניהול הבניין') }}
+      {% if user.is_admin %}<li class="sep" role="presentation"></li>{{ item('/admin', 'חזרה לכל הבניינים', exact=True) }}{% endif %}
+      {% if user.owned_unit_ids and not user.is_admin %}<li class="sep" role="presentation"></li>{{ item('/owner', 'הדירה שלי', exact=True) }}{% endif %}
+    {% elif section == 'admin' %}
+      {{ item('/admin', 'כל הבניינים', exact=True) }}
+      {{ item('/admin/handoff', 'פניות שממתינות לאדם', handoffs) }}
+      {{ item('/admin/reports', 'דוחות חודשיים', reviews) }}
+      {{ item('/admin/jobs', 'שגיאות ומשימות', problems) }}
+      {{ item('/admin/leads', 'לידים') }}
+      {{ item('/admin/vendors', 'ספקים') }}
+      {{ item('/admin/costs', 'עלויות הודעות ו-LLM') }}
+      {{ item('/admin/users', 'משתמשים') }}
+    {% elif section == 'owner' %}
+      {{ item('/owner', 'הדירה שלי והדוחות', exact=True) }}
+      {% if user.committee_building_ids %}<li class="sep" role="presentation"></li>{{ item('/dashboard', 'לוח הנציגות', exact=True) }}{% endif %}
+    {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+  <main id="main">
+    {% if flash %}<div class="notice {{ 'bad' if flash[0] == 'err' else 'good' }}" role="{{ 'alert' if flash[0] == 'err' else 'status' }}">{{ flash[1] }}</div>{% endif %}
+    {% if section == 'committee' and statement and statement.reminder and not hide_statement_reminder %}
+    <div class="notice warn" role="status"><strong>תזכורת: דף בנק.</strong>
+      {% if statement.last_upload_at %}עברו {{ statement.days_since }} ימים מאז שהועלה דף בנק (ההעלאה האחרונה: {{ statement.last_upload_at|d }}).{% else %}עוד לא הועלה דף בנק לבניין הזה.{% endif %}
+      העברות בנקאיות של דיירים נרשמות רק אחרי העלאה, וסגירת החודש תלויה בה.
+      <a href="{{ base }}/bank">להעלאת דף בנק</a></div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

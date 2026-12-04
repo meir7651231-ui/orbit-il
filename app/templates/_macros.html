@@ -1,0 +1,44 @@
+{% macro csrf() %}<input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">{% endmacro %}
+
+{% macro money(agorot) %}<span class="num">{{ agorot|ils }} ₪</span>{% endmacro %}
+
+{% macro chip(kind, text) %}<span class="chip {{ kind }}">{{ text }}</span>{% endmacro %}
+
+{# why an approval button is missing: always said in words #}
+{% macro unavailable(reason) %}<p class="unavailable"><span><strong>האישור אינו זמין לך.</strong> {{ reason }}</span></p>{% endmacro %}
+
+{% macro ticket_chip(status, overdue=False) %}
+{%- if status in ('closed', 'verified') %}{{ chip('good', status|ticket_status) }}
+{%- elif status == 'cancelled' %}{{ chip('plain', status|ticket_status) }}
+{%- elif status in ('awaiting_approval', 'escalated') %}{{ chip('warn', status|ticket_status) }}
+{%- else %}{{ chip('info', status|ticket_status) }}{% endif %}
+{%- if overdue %} {{ chip('bad', 'חריגה מיעד הטיפול') }}{% endif %}
+{% endmacro %}
+
+{% macro urgency_chip(urgency) %}
+{%- if urgency == 'emergency' %}{{ chip('bad', 'חירום') }}{% elif urgency == 'urgent' %}{{ chip('warn', 'דחופה') }}{% endif %}
+{% endmacro %}
+
+{% macro expense_chip(status) %}
+{%- if status == 'paid' %}{{ chip('good', status|expense_status) }}{% elif status == 'pending_approval' %}{{ chip('warn', status|expense_status) }}{% else %}{{ chip('info', status|expense_status) }}{% endif %}
+{% endmacro %}
+
+{% macro balance(agorot) %}
+{%- if agorot > 0 %}<span class="num">{{ agorot|ils }} ₪</span> {{ chip('bad', 'חוב') }}
+{%- elif agorot < 0 %}<span class="num">{{ (-agorot)|ils }} ₪</span> {{ chip('info', 'זכות') }}
+{%- else %}{{ chip('good', 'מאוזן') }}{% endif %}
+{% endmacro %}
+
+{# paging under a long list: `pager` comes from masterdata.paginate, `url` already ends with the page parameter name and "=" #}
+{% macro pager(pager, url, label='רשומות') %}
+{% if pager.pages > 1 %}
+<nav class="pager" aria-label="דפדוף">
+  {% if pager.page > 1 %}<a class="btn secondary small" href="{{ url }}{{ pager.page - 1 }}" rel="prev">הקודם</a>{% else %}<span class="btn secondary small off" aria-hidden="true">הקודם</span>{% endif %}
+  <span class="muted">{{ pager.first }} עד {{ pager.last }} מתוך {{ pager.total }} {{ label }} · דף {{ pager.page }} מתוך {{ pager.pages }}</span>
+  {% if pager.page < pager.pages %}<a class="btn secondary small" href="{{ url }}{{ pager.page + 1 }}" rel="next">הבא</a>{% else %}<span class="btn secondary small off" aria-hidden="true">הבא</span>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{# a line that says why a form is missing #}
+{% macro locked(reason) %}<p class="unavailable"><span>{{ reason }}</span></p>{% endmacro %}

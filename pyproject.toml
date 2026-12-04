@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "building-mgmt"
+version = "0.8.0"
+description = "AI-run residential building management (Israel) - backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "apscheduler>=3.10,<4",
+    "weasyprint>=62",
+    "markdown>=3.6",
+    "openpyxl>=3.1",
+    "pyluach>=2.2",
+    "pypdf>=4",
+    "tzdata",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-xdist>=3.5",        # package 8: `make test` runs the suite on all cores when it is installed
+    "httpx2>=2.0",
+    "pypdf>=4",
+    "ruff>=0.5",
+    "anthropic>=2.0",           # package 8: the LLM adapter is tested through the real SDK with a stubbed transport
+]
+prod = [
+    "psycopg[binary]>=3.1",
+    "anthropic>=2.0",           # the official SDK behind app/adapters/anthropic_llm.py (PROVIDER_MODE=live)
+    "sentry-sdk>=2.0",          # optional error reporting (SENTRY_DSN)
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["static/**/*", "templates/**/*", "core/migrations/**/*", "agent/prompts/*", "agent/templates/*",
+       "dispatch/prompts/*", "dispatch/static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "contract_suite.py"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["01-legal", "vendor", "var"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]      # scripts add the repo root to sys.path before importing app
+"tests/conftest.py" = ["E402"]

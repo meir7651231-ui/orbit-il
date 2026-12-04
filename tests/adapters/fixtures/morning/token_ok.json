@@ -1,0 +1,8 @@
+{
+ "_source": "Written from Morning (Green Invoice) public API reference as summarised on developers.morning.co and from remembered field names (POST /account/token, POST /documents, type 305). UNVERIFIED against a live or sandbox account; ids are invented.",
+ "status": 200,
+ "json": {
+  "token": "fixture.jwt.value",
+  "expires": 4102444800
+ }
+}
