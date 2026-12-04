@@ -14,7 +14,7 @@
   <h2 id="ck-h">בדיקת מוכנות</h2>
   {% if checks %}
   <div class="cm-readiness"><div class="cm-gauge">{{ cm.ring(ok_n * 100 // (checks|length), 'bad' if must else 'good', 'כמה מהבדיקות תקינות') }}<b>{{ ok_n }}/{{ checks|length }}</b></div>
-    <p>{% if must %}<strong>{{ must|count_he('תנאי חובה אחד חסר', 'תנאי חובה חסרים') }}.</strong> עד שיושלם אי אפשר להפעיל.{% elif ok_n == checks|length %}<strong>הכול מוכן.</strong>{% else %}<strong>אפשר להפעיל.</strong> נשארו דברים שכדאי להשלים.{% endif %}</p></div>
+    <p>{% if not can_activate %}<strong>{{ ok_n }} מתוך {{ checks|length }} תקינות.</strong>{% elif must %}<strong>{{ must|count_he('תנאי חובה אחד חסר', 'תנאי חובה חסרים') }}.</strong> עד שיושלם אי אפשר להפעיל.{% elif ok_n == checks|length %}<strong>הכול מוכן.</strong>{% else %}<strong>אפשר להפעיל.</strong> נשארו דברים שכדאי להשלים.{% endif %}</p></div>
   {% endif %}
   <ul class="cm-checks checks">
     {% for c in checks %}
