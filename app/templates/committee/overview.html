@@ -16,6 +16,16 @@
   מנהל החברה רואה את הפירוט.</div>
 {% endif %}
 
+<section class="b3d" data-b3d="{{ base }}/model.json" data-base="{{ base }}" aria-label="הבניין בתלת־ממד">
+  <div class="b3d-stage">
+    <canvas aria-label="מודל תלת־ממדי של הבניין. גרירה מסובבת; לחיצה על דירה או על נקודה אדומה מציגה פרטים."></canvas>
+    <div class="b3d-hint">גרירה מסובבת · לחיצה על דירה או על נקודה אדומה</div>
+    <div class="b3d-floors b3d-glass" role="group" aria-label="קומה"></div>
+    <div class="b3d-layers" role="group" aria-label="מערכות"></div>
+  </div>
+  <div class="card b3d-sheet" aria-live="polite"><p class="b3d-fallback">טוען את מודל הבניין…</p></div>
+</section>
+
 <div class="grid">
   <section class="card tile" aria-label="יתרת הבנק">
     <span class="label">יתרת חשבון הבנק</span>

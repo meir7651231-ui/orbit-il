@@ -11,10 +11,11 @@ not know who is asking) and then calls the existing function.
 """
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 
 from fastapi import Depends, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -219,6 +220,40 @@ def overview(request: Request, building: Building = Depends(building_of), user: 
                 unmatched=len(bank_import.unmatched_queue(db, building.id)),
                 committee=list(db.scalars(select(CommitteeMember).where(CommitteeMember.building_id == building.id)
                                           .order_by(CommitteeMember.id))))
+
+
+_FLOOR_IN_TEXT = re.compile(r"קומה\s*(\d{1,2})")
+_SYSTEM_OF_CATEGORY = {"plumbing": "water", "electric": "power", "elevator": "lift"}
+
+
+@router.get("/model.json")
+def building_model(building: Building = Depends(building_of), db: Session = Depends(get_db)) -> JSONResponse:
+    """What the 3D view on the overview draws: the units by floor with their balances, and the open
+    tickets with the system and place they belong to. Balances are for the committee only (plan 2.6),
+    so the view is recorded like the units list."""
+    units = []
+    for unit, balance in ledger.unit_balances(db, building.id):
+        if not unit.active:
+            continue
+        units.append({"id": unit.id, "number": unit.number, "floor": unit.floor if unit.floor is not None else 1,
+                      "fee": web.ils(unit.monthly_fee_agorot), "balance": web.ils(abs(balance)),
+                      "owes": balance > 0, "credit": balance < 0})
+    faults = []
+    for ticket in tickets.open_tickets(db, building.id):
+        text = f"{ticket.location or ''} {ticket.description or ''}"
+        floor = _FLOOR_IN_TEXT.search(text)
+        faults.append({"id": ticket.id, "category": web.CATEGORY_HE.get(ticket.category, ticket.category),
+                       "system": _SYSTEM_OF_CATEGORY.get(ticket.category, "other"),
+                       "roof": "גג" in text, "floor": int(floor.group(1)) if floor else None,
+                       "location": ticket.location or "", "summary": tickets.summary(ticket, 90),
+                       "status": web.TICKET_STATUS_HE.get(ticket.status.value, ticket.status.value),
+                       "waiting": ticket.status.value == "awaiting_approval",
+                       "approved": web.ils(ticket.approved_agorot) if ticket.approved_agorot else None})
+    audit.record(db, action="unit_balances_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
+    db.commit()
+    return JSONResponse({"name": building.name, "has_elevator": bool(building.has_elevator),
+                         "water_valve": building.main_water_valve_note or "", "units": units, "faults": faults},
+                        headers={"Cache-Control": "private, no-store"})
 
 
 # =============================================================================================
