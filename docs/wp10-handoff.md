@@ -41,6 +41,14 @@ python -m alembic upgrade head            # כולל 0007 ו-0008
 TEST_DATABASE_URL=postgresql://user@host:5432/bm_test make test-postgres
 ```
 
+**מה הורץ בפועל (4.12.2026):**
+
+- `make test` → `1237 passed, 4 warnings in 157.12s` (SQLite, 4 ליבות). לפני החבילה: `1147 passed`.
+- `make lint` → `All checks passed!`
+- PostgreSQL 16.15 מקומי: `alembic upgrade head`, `downgrade 0006`, `upgrade head`, `downgrade base`, `upgrade head`, כולם עברו; `compare_metadata` ריק. `make test-postgres` → `1237 passed, 1 warning in 805.77s`. ההרצה הזאת קדמה לשני תיקונים קטנים אחרונים (בחירת הנמען כשיש כמה נמענים במתאם Mailgun; קיצור שם קובץ בהודעת הסיבה), שנבדקו אחר כך רק על SQLite.
+- SQLite: אותן חמש פעולות migration עברו; `tests/core/test_schema.py` (כולל `test_migration_matches_models`) עובר.
+- ארבעת המסכים נפתחו פעם אחת בדפדפן אמיתי (Chromium) מול שרת מקומי עם נתוני הדמו: סטטוס 200, בלי שגיאות במסוף. לא נבדקו במובייל ולא עם קורא מסך.
+
 ניסוי ידני במצב mock (אחרי `make seed && make run`, עם `INBOUND_EMAIL_DOMAIN=in.example.test` ב-`.env`): נכנסים כיו"ר, פותחים `/dashboard/1/mail`, לוחצים "יצירת כתובת לבניין", ושולחים:
 
 ```
@@ -192,5 +200,5 @@ curl -X POST localhost:8000/webhooks/inbound-email -H 'content-type: application
 10. **אין הגבלת קצב על ה-webhook** מעבר לחתימה ולתקרת הגודל.
 11. **הודעת "הפסקה מתוכננת"** רק נרשמת ומדווחת לנציגות; אינה פותחת משימה ואינה נשלחת לדיירים.
 12. **תעריף נזילה:** ההודעה מזכירה שיש מועד אחרון, בלי לנקוב בו (המקורות במחקר סותרים).
-13. **המסכים פשוטים בכוונה** ולא נבדקו בדפדפן אמיתי; רק דרך לקוח הבדיקות (סטטוס ותוכן HTML).
+13. **המסכים פשוטים בכוונה.** נפתחו פעם אחת בדפדפן (רוחב שולחני); שליחת הטפסים נבדקה רק דרך לקוח הבדיקות.
 14. **השאלות לעורך הדין:** ע24 עד ע30 ב-`08-golive/runbook.md`. הראשונה (האם חברת ניהול בשכר היא "אחראי" לפי מסמך הכבאות) צריכה תשובה לפני שמוכרים את לוח הבדיקות כיתרון.
