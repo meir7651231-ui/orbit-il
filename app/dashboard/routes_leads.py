@@ -48,7 +48,9 @@ log = logging.getLogger(__name__)
 
 LANDING_DIR = REPO_ROOT / "07-sales" / "landing"
 LANDING_FILES = {"index.html": "text/html; charset=utf-8", "privacy.html": "text/html; charset=utf-8",
-                 "style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8"}
+                 "style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
+                 # the brand mark (design/marketing): the page's icon, and the mark for anyone who links to it
+                 "favicon.svg": "image/svg+xml", "mark.svg": "image/svg+xml", "mark-on-dark.svg": "image/svg+xml"}
 WORKING_BRAND = "ועדי"                  # the name written in the static files; replaced by BRAND_NAME when served
 
 # ---- price list (plan 3.4). One source: the defaults of the buildings table. -------------------
@@ -126,13 +128,10 @@ def ils(agorot: int) -> str:
 
 # ---- the quote: PDF ----------------------------------------------------------------------------
 QUOTE_CSS = """
-.q-head { border-bottom: 2pt solid #1f5f4a; padding-bottom: 6pt; margin-bottom: 12pt; }
-.q-brand { font-size: 20pt; font-weight: bold; color: #1f5f4a; }
-.q-meta { font-size: 9.5pt; color: #444; }
-.q-total { border: 1.2pt solid #1f5f4a; padding: 8pt 12pt; margin: 10pt 0; }
-.q-total .big { font-size: 20pt; font-weight: bold; color: #1f5f4a; }
-.q-note { font-size: 9pt; color: #444; }
-h2 { color: #1f5f4a; }
+.q-total { background: #f5f5f7; border-radius: 7pt; padding: 12pt 14pt; margin: 12pt 0 4pt; }
+.q-total .big { font-size: 22pt; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; margin-top: 2pt; }
+.q-total .q-terms { font-size: 9pt; color: #48484d; margin-top: 5pt; }
+.q-note { font-size: 8.5pt; color: #48484d; }
 """
 
 
@@ -167,7 +166,6 @@ def _comparison_html(q: Quote) -> str:
 
 def quote_html(q: Quote, *, contact_name: str = "", address: str = "", number: str = "", on: date | None = None) -> str:
     """The body of the quote (HTML fragment for documents.html_to_pdf)."""
-    brand = escape(get_settings().BRAND_NAME)
     on = on or local_today()
     to_line = " · ".join(escape(part) for part in (contact_name, address) if part)
     minimum_row = ""
@@ -177,16 +175,13 @@ def quote_html(q: Quote, *, contact_name: str = "", address: str = "", number: s
                        f"ולכן חל המינימום.</td></tr>")
     return f"""
 <style>{QUOTE_CSS}</style>
-<div class="q-head">
-  <div class="q-brand">{brand}</div>
-  <div class="q-meta">ניהול בניין משותף · הצעת מחיר{f" מספר {escape(number)}" if number else ""} · {format_date(on)}</div>
-</div>
+{documents.masthead_html(f"ניהול בניין משותף · הצעת מחיר{f' מספר {number}' if number else ''} · {format_date(on)}")}
 <h1>הצעת מחיר לניהול הבניין</h1>
 {f"<p>לכבוד: {to_line}</p>" if to_line else ""}
 <div class="q-total">
   <div>דמי ניהול חודשיים לבניין של {q.units} דירות</div>
   <div class="big">{ils(q.monthly_agorot)} לחודש, כולל מע"מ</div>
-  <div>החודש הראשון חינם. אין דמי הקמה. אפשר לבטל בכל עת בהודעה של 30 יום.</div>
+  <div class="q-terms">החודש הראשון חינם. אין דמי הקמה. אפשר לבטל בכל עת בהודעה של 30 יום.</div>
 </div>
 <h2>פירוט המחיר</h2>
 <table>

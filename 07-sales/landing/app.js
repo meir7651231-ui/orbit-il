@@ -1,4 +1,5 @@
-// Landing page script (package 7): the savings calculator and the lead form. No external requests.
+// The marketing site's script: restrained motion, the savings calculator and the lead form.
+// No external requests; the only request is the form itself.
 // The two prices mirror the price rule of app/dashboard/routes_leads.py (tests/sales checks they match).
 (function () {
   "use strict";
@@ -7,11 +8,86 @@
   var MIN_UNITS = 2, MAX_UNITS = 500;
 
   function byId(id) { return document.getElementById(id); }
+  function all(selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); }
   function money(n) { return Math.round(n).toLocaleString("en-US"); }
   function monthlyFee(units) { return Math.max(units * FEE_PER_UNIT, MIN_FEE); }
 
+  // ---- motion ----
+  // The page is complete and readable without any of this: the hidden starting states exist in the
+  // stylesheet only under the classes this block adds, and only when motion was not turned down.
+  var calmMotion = !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function countUp(node) {
+    var target = parseInt(node.textContent, 10);
+    if (!(target > 0) || !window.requestAnimationFrame) { return; }
+    var started = null;
+    function frame(now) {
+      if (started === null) { started = now; }
+      var t = Math.min((now - started) / 600, 1);
+      node.textContent = String(Math.round(target * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) { window.requestAnimationFrame(frame); }
+    }
+    node.textContent = "0";
+    window.requestAnimationFrame(frame);
+  }
+
+  function playStage(stage) {
+    // the hero's story, once: report, ticket, tradesman, check with the resident, update to the committee
+    var steps = {};
+    all("#mk-stage .mk-seq").forEach(function (node) {
+      var n = node.getAttribute("data-seq");
+      (steps[n] = steps[n] || []).push(node);
+    });
+    stage.classList.add("mk-play");
+    var order = Object.keys(steps).sort(), at = 500;
+    order.forEach(function (n) {
+      window.setTimeout(function () {
+        steps[n].forEach(function (node) { node.classList.add("mk-on"); });
+        if (n === "1") { stage.classList.add("mk-live"); }
+        if (n === "3") { stage.classList.add("mk-van-in"); }
+        if (n === order[order.length - 1]) { stage.classList.remove("mk-live"); }
+      }, at);
+      at += 1300;
+    });
+  }
+
+  if (!calmMotion && "IntersectionObserver" in window) {
+    try {
+      var root = document.documentElement;
+      var seen = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) { return; }
+          entry.target.classList.add("mk-in");
+          all(".mk-num").forEach(function (num) {
+            if (entry.target.contains(num) && !num.hasAttribute("data-counted")) { num.setAttribute("data-counted", ""); countUp(num); }
+          });
+          seen.unobserve(entry.target);
+        });
+      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+      root.classList.add("mk-js");
+      all(".mk-rise").forEach(function (node) { seen.observe(node); });
+      var stage = byId("mk-stage");
+      if (stage) { playStage(stage); }
+    } catch (error) {
+      document.documentElement.classList.remove("mk-js");     // never leave anything hidden
+    }
+  }
+
+  var bar = document.querySelector(".top");
+  if (bar) {
+    var onScroll = function () { bar.classList.toggle("mk-scrolled", window.scrollY > 8); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
   // ---- calculator ----
   var unitsInput = byId("calc-units"), feeInput = byId("calc-fee");
+
+  function setBars(ours, now) {
+    var top = Math.max(ours, now, 1), barOurs = byId("calc-bar-ours"), barNow = byId("calc-bar-now");
+    if (barOurs) { barOurs.style.setProperty("--mk-w", (ours / top * 100).toFixed(1) + "%"); }
+    if (barNow) { barNow.style.setProperty("--mk-w", (now / top * 100).toFixed(1) + "%"); }
+  }
 
   function recalc() {
     var units = parseInt(unitsInput.value, 10);
@@ -22,12 +98,14 @@
       byId("calc-now").textContent = "—";
       saving.className = "saving more";
       saving.textContent = "כתבו מספר דירות בין " + MIN_UNITS + " ל-" + MAX_UNITS + ".";
+      setBars(0, 0);
       return;
     }
     if (!(fee >= 0)) { fee = 0; }
     var ours = monthlyFee(units), now = units * fee, diff = now - ours;
     byId("calc-ours").textContent = money(ours);
     byId("calc-now").textContent = money(now);
+    setBars(ours, now);
     if (diff > 0) {
       saving.className = "saving";
       saving.textContent = "חיסכון של " + money(diff) + " ₪ לחודש, " + money(diff * 12) + " ₪ בשנה.";
@@ -89,7 +167,7 @@
   function checkLocally(data) {
     var errors = {};
     if (data.contact_name.trim().length < 2) { errors.contact_name = "נא לכתוב שם."; }
-    if (data.phone.replace(/\D/g, "").length < 9) { errors.phone = "מספר הטלפון אינו תקין. דוגמה: \u2066050\u20111234567\u2069."; }
+    if (data.phone.replace(/\D/g, "").length < 9) { errors.phone = "מספר הטלפון אינו תקין. דוגמה: ⁦050‑1234567⁩."; }
     if (data.address.trim().length < 3) { errors.address = "נא לכתוב את כתובת הבניין."; }
     var units = parseInt(data.units_count, 10);
     if (!(units >= MIN_UNITS && units <= MAX_UNITS)) {

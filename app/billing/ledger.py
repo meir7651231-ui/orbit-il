@@ -225,6 +225,10 @@ def unit_statement_html(db: Session, unit_id: int) -> str:
     return (f"<h1>כרטסת דירה {escape(unit.number)}</h1>"
             f"<p>{escape(building.name)}, {escape(building.address)}, {escape(building.city)}<br>"
             f"הופק ביום {format_date(local_today())}</p>"
+            + documents.figures_html([("סך החיובים", documents.figure_amount(ils(statement.charged_agorot)), ""),
+                                      ("סך התשלומים", documents.figure_amount(ils(statement.paid_agorot)), ""),
+                                      ("יתרה", documents.figure_amount(ils(statement.balance_agorot)),
+                                       "יתרה חיובית: חוב; יתרה שלילית: זכות")])
             + common.html_table(STATEMENT_HEADERS, _statement_rows(statement))
             + f"<p>סך החיובים: {ils(statement.charged_agorot)} ₪ · סך התשלומים: {ils(statement.paid_agorot)} ₪<br>"
               f"<strong>יתרה: {ils(statement.balance_agorot)} ₪</strong> (יתרה חיובית: חוב; יתרה שלילית: זכות)</p>")

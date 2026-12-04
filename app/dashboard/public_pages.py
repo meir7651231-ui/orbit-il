@@ -67,12 +67,37 @@ _HEADERS = {
     "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
     "Cache-Control": "public, max-age=300",
 }
-_CSS = ("body{font-family:system-ui,'Segoe UI',Arial,sans-serif;line-height:1.7;color:#1c2b26;background:#f6f8f7;margin:0}"
-        "main{max-width:46rem;margin:0 auto;padding:1.25rem;background:#fff;min-height:100vh;box-sizing:border-box}"
-        "h1{font-size:1.5rem;color:#1f5f4a}h2,h3{font-size:1.1rem;color:#1f5f4a;margin-top:1.6rem}"
-        "table{border-collapse:collapse;width:100%}td,th{border:1px solid #cdd8d3;padding:.4rem;text-align:right;vertical-align:top}"
-        ".brand{font-weight:700;color:#1f5f4a}.muted{color:#55655f;font-size:.9rem}a{color:#1f5f4a}"
-        "blockquote{margin:1rem 0;padding:.5rem 1rem;border-inline-start:4px solid #c9a227;background:#fbf7e6}")
+# The look of the product (design/BRIEF.md) in a stylesheet small enough to travel inside the page:
+# these pages are opened from a WhatsApp link on a phone and must not depend on any other file.
+_CSS = (":root{color-scheme:light dark;--bg:#f5f5f7;--surface:#fff;--ink:#1d1d1f;--ink-2:#636368;--line:rgba(0,0,0,.14);"
+        "--link:#0066cc;--accent:#0071e3;--fill:#e8e8ed}"
+        "@media (prefers-color-scheme:dark){:root{--bg:#000;--surface:#1c1c1e;--ink:#f5f5f7;--ink-2:#a1a1a6;"
+        "--line:rgba(255,255,255,.18);--link:#4aa8ff;--accent:#0a84ff;--fill:#2c2c2e}}"
+        "*{box-sizing:border-box}"
+        "body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',"
+        "'SF Hebrew','Segoe UI','Arial Hebrew','Noto Sans Hebrew',Arial,sans-serif;font-size:16px;line-height:1.65;"
+        "-webkit-font-smoothing:antialiased}"
+        "main{max-width:44rem;margin:0 auto;padding:24px 20px 64px}"
+        ".brand{display:flex;align-items:center;gap:8px;margin:0 0 32px;color:var(--ink);font-size:20px;font-weight:700;letter-spacing:-.02em}"
+        ".brand svg{width:24px;height:24px;flex:none}.mark-body{fill:currentColor}.mark-lit{fill:var(--accent)}"
+        ".sheet{background:var(--surface);border-radius:24px;padding:24px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04),"
+        "0 10px 28px -16px rgba(0,0,0,.16)}"
+        "h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}"
+        "h2,h3{font-size:20px;line-height:1.3;letter-spacing:-.02em;margin:32px 0 8px}"
+        "p,li{color:var(--ink-2)}p{margin:0 0 12px}strong{color:var(--ink);font-weight:600}"
+        "ul,ol{padding-inline-start:24px;margin:0 0 12px}li{margin-bottom:4px}"
+        "a{color:var(--link);text-underline-offset:3px;word-break:break-word}"
+        "table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}"
+        "td,th{border:0;border-bottom:1px solid var(--line);padding:10px 8px;text-align:start;vertical-align:top}"
+        "th{font-size:12px;font-weight:600;color:var(--ink-2)}td:first-child,th:first-child{padding-inline-start:0}"
+        ".muted{color:var(--ink-2);font-size:13px}hr{border:0;border-top:1px solid var(--line);margin:32px 0}"
+        "blockquote{margin:16px 0;padding:12px 16px;border-radius:12px;background:var(--fill)}"
+        "blockquote p:last-child{margin:0}"
+        "@media (min-width:620px){.sheet{padding:48px}h1{font-size:44px}}")
+# the brand mark; the same drawing as 07-sales/landing/mark.svg and the masthead of the PDF documents
+_MARK = (f'<svg viewBox="0 0 32 32" aria-hidden="true"><path class="mark-body" fill-rule="evenodd" d="{documents.MARK_PATH}"></path>'
+         + "".join(f'<rect class="mark-lit" x="{x}" y="{y}" width="4.5" height="4.5" rx="1"></rect>' for x, y in documents.MARK_LIT)
+         + "</svg>")
 
 
 def page(title: str, body_html: str, status: int = 200) -> HTMLResponse:
@@ -80,7 +105,7 @@ def page(title: str, body_html: str, status: int = 200) -> HTMLResponse:
     html = (f'<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{escape(title)} | {brand}</title><style>{_CSS}</style></head>'
-            f'<body><main><p class="brand">{brand}</p>{body_html}</main></body></html>')
+            f'<body><main><p class="brand">{_MARK}<span>{brand}</span></p><div class="sheet">{body_html}</div></main></body></html>')
     return HTMLResponse(html, status_code=status, headers=_HEADERS)
 
 

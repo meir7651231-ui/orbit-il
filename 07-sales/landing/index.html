@@ -5,19 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ועדי | ניהול ועד הבית: גבייה, מענה לדיירים וטיפול בתקלות</title>
 <meta name="description" content="ניהול שוטף של בניין משותף: גבייה חודשית, מענה לדיירים בוואטסאפ, טיפול בתקלות ודוח כספי חודשי. 39 ₪ לדירה לחודש כולל מע&quot;מ, חודש ראשון חינם, והכסף נשאר בחשבון הבנק של הבניין.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
+<svg class="mk-sprite" aria-hidden="true" focusable="false">
+  <symbol id="mk-i-chat" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16h0A2.5 2.5 0 0 1 4 13.5z"></path></symbol>
+  <symbol id="mk-i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.2a4 4 0 0 0-5.3 5.1L4 16.5 7.5 20l5.2-5.2a4 4 0 0 0 5.1-5.3l-2.6 2.6-2.3-.7-.7-2.3z"></path></symbol>
+  <symbol id="mk-i-siren" viewBox="0 0 24 24"><path d="M7 17v-4a5 5 0 0 1 10 0v4M5 20h14M12 3v2M4.5 6.5l1.4 1.4M19.5 6.5l-1.4 1.4M9.5 17v3M14.5 17v3"></path></symbol>
+  <symbol id="mk-i-report" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14 3.5V8h4M9 16v-3M12 16v-5M15 16v-2"></path></symbol>
+  <symbol id="mk-i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"></path></symbol>
+  <symbol id="mk-i-bank" viewBox="0 0 24 24"><path d="M4 9.5L12 4l8 5.5M5.5 10v7.5M10 10v7.5M14 10v7.5M18.5 10v7.5M4 20h16"></path></symbol>
+  <symbol id="mk-i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6z"></path></symbol>
+  <symbol id="mk-i-pen" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16zM13.5 6.5l4 4"></path></symbol>
+  <symbol id="mk-i-people" viewBox="0 0 24 24"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c.4-3 2.6-5 5.5-5s5.1 2 5.5 5M16 11a2.6 2.6 0 1 0 0-5.2M17.5 14.3c1.7.6 2.8 2.3 3 4.7"></path></symbol>
+  <symbol id="mk-i-calendar" viewBox="0 0 24 24"><path d="M5.5 5.5h13A1.5 1.5 0 0 1 20 7v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5zM4 10h16M8 3.5v4M16 3.5v4"></path></symbol>
+  <symbol id="mk-i-door" viewBox="0 0 24 24"><path d="M6.5 20.5V5A1.5 1.5 0 0 1 8 3.5h8A1.5 1.5 0 0 1 17.5 5v15.5M4 20.5h16M14 12.5v.01"></path></symbol>
+  <symbol id="mk-i-gift" viewBox="0 0 24 24"><path d="M4.5 9h15v3.5h-15zM6 12.5V20h12v-7.5M12 9v11M12 9S10.5 4.5 8.3 4.5a2.2 2.2 0 0 0 0 4.5zM12 9s1.5-4.5 3.7-4.5a2.2 2.2 0 0 1 0 4.5z"></path></symbol>
+  <symbol id="mk-i-coin" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM14.5 9.5c-.4-.9-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.1-.6-2.5-1.5M12 6.5V8M12 16v1.5"></path></symbol>
+  <symbol id="mk-i-arrow" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"></path></symbol>
+  <symbol id="mk-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+  <symbol id="mk-i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6zM9 12l2.2 2.2L15 10.3"></path></symbol>
+  <symbol id="mk-i-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14zM10 20.5a2.2 2.2 0 0 0 4 0"></path></symbol>
+  <symbol id="mk-i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"></path></symbol>
+</svg>
 
 <header class="top">
   <div class="wrap top-row">
-    <a class="brand" href="#main">ועדי</a>
+    <a class="brand" href="#main"><svg class="mk-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="mk-mark-body" fill-rule="evenodd" d="M12.5 3h7A5.5 5.5 0 0 1 25 8.5V27a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8.5A5.5 5.5 0 0 1 12.5 3zM18 7.5h2.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM11.5 14H14a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1V15a1 1 0 0 1 1-1zM18 20.5h2.5a1 1 0 0 1 1 1V24a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1z"></path><rect class="mk-mark-lit" x="10.5" y="7.5" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="17" y="14" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="10.5" y="20.5" width="4.5" height="4.5" rx="1"></rect></svg><span class="brand-name">ועדי</span></a>
     <nav aria-label="ניווט ראשי">
       <ul class="nav">
-        <li><a href="#what">מה כלול</a></li>
+        <li><a href="#residents">לדיירים</a></li>
+        <li><a href="#what">לוועד</a></li>
         <li><a href="#money">הכסף</a></li>
-        <li><a href="#calc">מחשבון</a></li>
+        <li><a href="#calc">המחיר</a></li>
         <li><a href="#faq">שאלות</a></li>
       </ul>
     </nav>
@@ -27,10 +50,11 @@
 
 <main id="main">
 
-<section class="hero">
+<section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-grid">
-    <div>
-      <h1>הוועד ממשיך להחליט. את העבודה השוטפת אנחנו עושים.</h1>
+    <div class="hero-copy">
+      <p class="eyebrow">ניהול שוטף לבית המשותף</p>
+      <h1 id="hero-title">הוועד ממשיך להחליט.<br>את העבודה השוטפת אנחנו עושים.</h1>
       <p class="lede">גבייה חודשית, מענה לדיירים בוואטסאפ בכל שעה, טיפול בתקלות עד שהן נסגרות ודוח כספי בכל חודש. הכסף נשאר בחשבון הבנק של הבניין.</p>
       <p class="price-line"><strong>39 ₪ לדירה לחודש</strong>, כולל מע"מ. החודש הראשון חינם.</p>
       <div class="actions">
@@ -38,34 +62,110 @@
         <a class="btn ghost" href="#calc">חשבו כמה תחסכו</a>
       </div>
     </div>
-    <figure class="chat" aria-label="המחשה של שיחת וואטסאפ עם העוזר האוטומטי">
-      <div class="chat-head">ועדי · עוזר אוטומטי של הבניין</div>
-      <p class="msg in"><span class="who">דייר:</span> המנורה בחדר המדרגות בקומה 2 לא דולקת כבר יומיים</p>
-      <p class="msg out"><span class="who">העוזר האוטומטי:</span> תודה שעדכנת. פתחתי קריאה לחשמלאי של הבניין, ואעדכן אותך כשייקבע מועד.</p>
-      <p class="msg in"><span class="who">דייר:</span> וכמה נשאר לי לשלם החודש?</p>
-      <p class="msg out"><span class="who">העוזר האוטומטי:</span> לדירה שלך נשאר לשלם את דמי הוועד של דצמבר. שולח לך קישור לתשלום ואת פרטי חשבון הבניין להעברה.</p>
-      <figcaption>המחשה. כך נראית שיחה עם העוזר האוטומטי.</figcaption>
+
+    <figure class="mk-stage" id="mk-stage" aria-label="המחשה: דיירת מדווחת בוואטסאפ על נזילה, אינסטלטור נשלח לבניין, והוועד מקבל עדכון">
+      <div class="mk-scene">
+        <svg class="mk-bld" viewBox="0 0 360 400" aria-hidden="true" focusable="false">
+        <ellipse class="mk-bld-ground" cx="180" cy="372" rx="172" ry="12"></ellipse>
+        <rect class="mk-bld-trunk" x="309" y="326" width="5" height="44" rx="2.5"></rect>
+        <circle class="mk-bld-tree" cx="312" cy="306" r="27"></circle>
+        <circle class="mk-bld-tree mk-bld-tree-2" cx="296" cy="324" r="15"></circle>
+        <rect class="mk-bld-kit" x="98" y="50" width="15" height="21" rx="6"></rect>
+        <path class="mk-bld-kit mk-bld-panel" d="M117 71l24-13v13z"></path>
+        <rect class="mk-bld-kit" x="214" y="50" width="15" height="21" rx="6"></rect>
+        <path class="mk-bld-kit mk-bld-panel" d="M233 71l24-13v13z"></path>
+        <path class="mk-bld-wire" d="M168 71V40m-7 8h14m-11 7h8"></path>
+        <path class="mk-bld-side" d="M70 80L50 94v276h20z"></path>
+        <rect class="mk-bld-front" x="70" y="78" width="200" height="292" rx="5"></rect>
+        <rect class="mk-bld-roof" x="44" y="70" width="234" height="11" rx="4"></rect>
+        <path class="mk-bld-line" d="M70 142h200"></path>
+        <path class="mk-bld-line" d="M70 190h200"></path>
+        <path class="mk-bld-line" d="M70 238h200"></path>
+        <path class="mk-bld-line" d="M70 286h200"></path>
+        <path class="mk-bld-line" d="M70 322h200"></path>
+        <rect class="mk-bld-win mk-bld-lit" x="84" y="105" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="116" y="105" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="200" y="105" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit" x="232" y="105" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-stair" x="161" y="103" width="18" height="30" rx="3"></rect>
+        <rect class="mk-bld-win" x="84" y="153" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit" x="116" y="153" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit mk-bld-dim" x="200" y="153" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="232" y="153" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-stair" x="161" y="151" width="18" height="30" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit" x="84" y="201" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="116" y="201" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="200" y="201" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="232" y="201" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-stair mk-bld-leak" x="161" y="199" width="18" height="30" rx="3"></rect>
+        <rect class="mk-bld-win" x="84" y="249" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit mk-bld-dim" x="116" y="249" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="200" y="249" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit" x="232" y="249" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-stair" x="161" y="247" width="18" height="30" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit" x="84" y="297" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="116" y="297" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lit" x="200" y="297" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win" x="232" y="297" width="24" height="26" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-stair" x="161" y="295" width="18" height="30" rx="3"></rect>
+        <circle class="mk-bld-ring" cx="170" cy="214" r="15"></circle>
+        <rect class="mk-bld-win mk-bld-lobby" x="84" y="335" width="56" height="22" rx="3"></rect>
+        <rect class="mk-bld-win mk-bld-lobby" x="200" y="335" width="56" height="22" rx="3"></rect>
+        <rect class="mk-bld-door" x="157" y="334" width="26" height="36" rx="3"></rect>
+        <rect class="mk-bld-roof" x="147" y="326" width="46" height="6" rx="3"></rect>
+        <g class="mk-van"><path class="mk-van-body" d="M6 0h34a6 6 0 0 1 6 6v3h6.5a4 4 0 0 1 3.3 1.8l4.5 6.8a4 4 0 0 1 .7 2.2V26a3 3 0 0 1-3 3H6a6 6 0 0 1-6-6V6a6 6 0 0 1 6-6z"></path><path class="mk-van-glass" d="M46 12.5h5.4a2 2 0 0 1 1.7.9l2.9 4.6H46z"></path><path class="mk-van-tool" d="M15 21.500l10.300-10.300"></path><circle class="mk-van-tool" cx="28.3" cy="8.2" r="3.6"></circle><circle class="mk-van-wheel" cx="14" cy="29" r="5.5"></circle><circle class="mk-van-wheel" cx="46" cy="29" r="5.5"></circle></g>
+        </svg>
+        <p class="mk-chip mk-chip-warn mk-seq" data-seq="1"><span class="mk-dot"></span>נזילה, קומה 3</p>
+        <p class="mk-chip mk-chip-info mk-seq" data-seq="3"><span class="mk-dot"></span>אינסטלטור נשלח</p>
+        <p class="mk-chip mk-chip-good mk-seq" data-seq="6"><span class="mk-dot"></span>הקריאה נסגרה</p>
+      </div>
+      <div class="mk-chat">
+        <div class="mk-chat-head">
+          <span class="mk-avatar"><svg class="mk-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="mk-mark-body" fill-rule="evenodd" d="M12.5 3h7A5.5 5.5 0 0 1 25 8.5V27a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8.5A5.5 5.5 0 0 1 12.5 3zM18 7.5h2.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM11.5 14H14a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1V15a1 1 0 0 1 1-1zM18 20.5h2.5a1 1 0 0 1 1 1V24a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1z"></path><rect class="mk-mark-lit" x="10.5" y="7.5" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="17" y="14" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="10.5" y="20.5" width="4.5" height="4.5" rx="1"></rect></svg></span>
+          <p class="mk-chat-name">העוזר האוטומטי של הבניין<small>וואטסאפ · מבוסס בינה מלאכותית</small></p>
+        </div>
+        <div class="mk-chat-body">
+          <p class="mk-msg mk-msg-in mk-seq" data-seq="1"><span class="mk-who">דיירת:</span> יש נזילה מהתקרה בחדר המדרגות, בקומה 3</p>
+          <p class="mk-msg mk-msg-out mk-seq" data-seq="2"><span class="mk-who">העוזר האוטומטי:</span> תודה שדיווחת. פתחתי קריאה ופניתי לאינסטלטור של הבניין. אעדכן אותך כשייקבע מועד.</p>
+          <p class="mk-msg mk-msg-out mk-seq" data-seq="4"><span class="mk-who">העוזר האוטומטי:</span> האינסטלטור סיים את העבודה. הנזילה נפסקה?</p>
+          <p class="mk-msg mk-msg-in mk-seq" data-seq="5"><span class="mk-who">דיירת:</span> כן, הכול יבש. תודה!</p>
+        </div>
+      </div>
+      <div class="mk-memo mk-seq" data-seq="6">
+        <p class="mk-memo-head"><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-bell"></use></svg>עדכון לוועד</p>
+        <p class="mk-memo-title">הקריאה נסגרה: נזילה בחדר המדרגות</p>
+        <dl class="mk-memo-rows">
+          <div><dt>טיפל</dt><dd>האינסטלטור של הבניין</dd></div>
+          <div><dt>עלות</dt><dd>350 ₪, מתחת לתקרת האישור</dd></div>
+          <div><dt>חשבונית</dt><dd>שמורה, ותופיע בדוח החודשי</dd></div>
+        </dl>
+      </div>
+      <figcaption>המחשה. כך נראית שיחה עם העוזר האוטומטי, והעדכון שהוועד מקבל בסופה.</figcaption>
     </figure>
   </div>
 </section>
 
-<section class="band" aria-labelledby="pillars-title">
+<section class="pillars" aria-labelledby="pillars-title">
   <div class="wrap">
-    <h2 id="pillars-title">ארבעה דברים שכדאי לדעת לפני הכול</h2>
+    <h2 id="pillars-title" class="mk-quiet">ארבעה דברים שכדאי לדעת לפני הכול</h2>
     <ul class="cards four">
-      <li class="card">
+      <li class="card mk-rise">
+        <p class="mk-big"><span class="mk-num">0</span><span class="mk-unit">₪</span></p>
         <h3>חודש ראשון חינם</h3>
         <p>בלי דמי הקמה ובלי דמי הצטרפות. מתחילים, רואים איך זה עובד, ואז מחליטים.</p>
       </li>
-      <li class="card">
+      <li class="card mk-rise">
+        <p class="mk-big"><span class="mk-num">39</span><span class="mk-unit">₪</span></p>
         <h3>זול מחברת ניהול</h3>
         <p>39 ₪ לדירה לחודש, כולל מע"מ. המחירון שפורסם לחברות ניהול: 80–120 ₪ לדירה, לפני מע"מ. <a href="#calc">בדקו מול מה שאתם משלמים היום.</a></p>
       </li>
-      <li class="card">
+      <li class="card mk-rise">
+        <p class="mk-big"><span class="mk-num">30</span><span class="mk-unit">יום</span></p>
         <h3>ביטול בכל עת</h3>
         <p>בלי התחייבות ובלי קנס. מודיעים 30 יום מראש, ומקבלים את כל הנתונים והמסמכים בתוך 14 יום.</p>
       </li>
-      <li class="card">
+      <li class="card mk-rise">
+        <p class="mk-big"><svg class="mk-icon mk-icon-big" aria-hidden="true" focusable="false"><use href="#mk-i-bank"></use></svg></p>
         <h3>חשבון בנק נפרד ושקיפות מלאה</h3>
         <p>כל תשלום נכנס לחשבון על שם הבניין. רק חברי הוועד חותמים בו. לכל הכנסה קבלה, לכל הוצאה חשבונית.</p>
       </li>
@@ -73,75 +173,150 @@
   </div>
 </section>
 
-<section id="what" aria-labelledby="what-title">
+<section id="residents" aria-labelledby="residents-title">
   <div class="wrap">
-    <h2 id="what-title">מה אנחנו עושים בשביל הבניין</h2>
-    <ul class="cards three">
-      <li class="card plain">
-        <h3>גבייה חודשית</h3>
+    <p class="eyebrow">מה הדיירים מרגישים</p>
+    <h2 id="residents-title">כותבים בוואטסאפ. מישהו מטפל.</h2>
+    <p class="section-lede">דייר כותב בכל שעה ומקבל תשובה: כמה נשאר לשלם, מתי מגיע הגנן, מה קורה עם התקלה שדיווח עליה.</p>
+    <ul class="moments">
+      <li class="moment mk-rise">
+        <div class="mk-snippet" aria-label="המחשה של שיחה על תשלום">
+          <p class="mk-msg mk-msg-in"><span class="mk-who">דייר:</span> כמה נשאר לי לשלם החודש?</p>
+          <p class="mk-msg mk-msg-out"><span class="mk-who">העוזר האוטומטי:</span> לדירה שלך נשאר לשלם את דמי הוועד של דצמבר. שולח לך קישור לתשלום ואת פרטי חשבון הבניין להעברה.</p>
+        </div>
+        <h3><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-coin"></use></svg>גבייה חודשית</h3>
         <p>בקשת תשלום לכל דירה בתחילת החודש, קבלה על כל תשלום, ותזכורת מנומסת למי ששכח. משלמים בהעברה בנקאית, או באשראי ובביט כשלבניין יש חשבון סליקה.</p>
       </li>
-      <li class="card plain">
-        <h3>מענה לדיירים בוואטסאפ</h3>
-        <p>דייר כותב בכל שעה ומקבל תשובה: כמה נשאר לשלם, מתי מגיע הגנן, מה קורה עם התקלה שדיווח עליה.</p>
-      </li>
-      <li class="card plain">
-        <h3>תקלות, עד שהן נסגרות</h3>
+      <li class="moment mk-rise">
+        <div class="mk-snippet" aria-label="המחשה של שיחה על תקלה">
+          <p class="mk-msg mk-msg-in"><span class="mk-who">דייר:</span> המנורה בחדר המדרגות בקומה 2 לא דולקת כבר יומיים</p>
+          <p class="mk-msg mk-msg-out"><span class="mk-who">העוזר האוטומטי:</span> תודה שעדכנת. פתחתי קריאה לחשמלאי של הבניין, ואעדכן אותך כשייקבע מועד.</p>
+        </div>
+        <h3><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-wrench"></use></svg>תקלות, עד שהן נסגרות</h3>
         <p>פותחים קריאה, פונים לבעל מקצוע, מביאים הצעות מחיר להשוואה, ובסוף שואלים את מי שדיווח אם התקלה באמת טופלה.</p>
       </li>
-      <li class="card plain">
-        <h3>חירום, גם בלילה</h3>
+      <li class="moment mk-rise">
+        <div class="mk-snippet" aria-label="המחשה של שיחה במקרה חירום">
+          <p class="mk-msg mk-msg-in"><span class="mk-who">דיירת:</span> יש הצפה בלובי, המים מגיעים למעלית</p>
+          <p class="mk-msg mk-msg-out"><span class="mk-who">העוזר האוטומטי:</span> זה מקרה חירום. אני מזעיק עכשיו את האינסטלטור הכונן, בהודעה ובשיחה. אם יש סכנת חיים, התקשרו קודם ל-100, 101 או 102.</p>
+        </div>
+        <h3><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-siren"></use></svg>חירום, גם בלילה</h3>
         <p>הצפה, מעלית תקועה או קצר: מזעיקים בעל מקצוע כונן בהודעה ובשיחה, ואם אינו עונה עוברים לכונן הבא. במקרה של סכנת חיים מפנים קודם כול ל-100, 101 או 102.</p>
       </li>
-      <li class="card plain">
-        <h3>דירות שמאחרות בתשלום</h3>
-        <p>תזכורות לפי סדר קבוע, בלי לפרסם שמות ובלי לבייש אף אחד. מכתב התראה יוצא רק אחרי שחבר ועד אישר אותו.</p>
-      </li>
-      <li class="card plain">
-        <h3>דוח בכל חודש</h3>
-        <p>הכנסות, הוצאות, יתרת הבנק וכל החשבוניות. חברי הוועד רואים הכול בלוח בקרה, וכל בעל דירה מקבל את הדוח.</p>
-      </li>
     </ul>
+
+    <div class="who-answers two-col">
+      <div>
+        <h3 class="mk-h3-big" id="who-title">מי עונה לדיירים?</h3>
+        <p>בוואטסאפ עונה <strong>עוזר אוטומטי</strong>, מבוסס בינה מלאכותית. הוא מציג את עצמו ככזה בתחילת כל שיחה, וזמין בכל שעה.</p>
+        <p>מאחוריו יש אדם. דייר שכותב "נציג" עובר לטיפול אנושי, וכך גם תלונה על שכן, סכסוך, או שאלה שהעוזר לא בטוח בתשובה עליה.</p>
+      </div>
+      <div>
+        <h3>מה העוזר האוטומטי לא עושה</h3>
+        <ul class="ticks">
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-x"></use></svg>לא מאשר הוצאות ולא מזמין עבודה מעל התקרה שקבעתם.</li>
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-x"></use></svg>לא מבטיח הנחה, זיכוי או פריסת חוב.</li>
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-x"></use></svg>לא מוסר לדייר מידע על דייר אחר.</li>
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-x"></use></svg>לא נותן ייעוץ משפטי.</li>
+        </ul>
+        <p>כל החלטה שיש לה משמעות כספית או משפטית מקבל אדם: חבר ועד, או אנחנו.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="what" class="band" aria-labelledby="what-title">
+  <div class="wrap">
+    <p class="eyebrow">מה הוועד מקבל</p>
+    <h2 id="what-title">מה אנחנו עושים בשביל הבניין</h2>
+    <div class="committee">
+      <figure class="mk-sheet mk-rise" aria-label="המחשה של הדוח החודשי">
+        <div class="mk-sheet-head"><svg class="mk-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="mk-mark-body" fill-rule="evenodd" d="M12.5 3h7A5.5 5.5 0 0 1 25 8.5V27a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8.5A5.5 5.5 0 0 1 12.5 3zM18 7.5h2.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM11.5 14H14a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1V15a1 1 0 0 1 1-1zM18 20.5h2.5a1 1 0 0 1 1 1V24a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1z"></path><rect class="mk-mark-lit" x="10.5" y="7.5" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="17" y="14" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="10.5" y="20.5" width="4.5" height="4.5" rx="1"></rect></svg><span>דוח חודשי</span><span class="mk-sheet-tag">המחשה</span></div>
+        <div class="mk-sheet-tiles">
+          <p><span>יתרת הבנק</span><span class="mk-bar-ph"></span></p>
+          <p><span>הכנסות</span><span class="mk-bar-ph"></span></p>
+          <p><span>הוצאות</span><span class="mk-bar-ph"></span></p>
+          <p><span>גבייה</span><span class="mk-bar-ph"></span></p>
+        </div>
+        <div class="mk-sheet-bars">
+          <p><span>הכנסות</span><span class="mk-bar mk-bar-a"></span></p>
+          <p><span>הוצאות</span><span class="mk-bar mk-bar-b"></span></p>
+        </div>
+        <ul class="mk-sheet-lines">
+          <li><span>ניקיון</span><span>חשבונית</span></li>
+          <li><span>גינון</span><span>חשבונית</span></li>
+          <li><span>מעלית</span><span>חשבונית</span></li>
+          <li><span>חשמל</span><span>חשבונית</span></li>
+        </ul>
+        <figcaption>כך בנוי הדוח: היתרה בבנק, הכנסות, הוצאות, וחשבונית לכל שורה.</figcaption>
+      </figure>
+      <ul class="features">
+        <li class="mk-rise">
+          <svg class="mk-icon mk-icon-tile" aria-hidden="true" focusable="false"><use href="#mk-i-report"></use></svg>
+          <h3>דוח בכל חודש</h3>
+          <p>הכנסות, הוצאות, יתרת הבנק וכל החשבוניות. חברי הוועד רואים הכול בלוח בקרה, וכל בעל דירה מקבל את הדוח.</p>
+        </li>
+        <li class="mk-rise">
+          <svg class="mk-icon mk-icon-tile" aria-hidden="true" focusable="false"><use href="#mk-i-pen"></use></svg>
+          <h3>אתם מאשרים הוצאות</h3>
+          <p>תקלה שעלות התיקון שלה עד 500 ₪ מטופלת מיד, ואתם מקבלים הודעה. מעל 500 ₪ נדרש אישור של חבר ועד. מעל 3,000 ₪ אנחנו פונים לשלושה בעלי מקצוע, ואתם בוחרים. את הסכומים האלה אתם יכולים לשנות.</p>
+        </li>
+        <li class="mk-rise">
+          <svg class="mk-icon mk-icon-tile" aria-hidden="true" focusable="false"><use href="#mk-i-people"></use></svg>
+          <h3>דירות שמאחרות בתשלום</h3>
+          <p>תזכורות לפי סדר קבוע, בלי לפרסם שמות ובלי לבייש אף אחד. מכתב התראה יוצא רק אחרי שחבר ועד אישר אותו.</p>
+        </li>
+        <li class="mk-rise">
+          <svg class="mk-icon mk-icon-tile" aria-hidden="true" focusable="false"><use href="#mk-i-calendar"></use></svg>
+          <h3>משימות תקופתיות</h3>
+          <p>מעקב אחר ניקיון, גינון, בדיקות מעלית, ציוד כיבוי אש וחידוש ביטוח המבנה, כדי ששום דבר לא יישכח.</p>
+        </li>
+      </ul>
+    </div>
     <p class="fine">מה לא כלול: העבודה עצמה (ניקיון, גינון, תיקונים) נעשית בידי בעלי מקצוע, והבניין משלם להם ישירות את המחיר שנקבו, בלי תוספת ובלי עמלה לנו. איננו נותנים ייעוץ משפטי, איננו מטפלים בתקלות בתוך דירה פרטית ואיננו שירות הצלה.</p>
   </div>
 </section>
 
-<section id="money" class="band" aria-labelledby="money-title">
+<section id="money" aria-labelledby="money-title">
   <div class="wrap">
+    <p class="eyebrow">הכסף של הבניין</p>
     <h2 id="money-title">איפה הכסף? אצלכם.</h2>
+    <p class="section-lede">כל תשלום של דייר נכנס ישר לחשבון הבנק של הבניין. אנחנו לא מחזיקים כסף של דיירים, אפילו לא ליום אחד.</p>
+    <figure class="mk-flow mk-rise" aria-label="תרשים: דמי הוועד עוברים מהדיירים ישירות לחשבון הבנק של הבניין, ורק חבר ועד מעביר מהחשבון תשלום לבעלי מקצוע. לנו יש הרשאת צפייה בלבד.">
+      <div class="mk-flow-row">
+        <div class="mk-node"><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-people"></use></svg><p>הדיירים</p></div>
+        <p class="mk-pipe"><span>דמי הוועד</span></p>
+        <div class="mk-node mk-node-main"><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-bank"></use></svg><p>חשבון הבנק<br>של הבניין</p><small>רק חברי הוועד חותמים</small><small class="mk-watch"><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-eye"></use></svg>לנו יש הרשאת צפייה בלבד</small></div>
+        <p class="mk-pipe"><span>רק חבר ועד מעביר</span></p>
+        <div class="mk-node"><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-wrench"></use></svg><p>בעלי מקצוע</p></div>
+      </div>
+    </figure>
     <ol class="steps">
-      <li><h3>חשבון על שם הבניין</h3><p>דמי הוועד נכנסים ישירות לחשבון בנק על שם הבית המשותף. אנחנו לא מקבלים כסף מדיירים, לא במזומן ולא בהעברה.</p></li>
-      <li><h3>רק הוועד חותם</h3><p>מורשי החתימה הם חברי הוועד בלבד. לנו יש הרשאת צפייה, כדי לרשום מי שילם. תשלום לספק יוצא רק כשחבר ועד מבצע אותו.</p></li>
-      <li><h3>הכול גלוי</h3><p>אנחנו מקבלים רק את דמי הניהול, בחשבונית. בלי עמלות מספקים. כל חשבונית של ספק שמורה ופתוחה לעיון.</p></li>
+      <li class="mk-rise"><h3>חשבון על שם הבניין</h3><p>דמי הוועד נכנסים ישירות לחשבון בנק על שם הבית המשותף. אנחנו לא מקבלים כסף מדיירים, לא במזומן ולא בהעברה.</p></li>
+      <li class="mk-rise"><h3>רק הוועד חותם</h3><p>מורשי החתימה הם חברי הוועד בלבד. לנו יש הרשאת צפייה, כדי לרשום מי שילם. תשלום לספק יוצא רק כשחבר ועד מבצע אותו.</p></li>
+      <li class="mk-rise"><h3>הכול גלוי</h3><p>אנחנו מקבלים רק את דמי הניהול, בחשבונית. בלי עמלות מספקים. כל חשבונית של ספק שמורה ופתוחה לעיון.</p></li>
     </ol>
     <p class="fine">תשלום בכרטיס אשראי או באפליקציה כרוך בעמלה של חברת הסליקה. זו הוצאה של הבניין, והיא מופיעה בדוח בשורה נפרדת. בהעברה בנקאית אין עמלה כזאת.</p>
   </div>
 </section>
 
-<section aria-labelledby="who-title">
-  <div class="wrap two-col">
-    <div>
-      <h2 id="who-title">מי עונה לדיירים?</h2>
-      <p>בוואטסאפ עונה <strong>עוזר אוטומטי</strong>, מבוסס בינה מלאכותית. הוא מציג את עצמו ככזה בתחילת כל שיחה, וזמין בכל שעה.</p>
-      <p>מאחוריו יש אדם. דייר שכותב "נציג" עובר לטיפול אנושי, וכך גם תלונה על שכן, סכסוך, או שאלה שהעוזר לא בטוח בתשובה עליה.</p>
-    </div>
-    <div>
-      <h3>מה העוזר האוטומטי לא עושה</h3>
-      <ul class="ticks">
-        <li>לא מאשר הוצאות ולא מזמין עבודה מעל התקרה שקבעתם.</li>
-        <li>לא מבטיח הנחה, זיכוי או פריסת חוב.</li>
-        <li>לא מוסר לדייר מידע על דייר אחר.</li>
-        <li>לא נותן ייעוץ משפטי.</li>
-      </ul>
-      <p>כל החלטה שיש לה משמעות כספית או משפטית מקבל אדם: חבר ועד, או אנחנו.</p>
-    </div>
-  </div>
-</section>
-
 <section id="calc" class="band" aria-labelledby="calc-title">
   <div class="wrap">
+    <p class="eyebrow">המחיר</p>
     <h2 id="calc-title">כמה זה יעלה לבניין שלכם?</h2>
-    <div class="calc">
+    <div class="price-hero mk-rise">
+      <p class="price-figure"><span class="mk-num">39</span><span class="mk-unit">₪</span></p>
+      <div>
+        <p class="price-what">לדירה לחודש, כולל מע"מ</p>
+        <ul class="price-terms">
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-check"></use></svg>החודש הראשון חינם, בלי דמי הקמה</li>
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-check"></use></svg>לא פחות מ-590 ₪ לבניין לחודש</li>
+          <li><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-check"></use></svg>בלי התחייבות: ביטול בהודעה של 30 יום</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="calc mk-rise">
       <form id="calc-form" class="calc-inputs" novalidate>
         <div class="field">
           <label for="calc-units">כמה דירות יש בבניין?</label>
@@ -155,8 +330,8 @@
       </form>
       <div class="calc-result" id="calc-result" role="status" aria-live="polite">
         <dl>
-          <div><dt>אצלנו</dt><dd><span id="calc-ours">936</span> ₪ לחודש</dd></div>
-          <div><dt>היום</dt><dd><span id="calc-now">2,400</span> ₪ לחודש</dd></div>
+          <div class="calc-row calc-row-ours"><dt>אצלנו</dt><dd><span class="calc-figure"><span id="calc-ours">936</span> ₪ לחודש</span><span class="calc-bar" id="calc-bar-ours"></span></dd></div>
+          <div class="calc-row calc-row-now"><dt>היום</dt><dd><span class="calc-figure"><span id="calc-now">2,400</span> ₪ לחודש</span><span class="calc-bar" id="calc-bar-now"></span></dd></div>
         </dl>
         <p class="saving" id="calc-saving">חיסכון של 1,464 ₪ לחודש, 17,568 ₪ בשנה.</p>
         <p class="hint" id="calc-note">39 ₪ לדירה לחודש כולל מע"מ, ולא פחות מ-590 ₪ לבניין. החודש הראשון חינם, והוא לא נכלל בחישוב.</p>
@@ -182,15 +357,16 @@
   </div>
 </section>
 
-<section aria-labelledby="join-title">
+<section id="join" aria-labelledby="join-title">
   <div class="wrap">
+    <p class="eyebrow">ההצטרפות</p>
     <h2 id="join-title">איך מצטרפים</h2>
     <ol class="steps five">
-      <li><h3>משאירים פרטים</h3><p>ומקבלים מיד הצעת מחיר לפי מספר הדירות.</p></li>
-      <li><h3>שיחה עם הוועד</h3><p>רבע שעה, כולל הדגמה חיה של המערכת.</p></li>
-      <li><h3>אסיפת דיירים</h3><p>בעלי הדירות מחליטים. אנחנו מכינים הזמנה, טופס ייפוי כוח ונוסח החלטה.</p></li>
-      <li><h3>הסכם וחשבון בנק</h3><p>הוועד חותם על ההסכם ופותח חשבון על שם הבניין, אם עוד אין.</p></li>
-      <li><h3>מתחילים</h3><p>כל דייר מקבל הודעת היכרות, והחודש הראשון עלינו.</p></li>
+      <li class="mk-rise"><h3>משאירים פרטים</h3><p>ומקבלים מיד הצעת מחיר לפי מספר הדירות.</p></li>
+      <li class="mk-rise"><h3>שיחה עם הוועד</h3><p>רבע שעה, כולל הדגמה חיה של המערכת.</p></li>
+      <li class="mk-rise"><h3>אסיפת דיירים</h3><p>בעלי הדירות מחליטים. אנחנו מכינים הזמנה, טופס ייפוי כוח ונוסח החלטה.</p></li>
+      <li class="mk-rise"><h3>הסכם וחשבון בנק</h3><p>הוועד חותם על ההסכם ופותח חשבון על שם הבניין, אם עוד אין.</p></li>
+      <li class="mk-rise"><h3>מתחילים</h3><p>כל דייר מקבל הודעת היכרות, והחודש הראשון עלינו.</p></li>
     </ol>
     <p class="fine">חבר ועד אחד שנבחר באסיפה מספיק. בלי החלטה של אסיפת בעלי הדירות אנחנו לא מצרפים בניין.</p>
   </div>
@@ -233,7 +409,7 @@
 <section id="lead" aria-labelledby="lead-title">
   <div class="wrap narrow">
     <h2 id="lead-title">קבלו הצעת מחיר לבניין שלכם</h2>
-    <p>ממלאים כמה פרטים ומקבלים מיד הצעת מחיר להורדה. אחר כך נתקשר לתאם שיחה קצרה עם הוועד.</p>
+    <p class="section-lede">ממלאים כמה פרטים ומקבלים מיד הצעת מחיר להורדה. אחר כך נתקשר לתאם שיחה קצרה עם הוועד.</p>
     <form id="lead-form" class="lead-form" method="post" action="/leads" novalidate>
       <div class="field">
         <label for="lead-name">שם מלא</label>
@@ -270,7 +446,7 @@
         </select>
         <p class="error" id="err-current_manager" hidden></p>
       </div>
-      <div class="field">
+      <div class="field wide">
         <label for="lead-fee">כמה משלמים היום על ניהול, לדירה לחודש? (₪, לא חובה)</label>
         <input id="lead-fee" name="current_fee" type="number" inputmode="decimal" min="0" max="2000" step="1" aria-describedby="lead-fee-hint">
         <p id="lead-fee-hint" class="hint">הכוונה לתשלום לחברת הניהול, לא לדמי הוועד כולם. ועד מתנדב? כתבו 0.</p>
@@ -290,6 +466,7 @@
       <p class="error" id="err-form" role="alert" hidden></p>
     </form>
     <div id="lead-done" class="done" role="status" aria-live="polite" tabindex="-1" hidden>
+      <p class="done-mark"><svg class="mk-icon" aria-hidden="true" focusable="false"><use href="#mk-i-check"></use></svg></p>
       <h3>תודה, הפרטים התקבלו</h3>
       <p>דמי הניהול לבניין של <span id="done-units"></span> דירות: <strong><span id="done-fee"></span> לחודש, כולל מע"מ</strong>. החודש הראשון חינם.</p>
       <p><a class="btn" id="done-quote" href="#lead">להורדת הצעת המחיר (PDF)</a></p>
@@ -302,7 +479,8 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p><strong>ועדי</strong> · שירותי ניהול לבתים משותפים · [שם החברה המלא בע"מ], ח.פ. [מספר ח.פ.]</p>
+    <p class="foot-brand"><svg class="mk-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="mk-mark-body" fill-rule="evenodd" d="M12.5 3h7A5.5 5.5 0 0 1 25 8.5V27a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8.5A5.5 5.5 0 0 1 12.5 3zM18 7.5h2.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM11.5 14H14a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1V15a1 1 0 0 1 1-1zM18 20.5h2.5a1 1 0 0 1 1 1V24a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1z"></path><rect class="mk-mark-lit" x="10.5" y="7.5" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="17" y="14" width="4.5" height="4.5" rx="1"></rect><rect class="mk-mark-lit" x="10.5" y="20.5" width="4.5" height="4.5" rx="1"></rect></svg><strong>ועדי</strong></p>
+    <p>שירותי ניהול לבתים משותפים · [שם החברה המלא בע"מ], ח.פ. [מספר ח.פ.]</p>
     <p>טלפון: [טלפון החברה] · דוא"ל: [דוא"ל החברה] · <a href="privacy.html">הודעת פרטיות</a></p>
     <p class="fine">המחירים כוללים מע"מ. תנאי השירות המחייבים הם אלה שבהסכם הניהול שנחתם עם נציגות הבניין.</p>
   </div>

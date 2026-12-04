@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="סמל המותג: חזית בניין עם חלונות מוארים">
+  <path fill="currentColor" fill-rule="evenodd" d="M12.5 3h7A5.5 5.5 0 0 1 25 8.5V27a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8.5A5.5 5.5 0 0 1 12.5 3zM18 7.5h2.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM11.5 14H14a1 1 0 0 1 1 1v2.5a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1V15a1 1 0 0 1 1-1zM18 20.5h2.5a1 1 0 0 1 1 1V24a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-2.5a1 1 0 0 1 1-1z"/>
+  <rect x="10.5" y="7.5" width="4.5" height="4.5" rx="1" fill="#0071e3"/>
+  <rect x="17" y="14" width="4.5" height="4.5" rx="1" fill="#0071e3"/>
+  <rect x="10.5" y="20.5" width="4.5" height="4.5" rx="1" fill="#0071e3"/>
+</svg>

@@ -221,6 +221,11 @@ def _hours_text(hours: float | None) -> str:
     return f"{hours / 24:.1f} ימים"
 
 
+def _figure(agorot: int) -> str:
+    """An amount as a key figure: the number large, the shekel sign small."""
+    return documents.figure_amount(ils(agorot))
+
+
 def monthly_report_html(data: dict, audience: str) -> str:
     """audience: "committee" (debt per unit, confidential) or "residents" (debt as a total;
     nothing in it names a unit or a person)."""
@@ -231,7 +236,13 @@ def monthly_report_html(data: dict, audience: str) -> str:
              f"הדוח הופק ביום {format_date(local_today())}. "
              + ("גרסת הנציגות." if committee else "גרסה לבעלי הדירות.") + "</p>"]
     if committee:
-        parts.append(f"<p><strong>{CONFIDENTIAL}</strong></p>")
+        parts.append(f'<p><strong class="doc-tag">{CONFIDENTIAL}</strong></p>')
+    collection = data["collection"]
+    parts.append(documents.figures_html([
+        ("יתרת הבנק בסוף החודש", _figure(data["bank_closing_agorot"]), format_date(data["end"])),
+        ("הכנסות החודש", _figure(data["income_agorot"]), f"{data['payments_count']} תשלומים"),
+        ("הוצאות החודש", _figure(data["expenses_agorot"]), f"{len(data['expenses'])} הוצאות"),
+        ("אחוז הגבייה", escape(collection["rate_text"]), f"חיובי {period_he}")]))
 
     parts.append("<h2>חשבון הבנק של הבניין</h2>")
     parts.append(_table(["", "סכום (₪)"], [
@@ -262,12 +273,16 @@ def monthly_report_html(data: dict, audience: str) -> str:
                      + (" של חבר נציגות." if committee else " של בעל דירה בבניין.") + "</p>")
     else:
         parts.append("<p>לא שולמו הוצאות בחודש הזה.</p>")
+    parts.append(documents.bars_html([("הכנסות", data["income_agorot"], f"{ils(data['income_agorot'])} ₪"),
+                                      ("הוצאות", data["expenses_agorot"], f"{ils(data['expenses_agorot'])} ₪")]))
     parts.append(f"<p><strong>עודף (גירעון) החודש: {ils(data['net_agorot'])} ₪</strong></p>")
 
-    collection = data["collection"]
     parts.append("<h2>גבייה</h2>")
     parts.append(f"<p>אחוז הגבייה של חיובי {period_he}: <strong>{collection['rate_text']}</strong> "
                  f"({ils(collection['collected_agorot'])} ₪ מתוך {ils(collection['charged_agorot'])} ₪).</p>")
+    if collection["charged_agorot"] > 0:
+        parts.append(documents.bars_html([("נגבה", collection["collected_agorot"], collection["rate_text"])],
+                                         scale=collection["charged_agorot"], track=True))
     parts.append("<h2>חוב כולל</h2>")
     parts.append(f"<p>סך החובות שמועד תשלומם עבר, נכון ליום {format_date(data['debt_as_of'])}: "
                  f"<strong>{ils(data['total_debt_agorot'])} ₪</strong>.</p>")
@@ -534,7 +549,11 @@ def _span_html(db: Session, building: Building, start: date, end: date, *, with_
     never names a unit or a person: it goes to every apartment owner."""
     totals = ledger.ledger_totals(db, building.id, start, end)
     entries = ledger.ledger_entries(db, building.id, start, end)
-    parts: list[str] = []
+    parts: list[str] = [documents.figures_html([
+        ("הכנסות בתקופה", _figure(totals.income_agorot), ""),
+        ("הוצאות בתקופה", _figure(totals.expenses_agorot), ""),
+        ("עודף (גירעון) לתקופה", _figure(totals.net_agorot), ""),
+        ("יתרת הבנק בסוף התקופה", _figure(ledger.reconcile(db, building.id, end).bank_balance_agorot), format_date(end))])]
 
     parts.append(f"<h2>{SECTION_16_HEADINGS[1]}</h2>")
     rows = [[INCOME_TYPE_HE.get(kind, kind), ils(amount)] for kind, amount in sorted(totals.income_by_type.items())]
@@ -578,10 +597,13 @@ def _span_html(db: Session, building: Building, start: date, end: date, *, with_
         for entry in entries:
             bucket = months.setdefault(period_of(entry.date), [0, 0])
             bucket[0 if entry.kind == "income" else 1] += entry.amount_agorot
+        parts.append(documents.columns_html([(format_period(p), i, x) for p, (i, x) in sorted(months.items())],
+                                            "הכנסות", "הוצאות"))
         parts.append(_table(["חודש", "הכנסות (₪)", "הוצאות (₪)", "עודף (גירעון) (₪)"], [
             [format_period(p), ils(i), ils(x), ils(i - x)] for p, (i, x) in sorted(months.items())]))
     parts.append(f"<p>הפנקס מנוהל באופן שוטף, על בסיס מזומן, וכולל {len(entries)} רישומים בתקופה. "
-                 "הפנקס המלא, שורה אחר שורה, מובא לאישור האסיפה הכללית ועומד לעיון בעלי הדירות.</p>")
+                 'הפנקס המלא, שורה אחר שורה, <span class="doc-keep">מובא לאישור האסיפה הכללית</span> '
+                 "ועומד לעיון בעלי הדירות.</p>")
 
     rec_open = ledger.reconcile(db, building.id, start - timedelta(days=1))
     rec_close = ledger.reconcile(db, building.id, end)

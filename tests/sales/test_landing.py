@@ -19,9 +19,11 @@ from tests.sales.conftest import LANDING
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 BLOCK = {"address", "article", "aside", "blockquote", "details", "div", "dl", "fieldset", "figure", "footer", "form",
          "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul"}
-KNOWN = VOID | BLOCK | {"a", "body", "button", "dd", "dt", "figcaption", "head", "html", "label", "li", "noscript",
-                        "option", "script", "select", "small", "span", "strong", "summary", "tbody", "td", "th",
-                        "thead", "title", "tr", "em"}
+# inline SVG drawings (design/marketing): the brand mark, the building of the hero, the line icons
+SVG = {"svg", "g", "path", "rect", "circle", "ellipse", "symbol", "use"}
+KNOWN = VOID | BLOCK | SVG | {"a", "body", "button", "dd", "dt", "figcaption", "head", "html", "label", "li", "noscript",
+                              "option", "script", "select", "small", "span", "strong", "summary", "tbody", "td", "th",
+                              "thead", "title", "tr", "em"}
 PAGES = ["index.html", "privacy.html"]
 
 
@@ -129,8 +131,10 @@ def test_no_external_dependency_and_nothing_inline(name):
             assert attribute not in attrs or tag == "script", f"{attribute} on <{tag}>"
         if tag == "script":
             assert attrs.get("src") == "app.js"
-        if tag == "link":
-            assert attrs.get("rel") == "stylesheet" and attrs.get("href") == "style.css"
+        if tag == "link":       # the stylesheet, and the page's own icon (a local SVG file of the landing folder)
+            assert (attrs.get("rel"), attrs.get("href")) in {("stylesheet", "style.css"), ("icon", "favicon.svg")}
+        if tag == "use":        # icons come from the sprite inside the page, never from another file
+            assert (attrs.get("href") or "").startswith("#") and "xlink:href" not in attrs
         if tag == "form":
             assert not re.match(r"^(https?:)?//", attrs.get("action") or "")
     assert "style" not in [tag for tag, _ in page.elements]

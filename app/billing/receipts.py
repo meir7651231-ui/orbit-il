@@ -63,16 +63,18 @@ def render_receipt_pdf(db: Session, receipt: Receipt) -> bytes:
     brand = escape(get_settings().BRAND_NAME)
     reference = payment.provider_payment_id or ""
     body = f"""
-    <p><strong>נציגות הבית המשותף {escape(building.name)}</strong><br>{escape(building.address)}, {escape(building.city)}</p>
     <h1>קבלה מספר {receipt.number}</h1>
     <p>תאריך התשלום: {format_date(payment.received_at)}</p>
-    <p>התקבל מאת: {escape(payer.full_name) if payer else ''}<br>
-    עבור דירה {escape(unit.number) if unit else ''}, {escape(building.address)}</p>
+    <div class="doc-parties">
+      <div class="doc-party"><p><strong>נציגות הבית המשותף {escape(building.name)}</strong><br>{escape(building.address)}, {escape(building.city)}</p></div>
+      <div class="doc-party"><p>התקבל מאת: {escape(payer.full_name) if payer else ''}<br>
+      עבור דירה {escape(unit.number) if unit else ''}, {escape(building.address)}</p></div>
+    </div>
     {common.html_table(["עבור", "חודש", "סכום (₪)"], _allocation_lines(db, payment))}
-    <p><strong>סך הכול התקבל: {ils(payment.amount_agorot)} ₪</strong></p>
+    <div class="doc-amount"><p><strong>סך הכול התקבל: {ils(payment.amount_agorot)} ₪</strong></p></div>
     <p>אמצעי התשלום: {escape(common.METHOD_HE.get(payment.method.value, payment.method.value))}
     {('<br>אסמכתה: ' + escape(reference)) if reference else ''}</p>
-    <p style="font-size:9pt">הקבלה הופקה בשם הנציגות בידי {brand}, נותנת שירותי הניהול לבניין. המסמך אינו חשבונית מס.</p>
+    <p class="doc-note">הקבלה הופקה בשם הנציגות בידי {brand}, נותנת שירותי הניהול לבניין. המסמך אינו חשבונית מס.</p>
     """
     return documents.html_to_pdf(body, title=f"קבלה מספר {receipt.number}")
 
