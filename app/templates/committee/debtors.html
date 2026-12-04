@@ -1,82 +1,130 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>חייבים</h1><p>סך החוב בפיגור: {{ ui.money(total) }} · {{ cases|length|count_he("תיק פתוח אחד", "תיקים פתוחים") }}</p></div></div>
-<p class="confidential">חסוי: שמות החייבים ופירוט החוב מיועדים לחברי הנציגות בלבד. אין לפרסם אותם לדיירים, בקבוצות או בלוח המודעות. הצפייה בדף נרשמת ביומן.</p>
+{% set ladder = [('reminder1', 10), ('reminder2', 20), ('notice', 30), ('personal', 45), ('warning_letter', 60), ('claim_ready', 74)] %}
+{% set order = ladder|map('first')|list %}
+<div class="cm cm-debtors">
+<div class="cm-head"><div class="cm-head-main"><h1>חייבים</h1><p>סך החוב בפיגור: {{ ui.money(total) }} · {{ cases|length|count_he("תיק פתוח אחד", "תיקים פתוחים") }}</p></div></div>
+{{ cm.confidential('חסוי: שמות החייבים ופירוט החוב מיועדים לחברי הנציגות בלבד. אין לפרסם אותם לדיירים, בקבוצות או בלוח המודעות. הצפייה בדף נרשמת ביומן.') }}
+
+{% set waiting = cases|selectattr('pending_letter')|list|length %}
+<section class="cm-hero" aria-label="תמונת מצב">
+  <div class="cm-hero-grid">
+    <div><span class="cm-eyebrow">סך החוב בפיגור</span>
+      <span class="cm-figure{% if total %} bad{% endif %}">{{ cm.fig(total) }}</span></div>
+    <ul class="cm-kpis">
+      <li class="cm-kpi"><b>{{ cases|length }}</b><span>תיקים בטיפול</span></li>
+      <li class="cm-kpi{% if waiting %} warn{% endif %}"><b>{{ waiting }}</b><span>ממתינים לאישור שלך</span></li>
+      <li class="cm-kpi"><b>{{ others|length }}</b><span>בפיגור, לפני טיפול</span></li>
+    </ul>
+  </div>
+</section>
 
 {% for c in cases %}
+{% set stage = c.case.stage.value %}
+{% set at = order.index(stage) if stage in order else -1 %}
 <section class="card" aria-labelledby="case-{{ c.case.id }}">
-  <div class="card-head">
-    <h2 id="case-{{ c.case.id }}"><a href="{{ base }}/units/{{ c.unit.id }}">דירה {{ c.unit.number }}</a> · {{ ui.money(c.overdue) }}</h2>
-    <span>{{ ui.chip('warn', c.case.stage|debt_stage) }} <span class="muted">יום {{ c.days }} לפיגור</span></span>
+  <div class="cm-case-head">
+    <div>
+      <h2 id="case-{{ c.case.id }}"><a href="{{ base }}/units/{{ c.unit.id }}">דירה {{ c.unit.number }}</a> · {{ ui.money(c.overdue) }}</h2>
+      <span class="cm-chips">{{ ui.chip('info' if c.plan else 'warn', c.case.stage|debt_stage) }}{% if c.plan %} {{ ui.chip('info', 'מוקפא: הסדר תשלומים') }}{% endif %}</span>
+    </div>
+    <span class="cm-days"><span class="muted sr-only">יום {{ c.days }} לפיגור</span><span aria-hidden="true">יום</span><b aria-hidden="true">{{ c.days }}</b><span aria-hidden="true">לפיגור</span></span>
   </div>
-  <dl class="facts">
-    <dt>בעלים</dt><dd>{% for p in c.people if p.role == 'owner' %}{{ p.name }} <span class="num">{{ p.phone|phone }}</span>{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</dd>
-    {% if c.people|selectattr('role', 'equalto', 'tenant')|list %}<dt>שוכר/ת</dt><dd>{% for p in c.people if p.role == 'tenant' %}{{ p.name }}{% if p.is_payer %} (משלם/ת){% endif %} <span class="num">{{ p.phone|phone }}</span>{% endfor %}</dd>{% endif %}
-    <dt>הפעולה הבאה</dt><dd>{% if c.plan %}מוקפא: הסדר תשלומים פעיל{% elif c.pending_letter %}אישור מכתב ההתראה בידי חבר נציגות{% else %}{{ c.case.stage|debt_next }}{% if c.case.stage_due_at %} · לא לפני {{ c.case.stage_due_at|d }}{% endif %}{% endif %}</dd>
-  </dl>
+
+  <ol class="cm-ladder{% if c.plan %} frozen{% endif %}" aria-label="סולם הטיפול בחוב">
+    {% for key, day in ladder %}
+    <li class="{{ 'done' if loop.index0 < at else ('now' if loop.index0 == at else '') }}"{% if loop.index0 == at %} aria-current="step"{% endif %}>
+      <i>{% if loop.index0 < at %}{{ cm.icon('check') }}{% endif %}</i><span>{{ key|debt_stage }}<small> · יום {{ day }}</small></span></li>
+    {% endfor %}
+  </ol>
+
+  <div class="cm-next">
+    <span class="cm-bubble {{ 'info' if c.plan else ('warn' if c.pending_letter else '') }}">{{ cm.icon('pause' if c.plan else ('mail' if c.pending_letter else 'clock')) }}</span>
+    <span class="cm-eyebrow">הפעולה הבאה</span>
+    <b>{% if c.plan %}מוקפא: הסדר תשלומים פעיל{% elif c.pending_letter %}אישור מכתב ההתראה בידי חבר נציגות{% else %}{{ c.case.stage|debt_next }}{% if c.case.stage_due_at %} · לא לפני {{ c.case.stage_due_at|d }}{% endif %}{% endif %}</b>
+  </div>
+
+  <ul class="cm-contacts">
+    {% for p in c.people if p.role == 'owner' %}<li>{{ cm.avatar(p.name) }}<span><small>בעלים</small>{{ p.name }} {% if p.phone %}<span class="cm-tel"><span class="num">{{ p.phone|phone }}</span></span>{% endif %}</span></li>{% else %}<li><span><small>בעלים</small>—</span></li>{% endfor %}
+    {% for p in c.people if p.role == 'tenant' %}<li>{{ cm.avatar(p.name) }}<span><small>שוכר/ת</small>{{ p.name }}{% if p.is_payer %} (משלם/ת){% endif %} {% if p.phone %}<span class="cm-tel"><span class="num">{{ p.phone|phone }}</span></span>{% endif %}</span></li>{% endfor %}
+  </ul>
 
   {% if c.pending_letter %}
-  <div class="notice warn"><strong>מכתב התראה לפני תביעה ממתין לאישור.</strong>
-    המכתב ממוען לבעל הדירה, נותן 14 יום לתשלום, ולא יישלח בלי אישור של חבר נציגות.
-    {% if c.pending_letter.document_file_path %}<a href="{{ base }}/debtors/actions/{{ c.pending_letter.id }}/document">קריאת טיוטת המכתב</a>{% endif %}
-    {% if c.block %}{{ ui.unavailable(c.block) }}{% else %}
-    <form method="post" action="{{ base }}/debtors/letters/{{ c.pending_letter.id }}/approve">{{ ui.csrf() }}
-      <button class="btn" type="submit">קראתי, לאשר ולשלוח את המכתב</button></form>{% endif %}
+  <div class="cm-approve" role="group" aria-labelledby="let-{{ c.case.id }}">
+    <div class="cm-approve-h"><span class="cm-bubble">{{ cm.icon('mail') }}</span>
+      <div><h3 id="let-{{ c.case.id }}"><strong>מכתב התראה לפני תביעה ממתין לאישור.</strong></h3>
+        <p>המכתב ממוען לבעל הדירה, נותן 14 יום לתשלום, ולא יישלח בלי אישור של חבר נציגות.</p></div></div>
+    <ol>
+      <li><div><span class="cm-eyebrow">קוראים את המכתב</span>
+        {% if c.pending_letter.document_file_path %}<a class="cm-tap" href="{{ base }}/debtors/actions/{{ c.pending_letter.id }}/document">{{ cm.icon('doc') }}קריאת טיוטת המכתב</a>{% else %}<span class="muted">הטיוטה עוד לא הופקה.</span>{% endif %}</div></li>
+      <li><div><span class="cm-eyebrow">מאשרים, והמכתב נשלח לבעל הדירה</span>
+        {% if c.block %}{{ cm.unavailable(c.block) }}{% else %}
+        <form method="post" action="{{ base }}/debtors/letters/{{ c.pending_letter.id }}/approve">{{ ui.csrf() }}
+          <button class="btn big cm-wide-sm" type="submit">{{ cm.icon('send') }}קראתי, לאשר ולשלוח את המכתב</button></form>
+        <p class="cm-default">אחרי האישור אי אפשר להחזיר את המכתב.</p>{% endif %}</div></li>
+    </ol>
   </div>
   {% endif %}
 
   {% if c.plan %}
-  <div class="notice info"><strong>הסדר תשלומים {{ c.plan.status|plan_status }}.</strong>
-    אושר בידי {{ c.names.get(c.plan.approved_by_person_id, 'חבר נציגות') }}.
-    {% for i in c.plan.installments_json %}<span class="nowrap">{{ i.due_date|d }}: <span class="num">{{ i.amount_agorot|ils }} ₪</span></span>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  <div class="cm-plan"><h3><strong>הסדר תשלומים {{ c.plan.status|plan_status }}.</strong></h3>
+    <p>אושר בידי {{ c.names.get(c.plan.approved_by_person_id, 'חבר נציגות') }}.</p>
+    <ul>{% for i in c.plan.installments_json %}<li><span class="nowrap">{{ i.due_date|d }}: <b><span class="num">{{ i.amount_agorot|ils }} ₪</span></b></span></li>{% endfor %}</ul></div>
   {% endif %}
 
-  <details class="more"><summary>היסטוריית הפעולות ({{ c.actions|length }})</summary><div class="body">
-    <ol class="timeline">
+  <div class="cm-actions-list">
+  <details class="more quiet"><summary>היסטוריית הפעולות ({{ c.actions|length }})</summary><div class="body">
+    <ol class="cm-tl">
       {% for a in c.actions %}
-      <li><time>{{ a.at|dt }}</time>{{ a.stage|debt_stage }}
+      <li><span class="cm-tl-d">{{ cm.icon('mail' if a.document_file_path else 'chat') }}</span>
+        <div class="cm-tl-b"><b>{{ a.stage|debt_stage }}</b><time>{{ a.at|dt }}</time>
         {% if a.approved_by_person_id %}<span class="who-did">· אושר בידי {{ c.names.get(a.approved_by_person_id, '') }}</span>{% endif %}
-        {% if a.document_file_path %}· <a href="{{ base }}/debtors/actions/{{ a.id }}/document">המסמך</a>{% endif %}</li>
-      {% else %}<li>עוד לא בוצעו פעולות.</li>{% endfor %}
+        {% if a.document_file_path %}· <a href="{{ base }}/debtors/actions/{{ a.id }}/document">המסמך</a>{% endif %}</div></li>
+      {% else %}<li><span class="cm-tl-d">{{ cm.icon('clock') }}</span><div class="cm-tl-b">עוד לא בוצעו פעולות.</div></li>{% endfor %}
     </ol>
     {% if c.contacts %}<h3>שיחות אישיות</h3><ul class="items">{% for row in c.contacts %}<li><span class="muted">{{ row.at|dt }}</span> {{ (row.after_json or {}).get('note', '') }}</li>{% endfor %}</ul>{% endif %}
   </div></details>
 
   <details class="more"><summary>רישום שיחה אישית</summary><div class="body">
     <form method="post" action="{{ base }}/debtors/{{ c.case.id }}/contact">{{ ui.csrf() }}
-      <div class="field"><label for="note-{{ c.case.id }}">מה סוכם בשיחה</label><textarea id="note-{{ c.case.id }}" name="note" required></textarea></div>
+      <div class="field" data-err="צריך לכתוב בקצרה מה סוכם."><label for="note-{{ c.case.id }}">מה סוכם בשיחה</label><textarea id="note-{{ c.case.id }}" name="note" required></textarea></div>
       <div class="field"><label for="ch-{{ c.case.id }}">איך</label><select id="ch-{{ c.case.id }}" name="channel"><option value="phone">טלפון</option><option value="meeting">פגישה</option><option value="whatsapp">וואטסאפ</option></select></div>
       <button class="btn secondary" type="submit">שמירה בתיק</button></form></div></details>
 
   {% if not c.plan %}
   <details class="more"><summary>הסדר תשלומים</summary><div class="body">
     <p class="muted">הסדר מחלק את החוב שבפיגור ({{ ui.money(c.overdue) }}) לתשלומים חודשיים שווים ומקפיא את הטיפול כל עוד הוא מקוים. הדירה ממשיכה לשלם גם את התשלום החודשי השוטף.</p>
-    {% if c.block %}{{ ui.unavailable(c.block) }}{% else %}
+    {% if c.block %}{{ cm.unavailable(c.block) }}{% else %}
     <form method="post" action="{{ base }}/debtors/{{ c.case.id }}/plan">{{ ui.csrf() }}
       <div class="fields">
-        <div class="field"><label for="n-{{ c.case.id }}">מספר התשלומים</label><input id="n-{{ c.case.id }}" name="installments" type="number" min="1" max="24" value="3" required></div>
-        <div class="field"><label for="f-{{ c.case.id }}">מועד התשלום הראשון</label><input id="f-{{ c.case.id }}" name="first_date" type="date" value="{{ first_instalment }}" min="{{ today.isoformat() }}" required></div>
+        <div class="field" data-err="בין תשלום אחד ל-24 תשלומים."><label for="n-{{ c.case.id }}">מספר התשלומים <span class="hint">בין 1 ל-24; ברירת המחדל 3</span></label><input id="n-{{ c.case.id }}" name="installments" type="number" min="1" max="24" value="3" required></div>
+        <div class="field" data-err="התאריך צריך להיות מהיום והלאה."><label for="f-{{ c.case.id }}">מועד התשלום הראשון <span class="hint">ברירת המחדל: בעוד שבוע</span></label><input id="f-{{ c.case.id }}" name="first_date" type="date" value="{{ first_instalment }}" min="{{ today.isoformat() }}" required></div>
       </div>
       <button class="btn" type="submit">אישור ההסדר</button></form>{% endif %}
   </div></details>
   {% endif %}
+  </div>
 
   {% if c.case.stage.value in ('warning_letter', 'claim_ready') %}
-  <form method="post" action="{{ base }}/debtors/{{ c.case.id }}/claim-file">{{ ui.csrf() }}
-    <button class="btn secondary" type="submit">הורדת תיק המסמכים לתביעה (ZIP)</button></form>
-  <p class="muted">ההחלטה אם להגיש תביעה למפקח על רישום המקרקעין היא של הנציגות בלבד.</p>
+  <div class="cm-claim">
+    <form method="post" action="{{ base }}/debtors/{{ c.case.id }}/claim-file">{{ ui.csrf() }}
+      <button class="btn secondary" type="submit">{{ cm.icon('archive') }}הורדת תיק המסמכים לתביעה (ZIP)</button></form>
+    <p class="muted">ההחלטה אם להגיש תביעה למפקח על רישום המקרקעין היא של הנציגות בלבד.</p>
+  </div>
   {% endif %}
 </section>
 {% else %}
-<div class="card"><p class="empty">אין תיקי חוב פתוחים.</p></div>
+<div class="card">{{ cm.empty('check-circle', 'אין תיקי חוב פתוחים.', 'תיק נפתח לבד ביום העשירי לפיגור, עם התזכורת הראשונה.') }}</div>
 {% endfor %}
 
 {% if others %}
 <section class="card" aria-labelledby="others-h">
   <h2 id="others-h">דירות בפיגור שעוד לא נפתח להן טיפול</h2>
   <p class="muted">הטיפול נפתח אוטומטית ביום ה-10 לפיגור, עם התזכורת הראשונה.</p>
-  <ul class="items">{% for o in others %}<li class="row"><a href="{{ base }}/units/{{ o.unit.id }}">דירה {{ o.unit.number }}</a>{{ ui.money(o.overdue) }}</li>{% endfor %}</ul>
+  <ul class="cm-list">{% for o in others %}<li><a class="cm-row" href="{{ base }}/units/{{ o.unit.id }}"><span class="cm-bubble sm">{{ cm.icon('door') }}</span><span class="cm-row-b"><span class="cm-row-t">דירה {{ o.unit.number }}</span></span><span class="cm-row-e">{{ ui.money(o.overdue) }}</span></a></li>{% endfor %}</ul>
 </section>
 {% endif %}
+</div>
 {% endblock %}

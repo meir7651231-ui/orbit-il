@@ -1,39 +1,47 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head">
-  <div><h1>עריכת דירה {{ unit.number }}</h1><p><a href="{{ base }}/setup/units">כל הדירות</a> · <a href="{{ base }}/units/{{ unit.id }}">הכרטסת של הדירה</a></p></div>
-  <span>{% if unit.active %}{{ ui.chip('good', 'בשימוש') }}{% else %}{{ ui.chip('plain', 'לא בשימוש') }}{% endif %}</span>
+<div class="cm cm-setup">
+<div class="cm-head">
+  <div class="cm-head-main"><div class="cm-crumbs">{{ cm.crumb(base ~ '/setup/units', 'כל הדירות') }}<a class="cm-crumb" href="{{ base }}/units/{{ unit.id }}">{{ cm.icon('receipt') }}<span>הכרטסת של הדירה</span></a></div>
+    <h1>עריכת דירה {{ unit.number }}</h1></div>
+  <div class="cm-head-side">{% if unit.active %}{{ ui.chip('good', 'בשימוש') }}{% else %}{{ ui.chip('plain', 'לא בשימוש') }}{% endif %}</div>
 </div>
 {% if not unit.active %}<div class="notice lock" role="status"><strong>הדירה אינה בשימוש.</strong> לא נוצרים לה חיובים חדשים. הכרטסת וההיסטוריה שלה שמורות.</div>{% endif %}
 
 <section class="card" aria-labelledby="pp-h">
   <div class="card-head"><h2 id="pp-h">מי בדירה</h2>
     <span class="muted">יתרת הדירה: {{ ui.balance(balance) }}</span></div>
-  <ul class="items">
+  {% if people %}
+  <ul class="cm-list">
     {% for p in people %}
     <li>
-      <div class="row"><span class="grow"><strong>{{ p.person.full_name }}</strong> <span class="muted">{{ p.link.role|unit_role }}{% if p.link.from_date %}, מ-{{ p.link.from_date|d }}{% endif %}{% if p.link.to_date %}, עד {{ p.link.to_date|d }}{% endif %}</span>
-        {% if p.link.is_payer %}{{ ui.chip('info', 'משלם/ת') }}{% endif %}{% if p.person.comms_level.value == 'essential_only' %} {{ ui.chip('plain', 'הודעות חובה בלבד') }}{% endif %}
-        <br><span class="num">{{ p.person.phone_e164|phone }}</span></span>
-        <span class="actions"><a class="btn secondary small" href="{{ base }}/setup/people/{{ p.person.id }}">{{ 'פרטים' if p.lock else 'עריכת פרטים' }}</a></span></div>
-      <details class="sub"><summary>{{ 'עזב/ה את הדירה' if p.link.role.value == 'tenant' else 'כבר אינו/ה בעלים' }}</summary>
-        <form class="inline" method="post" action="{{ base }}/setup/units/{{ unit.id }}/people/{{ p.link.id }}/end">{{ ui.csrf() }}
-          <div class="field"><label for="end-{{ p.link.id }}">היום האחרון בדירה <span class="hint">עד סוף היום הזה האדם עדיין מזוהה כדייר הדירה</span></label>
-            <input id="end-{{ p.link.id }}" name="last_day" type="date" value="{{ yesterday.isoformat() }}" max="{{ today.isoformat() }}" required></div>
-          <button class="btn danger small" type="submit">סיום הרישום בדירה</button></form>
-        <p class="muted">הרישום נשאר בהיסטוריית הדירה. חוב פתוח נשאר על הדירה ואינו עובר עם האדם.</p></details>
+      <div class="cm-row">{{ cm.avatar(p.person.full_name, 'accent' if p.link.is_payer else '') }}
+        <span class="cm-row-b grow"><strong class="cm-row-t">{{ p.person.full_name }}</strong> <span class="cm-row-s muted">{{ p.link.role|unit_role }}{% if p.link.from_date %}, מ-{{ p.link.from_date|d }}{% endif %}{% if p.link.to_date %}, עד {{ p.link.to_date|d }}{% endif %}</span>
+        <span class="cm-row-s">{% if p.link.is_payer %}{{ ui.chip('info', 'משלם/ת') }}{% endif %}{% if p.person.comms_level.value == 'essential_only' %} {{ ui.chip('plain', 'הודעות חובה בלבד') }}{% endif %}
+        <span class="num">{{ p.person.phone_e164|phone }}</span></span></span>
+        <span class="cm-row-e actions"><a class="btn secondary small" href="{{ base }}/setup/people/{{ p.person.id }}">{{ 'פרטים' if p.lock else 'עריכת פרטים' }}</a></span>
+        <details class="cm-inline cm-danger"><summary>{{ 'עזב/ה את הדירה' if p.link.role.value == 'tenant' else 'כבר אינו/ה בעלים' }}</summary>
+          <div><form class="inline" method="post" action="{{ base }}/setup/units/{{ unit.id }}/people/{{ p.link.id }}/end">{{ ui.csrf() }}
+            <div class="field" data-err="צריך לבחור תאריך, עד היום."><label for="end-{{ p.link.id }}">היום האחרון בדירה <span class="hint">עד סוף היום הזה האדם עדיין מזוהה כדייר הדירה. ברירת המחדל: אתמול</span></label>
+              <input id="end-{{ p.link.id }}" name="last_day" type="date" value="{{ yesterday.isoformat() }}" max="{{ today.isoformat() }}" required></div>
+            <button class="btn danger small" type="submit">סיום הרישום בדירה</button></form>
+          <p class="muted cm-after">הרישום נשאר בהיסטוריית הדירה. חוב פתוח נשאר על הדירה ואינו עובר עם האדם.</p></div></details>
+      </div>
     </li>
-    {% else %}<li class="empty">לא רשומים אנשים לדירה.</li>{% endfor %}
+    {% endfor %}
   </ul>
+  {% else %}{{ cm.empty('users', 'לא רשומים אנשים לדירה.', 'מוסיפים בעלים או שוכר בטופס שלמטה.') }}{% endif %}
   {% if people|length > 1 %}
-  <form class="inline" method="post" action="{{ base }}/setup/units/{{ unit.id }}/payer">{{ ui.csrf() }}
+  <form class="inline cm-after" method="post" action="{{ base }}/setup/units/{{ unit.id }}/payer">{{ ui.csrf() }}
     <div class="field"><label for="payer">מי מקבל את בקשות התשלום</label>
       <select id="payer" name="link_id">{% for p in people %}<option value="{{ p.link.id }}"{% if p.link.is_payer %} selected{% endif %}>{{ p.person.full_name }} ({{ p.link.role|unit_role }})</option>{% endfor %}</select></div>
     <button class="btn secondary" type="submit">שמירה</button></form>
   {% endif %}
 </section>
 
+<div class="cm-actions-list">
 {% if has_tenant %}
 <details class="more"{% if balance > 0 %} open{% endif %}><summary>החלפת שוכר: השוכר יוצא ושוכר חדש נכנס</summary><div class="body">
   {% if balance > 0 %}<div class="notice warn" role="status"><strong>לדירה חוב פתוח של <span class="num">{{ balance|ils }} ₪</span>.</strong>
@@ -42,9 +50,9 @@
   {% if mandate %}<p class="muted">לדירה יש חיוב קבוע בכרטיס אשראי. אם הוא של השוכר היוצא, הוא יבוטל עם ההחלפה.</p>{% endif %}
   <form method="post" action="{{ base }}/setup/units/{{ unit.id }}/tenant-swap">{{ ui.csrf() }}
     <div class="fields">
-      <div class="field"><label for="sw-last">היום האחרון של השוכר היוצא</label><input id="sw-last" name="last_day" type="date" value="{{ yesterday.isoformat() }}" max="{{ today.isoformat() }}" required></div>
-      <div class="field"><label for="sw-name">שם השוכר החדש</label><input id="sw-name" name="full_name" type="text" maxlength="200" required></div>
-      <div class="field"><label for="sw-phone">טלפון נייד של השוכר החדש</label><input class="ltr" id="sw-phone" name="phone" type="tel" inputmode="tel"></div>
+      <div class="field" data-err="צריך לבחור תאריך, עד היום."><label for="sw-last">היום האחרון של השוכר היוצא <span class="hint">ברירת המחדל: אתמול</span></label><input id="sw-last" name="last_day" type="date" value="{{ yesterday.isoformat() }}" max="{{ today.isoformat() }}" required></div>
+      <div class="field" data-err="צריך לכתוב את שם השוכר החדש."><label for="sw-name">שם השוכר החדש</label><input id="sw-name" name="full_name" type="text" maxlength="200" required></div>
+      <div class="field"><label for="sw-phone">טלפון נייד של השוכר החדש <span class="hint">למשל 050-1234567</span></label><input class="ltr" id="sw-phone" name="phone" type="tel" inputmode="tel"></div>
       <div class="field"><label for="sw-payer">מי ישלם את התשלום החודשי</label><select id="sw-payer" name="payer"><option value="tenant">השוכר החדש</option><option value="owner">בעל הדירה</option></select></div>
     </div>
     <button class="btn" type="submit">ביצוע ההחלפה</button>
@@ -56,27 +64,28 @@
   <form method="post" action="{{ base }}/setup/units/{{ unit.id }}/people">{{ ui.csrf() }}
     <div class="fields">
       <div class="field"><label for="ap-role">הקשר לדירה</label><select id="ap-role" name="role"><option value="tenant">שוכר/ת</option><option value="owner">בעלים</option></select></div>
-      <div class="field"><label for="ap-name">שם מלא</label><input id="ap-name" name="full_name" type="text" maxlength="200" required></div>
+      <div class="field" data-err="צריך לכתוב שם מלא."><label for="ap-name">שם מלא</label><input id="ap-name" name="full_name" type="text" maxlength="200" required></div>
       <div class="field"><label for="ap-phone">טלפון נייד <span class="hint">למשל 050-1234567</span></label><input class="ltr" id="ap-phone" name="phone" type="tel" inputmode="tel"></div>
-      <div class="field"><label for="ap-from">מתאריך</label><input id="ap-from" name="from_date" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+      <div class="field"><label for="ap-from">מתאריך <span class="hint">ברירת המחדל: היום</span></label><input id="ap-from" name="from_date" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
     </div>
     <div class="field"><label class="check" for="ap-payer"><input id="ap-payer" name="is_payer" type="checkbox" value="1"> האדם הזה משלם את התשלום החודשי ומקבל את בקשות התשלום</label></div>
     <button class="btn" type="submit">הוספה לדירה</button>
   </form></div></details>
+</div>
 
 <section class="card" aria-labelledby="fee-h">
-  <div class="card-head"><h2 id="fee-h">תשלום חודשי</h2><span class="num">{{ unit.monthly_fee_agorot|ils }} ₪</span></div>
+  <div class="card-head"><h2 id="fee-h">תשלום חודשי</h2><span class="cm-figure md"><span class="num">{{ unit.monthly_fee_agorot|ils }} ₪</span></span></div>
   {% if by_area %}
-  {{ ui.locked('הבניין מחויב לפי שטח: התשלום של כל דירה מחושב מהתקציב החודשי של הבניין ומשטח הדירה. לשינוי מעדכנים את התקציב או את השטח.') }}
+  {{ cm.locked('הבניין מחויב לפי שטח: התשלום של כל דירה מחושב מהתקציב החודשי של הבניין ומשטח הדירה. לשינוי מעדכנים את התקציב או את השטח.') }}
   {% elif not unit.active %}
-  {{ ui.locked('הדירה אינה בשימוש ואינה מחויבת.') }}
+  {{ cm.locked('הדירה אינה בשימוש ואינה מחויבת.') }}
   {% elif not can_fee %}
-  {{ ui.locked('שינוי התשלום החודשי שמור לחבר נציגות שרשאי לאשר הוצאות, ולמנהל החברה.') }}
+  {{ cm.locked('שינוי התשלום החודשי שמור לחבר נציגות שרשאי לאשר הוצאות, ולמנהל החברה.') }}
   {% else %}
   <p class="muted">הסכום החדש חל רק על חיובים שייווצרו מעכשיו. {% if month_charge %}החיוב של החודש הנוכחי (<span class="num">{{ month_charge.amount_agorot|ils }} ₪</span>) כבר נוצר ואינו משתנה.{% endif %} חיובים קודמים אינם משתנים לעולם.</p>
   <form method="post" action="{{ base }}/setup/units/{{ unit.id }}/fee">{{ ui.csrf() }}
     <div class="fields">
-      <div class="field"><label for="fee">תשלום חודשי חדש בשקלים</label><input class="ltr" id="fee" name="monthly_fee" type="text" inputmode="decimal" value="{{ fee_plain }}" required></div>
+      <div class="field" data-err="צריך לכתוב סכום, למשל 350."><label for="fee">תשלום חודשי חדש בשקלים</label><input class="ltr" id="fee" name="monthly_fee" type="text" inputmode="decimal" value="{{ fee_plain }}" required></div>
       <div class="field"><label for="fee-reason">סיבה <span class="hint">למשל: החלטת האסיפה מיום...</span></label><input id="fee-reason" name="reason" type="text" maxlength="300"></div>
     </div>
     <button class="btn" type="submit">עדכון התשלום החודשי</button>
@@ -89,7 +98,7 @@
   <form method="post" action="{{ base }}/setup/units/{{ unit.id }}">{{ ui.csrf() }}
     <div class="fields">
       {% if user.is_admin %}
-      <div class="field"><label for="u-number">מספר הדירה</label><input class="ltr" id="u-number" name="number" type="text" maxlength="20" value="{{ unit.number }}" required></div>
+      <div class="field" data-err="צריך לכתוב מספר דירה."><label for="u-number">מספר הדירה</label><input class="ltr" id="u-number" name="number" type="text" maxlength="20" value="{{ unit.number }}" required></div>
       <div class="field"><label for="u-area">שטח במ"ר</label><input class="ltr" id="u-area" name="area_sqm" type="text" inputmode="decimal" value="{% if unit.area_sqm %}{{ '%g'|format(unit.area_sqm) }}{% endif %}"></div>
       {% endif %}
       <div class="field"><label for="u-floor">קומה</label><input class="ltr" id="u-floor" name="floor" type="text" inputmode="numeric" value="{{ unit.floor if unit.floor is not none else '' }}"></div>
@@ -106,24 +115,26 @@
 {% if past %}
 <section class="card" aria-labelledby="past-h">
   <h2 id="past-h">היסטוריה: מי היה רשום בדירה</h2>
-  <ul class="items">{% for l in past %}<li>{{ l.person.full_name }} <span class="muted">{{ l.role|unit_role }}{% if l.from_date %}, מ-{{ l.from_date|d }}{% endif %} עד {{ l.to_date|d }}</span></li>{% endfor %}</ul>
+  <ul class="cm-list">{% for l in past %}<li><div class="cm-row">{{ cm.avatar(l.person.full_name) }}<span class="cm-row-b"><span class="cm-row-t">{{ l.person.full_name }}</span> <span class="cm-row-s muted">{{ l.role|unit_role }}{% if l.from_date %}, מ-{{ l.from_date|d }}{% endif %} עד {{ l.to_date|d }}</span></span></div></li>{% endfor %}</ul>
 </section>
 {% endif %}
 
 {% if user.is_admin %}
 {% if unit.active %}
-<details class="more"><summary>הוצאת הדירה משימוש</summary><div class="body">
+<div class="cm-zone"><h2>פעולה חריגה</h2>
+<details class="more cm-danger"><summary>הוצאת הדירה משימוש</summary><div class="body">
   <p>מיועד לדירה שנרשמה בטעות או שאוחדה עם דירה אחרת. <strong>מה יקרה:</strong> לדירה לא ייווצרו חיובים חדשים, והיא לא תיספר בדמי הניהול. הכרטסת, הקבלות וההיסטוריה שלה נשארות.{% if by_area %} התקציב החודשי יתחלק מעכשיו בין שאר הדירות.{% endif %}</p>
-  {% if balance != 0 %}{{ ui.locked('אי אפשר להוציא משימוש דירה שיש לה יתרה פתוחה. קודם מסדירים את היתרה.') }}{% else %}
+  {% if balance != 0 %}{{ cm.locked('אי אפשר להוציא משימוש דירה שיש לה יתרה פתוחה. קודם מסדירים את היתרה.') }}{% else %}
   <form method="post" action="{{ base }}/setup/units/{{ unit.id }}/deactivate">{{ ui.csrf() }}
-    <div class="field"><label for="de-reason">סיבה</label><input id="de-reason" name="reason" type="text" maxlength="300" required></div>
+    <div class="field" data-err="צריך לכתוב למה הדירה יוצאת משימוש."><label for="de-reason">סיבה</label><input id="de-reason" name="reason" type="text" maxlength="300" required></div>
     <div class="field"><label class="check" for="de-confirm"><input id="de-confirm" name="confirm" type="checkbox" value="1" required> הבנתי: הדירה לא תחויב עוד.</label></div>
     <button class="btn danger" type="submit">הוצאה משימוש</button>
-  </form>{% endif %}</div></details>
+  </form>{% endif %}</div></details></div>
 {% else %}
 <section class="card"><h2>החזרת הדירה לשימוש</h2>
   <form method="post" action="{{ base }}/setup/units/{{ unit.id }}/reactivate">{{ ui.csrf() }}<button class="btn secondary" type="submit">החזרה לשימוש</button></form>
-  <p class="muted">הדירה תחויב החל מהחיוב החודשי הבא.</p></section>
+  <p class="muted cm-after">הדירה תחויב החל מהחיוב החודשי הבא.</p></section>
 {% endif %}
 {% endif %}
+</div>
 {% endblock %}

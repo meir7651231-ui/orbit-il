@@ -1,97 +1,126 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head">
-  <div><h1>קריאה {{ ticket.id }}</h1><p><a href="{{ base }}/tickets">כל הקריאות</a> · {{ ticket.category|category }}</p></div>
-  <span>{{ ui.ticket_chip(ticket.status) }} {{ ui.urgency_chip(ticket.urgency) }}</span>
+{% set step = {'new': 0, 'triaged': 0, 'awaiting_quotes': 1, 'awaiting_approval': 1, 'assigned': 2, 'scheduled': 2, 'in_progress': 3, 'done_by_vendor': 3, 'verified': 4, 'closed': 4}.get(ticket.stage, 0) %}
+{% set done = ticket.status in ('closed', 'verified') %}
+{% set event_icon = {'opened': 'plus', 'approved': 'check', 'approval_rejected': 'x', 'cancelled': 'x', 'closed': 'check', 'verified': 'check', 'scheduled': 'calendar', 'rescheduled': 'calendar', 'quote_received': 'doc', 'comparison_pdf': 'doc', 'invoice_received': 'receipt', 'expense_recorded': 'coins', 'vendor_photo': 'camera', 'done_photo': 'camera', 'assigned': 'wrench', 'in_progress': 'wrench', 'done_by_vendor': 'wrench', 'escalated': 'flag', 'approval_requested': 'send', 'quotes_requested': 'send', 'work_order_sent': 'send'} %}
+<div class="cm cm-ticket-page">
+<div class="cm-head">
+  <div class="cm-head-main">{{ cm.crumb(base ~ '/tickets', 'כל הקריאות') }}
+    <h1>קריאה {{ ticket.id }}</h1><p>{{ ticket.category|category }}</p></div>
+  <div class="cm-head-side cm-chips">{{ ui.ticket_chip(ticket.status) }} {{ ui.urgency_chip(ticket.urgency) }}</div>
 </div>
-<section class="card">
-  <p><strong>{{ ticket.description or '' }}</strong></p>
-  <dl class="facts">
-    <dt>מיקום</dt><dd>{{ ticket.location or '—' }}</dd>
-    <dt>נפתחה</dt><dd>{{ ticket.opened_at|dt }}{% if ticket.closed_at %} · נסגרה {{ ticket.closed_at|dt }}{% endif %}</dd>
-    <dt>דיווחו</dt><dd>{% for r in ticket.reporters %}{{ r.name }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</dd>
-    <dt>בעל מקצוע</dt><dd>{% if ticket.vendor %}{{ ticket.vendor.name }} <span class="num">{{ ticket.vendor.phone|phone }}</span>{% else %}עוד לא שובץ{% endif %}</dd>
-    {% if ticket.scheduled_for %}<dt>מועד הביקור</dt><dd>{{ ticket.scheduled_for|dt }}</dd>{% endif %}
-    {% if ticket.estimated_agorot %}<dt>אומדן</dt><dd>{{ ui.money(ticket.estimated_agorot) }}</dd>{% endif %}
-    {% if ticket.approved_agorot is not none %}<dt>סכום מאושר</dt><dd>{{ ui.money(ticket.approved_agorot) }}{% if ticket.approved_by_person_id %} · אישר/ה {{ names.get(ticket.approved_by_person_id, '') }}{% endif %}</dd>{% endif %}
-    {% if expense %}<dt>הוצאה</dt><dd>{{ ui.money(expense.amount_agorot) }} {{ ui.expense_chip(expense.status.value) }} <a href="{{ base }}/expenses/{{ expense.id }}/invoice">החשבונית</a></dd>{% endif %}
+
+<section class="cm-hero">
+  <p class="cm-lede"><strong>{{ ticket.description or '' }}</strong></p>
+  {% if ticket.photos %}<p class="cm-hero-sub">{{ cm.icon('camera', 's') }}{{ ticket.photos|length|count_he('צורפה תמונה אחת', 'תמונות צורפו') }} לדיווח בוואטסאפ, והן נשלחות לבעלי המקצוע עם הקריאה.</p>{% endif %}
+  <ol class="cm-track{% if ticket.status == 'cancelled' %} off{% elif done %} ok{% endif %}" aria-label="שלבי הטיפול">
+    {% for label in ('נפתחה', 'הצעות ואישור', 'שובץ בעל מקצוע', 'בביצוע', 'טופלה') %}
+    <li class="{{ 'done' if loop.index0 < step else ('now' if loop.index0 == step else '') }}"{% if loop.index0 == step %} aria-current="step"{% endif %}><i>{{ cm.icon('check') }}</i><span>{{ label }}</span></li>
+    {% endfor %}
+  </ol>
+  <dl class="cm-facts">
+    <div><dt>מיקום</dt><dd>{{ ticket.location or '—' }}</dd></div>
+    <div><dt>נפתחה</dt><dd>{{ ticket.opened_at|dt }}{% if ticket.closed_at %} · נסגרה {{ ticket.closed_at|dt }}{% endif %}</dd></div>
+    <div><dt>דיווחו</dt><dd>{% for r in ticket.reporters %}{{ r.name }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</dd></div>
+    <div><dt>בעל מקצוע</dt><dd>{% if ticket.vendor %}{{ ticket.vendor.name }} <span class="cm-tel"><span class="num">{{ ticket.vendor.phone|phone }}</span></span>{% else %}עוד לא שובץ{% endif %}</dd></div>
+    {% if ticket.scheduled_for %}<div><dt>מועד הביקור</dt><dd>{{ ticket.scheduled_for|dt }}</dd></div>{% endif %}
+    {% if ticket.estimated_agorot %}<div><dt>אומדן</dt><dd>{{ ui.money(ticket.estimated_agorot) }}</dd></div>{% endif %}
+    {% if ticket.approved_agorot is not none %}<div><dt>סכום מאושר</dt><dd>{{ ui.money(ticket.approved_agorot) }}{% if ticket.approved_by_person_id %} · אישר/ה {{ names.get(ticket.approved_by_person_id, '') }}{% endif %}</dd></div>{% endif %}
+    {% if expense %}<div><dt>הוצאה</dt><dd>{{ ui.money(expense.amount_agorot) }} {{ ui.expense_chip(expense.status.value) }} <a class="cm-tap" href="{{ base }}/expenses/{{ expense.id }}/invoice">{{ cm.icon('receipt') }}החשבונית</a></dd></div>{% endif %}
   </dl>
+  {% if not is_final and ticket.stage == 'done_by_vendor' %}
+  <div class="cm-approve" role="group" aria-labelledby="vf-h">
+    <div class="cm-approve-h"><span class="cm-bubble">{{ cm.icon('check-circle') }}</span>
+      <div><h2 id="vf-h" class="cm-h3">אישור שהתקלה טופלה</h2><p class="muted">אם ראית שהעבודה בוצעה, אפשר לאשר בלי להמתין לתשובת הדייר.</p></div></div>
+    <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/verify">{{ ui.csrf() }}<button class="btn big cm-wide-sm" type="submit">{{ cm.icon('check') }}התקלה טופלה</button></form>
+  </div>
+  {% endif %}
 </section>
 
 {% if comparison %}
 <section class="card" aria-labelledby="q-h">
-  <div class="card-head"><h2 id="q-h">הצעות מחיר</h2>{% if has_comparison_pdf %}<a href="{{ base }}/tickets/{{ ticket.id }}/comparison.pdf">ההשוואה ב-PDF</a>{% endif %}</div>
+  <div class="card-head"><h2 id="q-h">הצעות מחיר</h2>{% if has_comparison_pdf %}<a class="cm-tap" href="{{ base }}/tickets/{{ ticket.id }}/comparison.pdf">{{ cm.icon('download') }}ההשוואה ב-PDF</a>{% endif %}</div>
   {% if comparison.fewer_than_wanted %}<div class="notice warn"><strong>התקבלו {{ comparison.received }} הצעות מתוך {{ comparison.wanted }}.</strong> {% if comparison.not_received %}לא ענו: {% for m in comparison.not_received %}{{ m.vendor_name }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}</div>{% endif %}
-  {% if comparison.reason_he %}<p>{% if not comparison.reason_he.startswith("ההמלצה") %}<strong>ההמלצה:</strong> {% endif %}{{ comparison.reason_he }}</p>{% endif %}
-  {% if awaiting and approver_block %}{{ ui.unavailable(approver_block) }}{% endif %}
-  <ul class="items">
+  {% if comparison.reason_he %}<div class="cm-why">{{ cm.icon('star') }}<p>{% if not comparison.reason_he.startswith("ההמלצה") %}<strong>ההמלצה:</strong> {% endif %}{{ comparison.reason_he }}</p></div>{% endif %}
+  {% if awaiting and approver_block %}{{ cm.unavailable(approver_block) }}{% endif %}
+  {% set cheapest = comparison.rows|map(attribute='gross_agorot')|min if comparison.rows else 0 %}
+  {% set dearest = comparison.rows|map(attribute='gross_agorot')|max if comparison.rows else 0 %}
+  <ul class="cm-quotes{% if comparison.rows|length > 1 %} many{% endif %}">
     {% for q in comparison.rows %}
-    <li>
-      <div class="row"><strong class="grow">{{ q.vendor_name }}{% if q.quote_id == comparison.recommended_quote_id %} {{ ui.chip('info', 'מומלצת') }}{% endif %}{% if q.status == 'chosen' %} {{ ui.chip('good', 'נבחרה') }}{% endif %}</strong>
-        <span class="num"><strong>{{ q.gross_agorot|ils }} ₪</strong></span></div>
-      <span class="muted">כולל מע"מ{% if not q.includes_vat %} (ההצעה נמסרה לפני מע"מ: <span class="num">{{ q.amount_agorot|ils }} ₪</span>){% endif %}{% if q.eta_date %} · ביצוע עד {{ q.eta_date|d }}{% endif %}{% if q.warranty_text %} · {{ q.warranty_text }}{% endif %}{% if q.rating %} · דירוג {{ '%.1f'|format(q.rating) }}{% endif %}</span>
+    {% set rec = q.quote_id == comparison.recommended_quote_id %}
+    <li class="cm-quote{% if q.status == 'chosen' %} chosen{% elif rec %} pick{% endif %}">
+      <div class="cm-quote-h"><strong>{{ q.vendor_name }}</strong>{% if rec %} {{ ui.chip('info', 'מומלצת') }}{% endif %}{% if q.status == 'chosen' %} {{ ui.chip('good', 'נבחרה') }}{% endif %}</div>
+      <div><span class="cm-figure"><span class="num"><strong>{{ q.gross_agorot|ils }} ₪</strong></span></span>
+        <small class="muted">כולל מע"מ{% if not q.includes_vat %} (ההצעה נמסרה לפני מע"מ: <span class="num">{{ q.amount_agorot|ils }} ₪</span>){% endif %}{% if comparison.rows|length > 1 and q.gross_agorot == cheapest and cheapest != dearest %} · הזולה ביותר{% endif %}</small>
+        {% if dearest %}{{ cm.bar([('accent' if rec or q.status == 'chosen' else 'plain', q.gross_agorot * 1000 // dearest)], 'המחיר ביחס להצעה היקרה') }}{% endif %}</div>
+      <dl>
+        <dt>ביצוע עד</dt><dd>{% if q.eta_date %}{{ q.eta_date|d }}{% else %}לא נמסר{% endif %}</dd>
+        <dt>אחריות</dt><dd>{{ q.warranty_text or 'לא נמסרה' }}</dd>
+        <dt>דירוג</dt><dd>{% if q.rating %}<span class="cm-stars">{{ cm.icon('star') }}דירוג {{ '%.1f'|format(q.rating) }}</span>{% else %}אין עדיין{% endif %}</dd>
+      </dl>
       {% if awaiting and q.status == 'received' and not approver_block %}
-        {% if blocks.get(q.quote_id) %}{{ ui.unavailable(blocks.get(q.quote_id)) }}{% else %}
-        <form class="inline" method="post" action="{{ base }}/tickets/{{ ticket.id }}/approve">{{ ui.csrf() }}
+        {% if blocks.get(q.quote_id) %}{{ cm.unavailable(blocks.get(q.quote_id)) }}{% else %}
+        <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/approve">{{ ui.csrf() }}
           <input type="hidden" name="quote_id" value="{{ q.quote_id }}">
           <div class="field"><label for="note-{{ q.quote_id }}">הערה <span class="hint">רשות</span></label><input id="note-{{ q.quote_id }}" name="note" type="text" maxlength="300"></div>
-          <button class="btn" type="submit">אישור ההצעה של {{ q.vendor_name }}</button></form>{% endif %}
+          <button class="btn block{% if not rec %} secondary{% endif %}" type="submit">אישור ההצעה של {{ q.vendor_name }}</button></form>{% endif %}
       {% endif %}
     </li>
-    {% else %}<li class="empty">עוד לא התקבלו הצעות.</li>{% endfor %}
+    {% else %}<li class="cm-quote">{{ cm.empty('clock', 'עוד לא התקבלו הצעות.', 'בעלי המקצוע קיבלו את הבקשה בוואטסאפ.') }}</li>{% endfor %}
   </ul>
   {% if awaiting and not approver_block %}
-  <details class="more"><summary>דחיית הבקשה</summary><div class="body">
+  <div class="cm-actions-list">
+  <details class="more cm-danger"><summary>דחיית הבקשה</summary><div class="body">
     <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/reject">{{ ui.csrf() }}
       <div class="field"><label for="rej">למה? <span class="hint">הקריאה תעבור למנהל החברה, שיבקש הצעות נוספות או יציע דרך אחרת</span></label><textarea id="rej" name="note"></textarea></div>
       <button class="btn danger" type="submit">דחייה</button></form></div></details>
+  </div>
   {% endif %}
 </section>
 {% endif %}
 
 {% if emergency %}
 <section class="card" aria-labelledby="em-h">
-  <h2 id="em-h">שיגור החירום</h2>
+  <div class="cm-tool-h"><span class="cm-bubble bad">{{ cm.icon('bolt') }}</span><h2 id="em-h">שיגור החירום</h2></div>
   <p>{% if emergency.accepted_vendor_id %}{{ ui.chip('good', 'כונן אישר הגעה') }} {{ em_vendors.get(emergency.accepted_vendor_id, '') }}{% if emergency.eta_minutes is not none %} · זמן הגעה שנמסר: {{ emergency.eta_minutes }} דקות{% endif %}{% elif emergency.owner_called %}{{ ui.chip('bad', 'אף כונן לא אישר; מנהל החברה והיו"ר הוזעקו') }}{% else %}{{ ui.chip('warn', 'ממתין לאישור כונן') }}{% endif %}</p>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>דקה</th><th>אל מי</th><th>ערוץ</th><th>תוצאה</th></tr></thead>
-    <tbody>
+  {% if emergency.dispatches %}
+  <ol class="cm-attempts">
     {% for d in emergency.dispatches %}
-    <tr><td data-label="דקה">{{ d.minute }}</td>
-      <td class="lead" data-label="אל מי">{{ em_vendors.get(d.vendor_id) or d.escalated_to or 'מנהל החברה' }}</td>
-      <td data-label="ערוץ">{{ 'שיחה קולית' if d.channel == 'voice' else 'וואטסאפ' }}</td>
-      <td data-label="תוצאה">{{ {'accepted': 'אישר', 'no_answer': 'לא ענה', 'declined': 'מסר שאינו יכול'}.get(d.result, 'ממתין') }}</td></tr>
-    {% else %}<tr><td class="full empty" colspan="4">אין ניסיונות הזעקה רשומים.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
+    <li><span class="min">{{ d.minute }}<small>דקה</small></span>
+      <span class="cm-row-b"><span class="cm-row-t">{{ em_vendors.get(d.vendor_id) or d.escalated_to or 'מנהל החברה' }}</span>
+        <span class="cm-row-s">{{ 'שיחה קולית' if d.channel == 'voice' else 'וואטסאפ' }}</span></span>
+      {{ cm.state({'accepted': 'good', 'no_answer': 'bad', 'declined': 'bad'}.get(d.result, 'warn'), {'accepted': 'אישר', 'no_answer': 'לא ענה', 'declined': 'מסר שאינו יכול'}.get(d.result, 'ממתין')) }}</li>
+    {% endfor %}
+  </ol>
+  {% else %}{{ cm.empty('phone', 'אין ניסיונות הזעקה רשומים.') }}{% endif %}
 </section>
 {% endif %}
 
 <section class="card" aria-labelledby="tl-h">
   <h2 id="tl-h">ציר הזמן</h2>
-  <ol class="timeline">
-    {% for e in ticket.timeline %}
-    <li><time>{{ e.at|dt }}</time>{{ e.type|event }}
-      <span class="who-did">{% if e.actor.startswith('person:') %}· {{ names.get(e.actor.split(':')[1]|int, 'אדם') }}{% elif e.actor.startswith('vendor:') %}· {{ vendor_names.get(e.actor.split(':')[1]|int, 'בעל מקצוע') }}{% else %}· אוטומטי{% endif %}</span>
-      {% if e.data.get('note') %}<br><span class="muted">{{ e.data.get('note') }}</span>{% endif %}
-      {% if e.data.get('reason') %}<br><span class="muted">סיבה: {{ e.data.get('reason') }}</span>{% endif %}</li>
+  <ol class="cm-tl">
+    {% for e in ticket.timeline|reverse %}
+    {% set who = 'person' if e.actor.startswith('person:') else ('vendor' if e.actor.startswith('vendor:') else 'auto') %}
+    <li class="{{ who }}{% if loop.first %} last{% endif %}"><span class="cm-tl-d">{{ cm.icon(event_icon.get(e.type, 'user' if who == 'person' else ('wrench' if who == 'vendor' else 'clock'))) }}</span>
+      <div class="cm-tl-b"><b>{{ e.type|event }}</b>
+      <time>{{ e.at|dt }}</time>
+      <span class="who-did">{% if who == 'person' %}· {{ names.get(e.actor.split(':')[1]|int, 'אדם') }}{% elif who == 'vendor' %}· {{ vendor_names.get(e.actor.split(':')[1]|int, 'בעל מקצוע') }}{% else %}· אוטומטי{% endif %}</span>
+      {% if e.data.get('note') %}<q><span class="muted">{{ e.data.get('note') }}</span></q>{% endif %}
+      {% if e.data.get('reason') %}<q><span class="muted">סיבה: {{ e.data.get('reason') }}</span></q>{% endif %}</div></li>
     {% endfor %}
   </ol>
 </section>
 
 {% if not is_final %}
-<div class="cols">
-  {% if ticket.stage == 'done_by_vendor' %}
-  <section class="card"><h2>אישור שהתקלה טופלה</h2><p class="muted">אם ראית שהעבודה בוצעה, אפשר לאשר בלי להמתין לתשובת הדייר.</p>
-    <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/verify">{{ ui.csrf() }}<button class="btn" type="submit">התקלה טופלה</button></form></section>
-  {% endif %}
-  <section class="card"><h2>ביטול הקריאה</h2>
+<div class="cm-zone">
+  <h2>פעולה שאי אפשר לבטל</h2>
+  <details class="more cm-danger"><summary>ביטול הקריאה</summary><div class="body">
     <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/cancel">{{ ui.csrf() }}
-      <div class="field"><label for="cancel-reason">סיבת הביטול <span class="hint">בעל המקצוע והמדווחים יקבלו הודעה</span></label><input id="cancel-reason" name="reason" type="text" required></div>
-      <button class="btn danger" type="submit">ביטול הקריאה</button></form></section>
+      <div class="field" data-err="צריך לכתוב למה הקריאה מבוטלת."><label for="cancel-reason">סיבת הביטול <span class="hint">בעל המקצוע והמדווחים יקבלו הודעה</span></label><input id="cancel-reason" name="reason" type="text" required></div>
+      <button class="btn danger" type="submit">ביטול הקריאה</button></form></div></details>
 </div>
 {% endif %}
+</div>
 {% endblock %}

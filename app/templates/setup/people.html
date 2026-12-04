@@ -1,30 +1,29 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>אנשים</h1><p><a href="{{ base }}/setup">ניהול הבניין</a> · בעלים, שוכרים וחברי נציגות של הבניין. הוספת אדם נעשית מתוך הדירה שלו.</p></div>
-  <form class="inline" method="get" action="{{ base }}/setup/people" role="search">
-    <div class="field"><label for="q">חיפוש לפי שם, טלפון או מספר דירה</label><input id="q" name="q" type="text" value="{{ q }}" maxlength="100"></div>
-    <button class="btn secondary" type="submit">חיפוש</button></form>
-</div>
-<p class="confidential">חסוי: פרטי הקשר מיועדים לחברי הנציגות ולחברת הניהול בלבד.</p>
+<div class="cm cm-setup">
+<div class="cm-head"><div class="cm-head-main">{{ cm.crumb(base ~ '/setup', 'ניהול הבניין') }}<h1>אנשים</h1><p>בעלים, שוכרים וחברי נציגות של הבניין. הוספת אדם נעשית מתוך הדירה שלו.</p></div></div>
+{{ cm.confidential('חסוי: פרטי הקשר מיועדים לחברי הנציגות ולחברת הניהול בלבד.') }}
+<form class="cm-search" method="get" action="{{ base }}/setup/people" role="search">
+  <div class="field"><label for="q">חיפוש לפי שם, טלפון או מספר דירה</label><input id="q" name="q" type="text" value="{{ q }}" maxlength="100"></div>
+  <button class="btn secondary" type="submit">{{ cm.icon('search') }}חיפוש</button></form>
 <section class="card" aria-labelledby="pl-h">
   <h2 id="pl-h" class="sr-only">רשימת האנשים</h2>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>שם</th><th>טלפון</th><th>דירה</th><th>הודעות</th><th></th></tr></thead>
-    <tbody>
+  {% if pager['items'] %}
+  <ul class="cm-list">
     {% for r in pager['items'] %}
-    <tr>
-      <td class="lead" data-label="שם"><a href="{{ base }}/setup/people/{{ r.person.id }}">{{ r.person.full_name }}</a>{% if r.committee %} {{ ui.chip('info', r.committee.role|committee_role) }}{% endif %}{% if not r.current %} {{ ui.chip('plain', 'עזב/ה') }}{% endif %}</td>
-      <td class="num" data-label="טלפון">{% if r.person.phone_e164 %}{{ r.person.phone_e164|phone }}{% else %}חסר{% endif %}</td>
-      <td data-label="דירה">{% for item in r.links if item.current %}<a href="{{ base }}/setup/units/{{ item.unit.id }}">דירה {{ item.unit.number }}</a> <span class="muted">({{ item.link.role|unit_role }})</span>{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
-      <td data-label="הודעות">{% if r.person.comms_level.value == 'essential_only' %}{{ ui.chip('plain', 'חובה בלבד') }}{% else %}כל הודעות השירות{% endif %}</td>
-      <td class="full"><a class="btn secondary small" href="{{ base }}/setup/people/{{ r.person.id }}">פרטים</a></td>
-    </tr>
-    {% else %}<tr><td class="full empty" colspan="5">{% if q %}לא נמצא אדם שמתאים לחיפוש.{% else %}עוד לא רשומים אנשים בבניין.{% endif %}</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
+    <li><div class="cm-row">{{ cm.avatar(r.person.full_name, 'accent' if r.committee else '') }}
+      <span class="cm-row-b"><span class="cm-row-t"><a href="{{ base }}/setup/people/{{ r.person.id }}">{{ r.person.full_name }}</a>{% if r.committee %} {{ ui.chip('info', r.committee.role|committee_role) }}{% endif %}{% if not r.current %} {{ ui.chip('plain', 'עזב/ה') }}{% endif %}</span>
+        <span class="cm-row-s">{% for item in r.links if item.current %}<a href="{{ base }}/setup/units/{{ item.unit.id }}">דירה {{ item.unit.number }}</a> <span class="muted">({{ item.link.role|unit_role }})</span>{% if not loop.last %}, {% endif %}{% else %}—{% endfor %} · {% if r.person.comms_level.value == 'essential_only' %}{{ ui.chip('plain', 'חובה בלבד') }}{% else %}כל הודעות השירות{% endif %}</span></span>
+      <span class="cm-row-e"><span class="num">{% if r.person.phone_e164 %}{{ r.person.phone_e164|phone }}{% else %}חסר{% endif %}</span></span>
+      <span class="cm-row-x"><a class="btn secondary small" href="{{ base }}/setup/people/{{ r.person.id }}">פרטים</a></span>
+    </div></li>
+    {% endfor %}
+  </ul>
+  {% elif q %}{{ cm.empty('search', 'לא נמצא אדם שמתאים לחיפוש.', 'אפשר לנסות חלק מהשם, כמה ספרות מהטלפון או מספר דירה.') }}
+  {% else %}{{ cm.empty('users', 'עוד לא רשומים אנשים בבניין.', 'אדם נוסף מתוך מסך הדירה שלו.') }}{% endif %}
   {{ ui.pager(pager, base ~ '/setup/people?q=' ~ (q|urlencode) ~ '&page=', 'אנשים') }}
 </section>
+</div>
 {% endblock %}

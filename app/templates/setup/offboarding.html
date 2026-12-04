@@ -1,36 +1,41 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>סיום התקשרות</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · {{ building.address }}, {{ building.city }}</p></div>
-  <span>{{ ui.chip('good' if building.status.value == 'active' else ('warn' if building.status.value in ('onboarding', 'offboarding') else 'plain'), building.status|building_status) }}</span></div>
+{% set st = building.status.value %}
+<div class="cm cm-setup">
+<div class="cm-head"><div class="cm-head-main">{{ cm.crumb(admin_base, 'פרטי הבניין') }}<h1>סיום התקשרות</h1><p>{{ building.address }}, {{ building.city }}</p></div>
+  <div class="cm-head-side">{{ ui.chip('good' if st == 'active' else ('warn' if st in ('onboarding', 'offboarding') else 'plain'), building.status|building_status) }}</div></div>
 
 <section class="card" aria-labelledby="tl-h">
   <h2 id="tl-h">שלבי הסיום</h2>
-  <ol class="timeline">
-    <li><strong>הודעת סיום</strong>{% if building.offboarding_notice_at %} {{ ui.chip('good', 'נרשמה ' ~ (building.offboarding_notice_at|d)) }}{% endif %}
-      <br>הבניין עובר למצב "בסיום התקשרות". לכל הדיירים וחברי הנציגות שיש להם טלפון ({{ recipients }} אנשים) נשלחת הודעת וואטסאפ עם יום השירות האחרון ועם מי שמטפל מעתה. אתה מקבל התראה לתאם שיחה עם הנציגות.</li>
-    <li><strong>{{ notice_days }} ימי הודעה מוקדמת</strong>, עד {{ end_date|d }}
-      <br>השירות ממשיך כרגיל: גבייה, קריאות, דוחות. לא נפתחות התחייבויות חדשות מעל התקרה המיידית (<span class="num">{{ instant_limit|ils }} ₪</span>).</li>
-    <li><strong>יום השירות האחרון: {{ end_date|d }}</strong>{% if building.closed_at %} {{ ui.chip('good', 'נסגר ' ~ (building.closed_at|d)) }}{% endif %}
-      <br>המערכת סוגרת את הבניין לבד בלילה: מבטלת את החיובים הקבועים בכרטיסי אשראי ({{ mandates|count_he('חיוב קבוע אחד פעיל', 'חיובים קבועים פעילים') if mandates else 'אין כרגע חיובים קבועים פעילים' }}), מפיקה את חבילת המסירה (כרטסות, פנקס הכנסות והוצאות, חשבוניות וקבלות, קריאות פתוחות, ספקים וחוזים, היסטוריית ההתראות לחייבים) ושולחת אותה לחברי הנציגות{% if committee %}: {{ committee|join(', ') }}{% endif %}. מאותו יום אין חיובים חדשים.</li>
-    <li><strong>{{ anonymize_days }} יום אחר כך: {{ anonymize_date|d }}</strong>{% if building.anonymized_at %} {{ ui.chip('good', 'בוצע ' ~ (building.anonymized_at|d)) }}{% endif %}
-      <br>הנתונים האישיים של הדיירים נמחקים או מותממים לבד: שמות, טלפונים, תוכן השיחות, מסמכים שהועלו ומכתבי החוב. הרשומות הכספיות (חיובים, תשלומים, קבלות, הוצאות, דוחות) נשמרות.</li>
+  <ol class="cm-tl plan">
+    <li class="{{ 'done' if building.offboarding_notice_at else '' }}"><span class="cm-tl-d">{% if building.offboarding_notice_at %}{{ cm.icon('check') }}{% else %}1{% endif %}</span><div class="cm-tl-b"><strong>הודעת סיום</strong>{% if building.offboarding_notice_at %} {{ ui.chip('good', 'נרשמה ' ~ (building.offboarding_notice_at|d)) }}{% endif %}
+      <br>הבניין עובר למצב "בסיום התקשרות". לכל הדיירים וחברי הנציגות שיש להם טלפון ({{ recipients }} אנשים) נשלחת הודעת וואטסאפ עם יום השירות האחרון ועם מי שמטפל מעתה. אתה מקבל התראה לתאם שיחה עם הנציגות.</div></li>
+    <li><span class="cm-tl-d">2</span><div class="cm-tl-b"><strong>{{ notice_days }} ימי הודעה מוקדמת</strong>, עד {{ end_date|d }}
+      <br>השירות ממשיך כרגיל: גבייה, קריאות, דוחות. לא נפתחות התחייבויות חדשות מעל התקרה המיידית (<span class="num">{{ instant_limit|ils }} ₪</span>).</div></li>
+    <li class="{{ 'done' if building.closed_at else '' }}"><span class="cm-tl-d">{% if building.closed_at %}{{ cm.icon('check') }}{% else %}3{% endif %}</span><div class="cm-tl-b"><strong>יום השירות האחרון: {{ end_date|d }}</strong>{% if building.closed_at %} {{ ui.chip('good', 'נסגר ' ~ (building.closed_at|d)) }}{% endif %}
+      <br>המערכת סוגרת את הבניין לבד בלילה: מבטלת את החיובים הקבועים בכרטיסי אשראי ({{ mandates|count_he('חיוב קבוע אחד פעיל', 'חיובים קבועים פעילים') if mandates else 'אין כרגע חיובים קבועים פעילים' }}), מפיקה את חבילת המסירה (כרטסות, פנקס הכנסות והוצאות, חשבוניות וקבלות, קריאות פתוחות, ספקים וחוזים, היסטוריית ההתראות לחייבים) ושולחת אותה לחברי הנציגות{% if committee %}: {{ committee|join(', ') }}{% endif %}. מאותו יום אין חיובים חדשים.</div></li>
+    <li class="{{ 'done' if building.anonymized_at else '' }}"><span class="cm-tl-d">{% if building.anonymized_at %}{{ cm.icon('check') }}{% else %}4{% endif %}</span><div class="cm-tl-b"><strong>{{ anonymize_days }} יום אחר כך: {{ anonymize_date|d }}</strong>{% if building.anonymized_at %} {{ ui.chip('good', 'בוצע ' ~ (building.anonymized_at|d)) }}{% endif %}
+      <br>הנתונים האישיים של הדיירים נמחקים או מותממים לבד: שמות, טלפונים, תוכן השיחות, מסמכים שהועלו ומכתבי החוב. הרשומות הכספיות (חיובים, תשלומים, קבלות, הוצאות, דוחות) נשמרות.</div></li>
   </ol>
-  <p class="muted">מה שנשאר לך לעשות ביד אחרי הסגירה: לוותר על הרשאת הצפייה בחשבון הבנק, ולסגור את חשבון הסליקה אחרי הזיכוי האחרון.</p>
+  <p class="cm-form-note cm-after">{{ cm.icon('info') }}<span class="muted">מה שנשאר לך לעשות ביד אחרי הסגירה: לוותר על הרשאת הצפייה בחשבון הבנק, ולסגור את חשבון הסליקה אחרי הזיכוי האחרון.</span></p>
 </section>
 
-{% if building.status.value in ('active', 'onboarding') %}
+{% if st in ('active', 'onboarding') %}
+<div class="cm-zone"><h2>פעולה שאי אפשר לבטל</h2>
 <section class="card" aria-labelledby="no-h">
   <h2 id="no-h">רישום הודעת סיום</h2>
   <div class="notice warn" role="status"><strong>אין במערכת ביטול להודעת סיום.</strong> ההודעה לדיירים נשלחת, והבניין ייסגר ב-{{ end_date|d }}. אם הנציגות מתחרטת אחרי הרישום, צריך אדם טכני כדי להחזיר את הבניין למצב פעיל.</div>
   <form method="post" action="{{ admin_base }}/offboarding/notice">{{ ui.csrf() }}
-    <div class="field"><label for="next">למי הדיירים פונים ומשלמים אחרי יום השירות האחרון <span class="hint">שם וטלפון; הנוסח נכנס להודעה לדיירים כמו שהוא</span></label>
+    <div class="field" data-err="צריך לכתוב למי הדיירים פונים אחרי הסיום."><label for="next">למי הדיירים פונים ומשלמים אחרי יום השירות האחרון <span class="hint">שם וטלפון; הנוסח נכנס להודעה לדיירים כמו שהוא. ברירת המחדל: נציגות הבניין</span></label>
       <input id="next" name="next_contact" type="text" maxlength="120" value="נציגות הבניין" required></div>
     <div class="field"><label class="check" for="confirm"><input id="confirm" name="confirm" type="checkbox" value="1" required> הנציגות הודיעה על סיום ההתקשרות. קראתי מה יקרה, כולל ההודעה לכל הדיירים.</label></div>
     <button class="btn danger" type="submit">רישום הודעת הסיום ושליחת ההודעה לדיירים</button>
   </form>
-</section>
-{% elif building.status.value == 'offboarding' %}
+</section></div>
+{% elif st == 'offboarding' %}
+<div class="cm-zone"><h2>פעולה שאי אפשר לבטל</h2>
 <section class="card" aria-labelledby="cl-h">
   <h2 id="cl-h">סגירת הבניין</h2>
   {% if close_due %}
@@ -40,13 +45,14 @@
     <button class="btn danger" type="submit">סגירת הבניין עכשיו</button>
   </form>
   {% else %}
-  {{ ui.locked('הבניין ייסגר לבד ביום השירות האחרון, ' ~ (end_date|d) ~ '. עד אז השירות ממשיך כרגיל, ואין מה לעשות כאן.') }}
+  {{ cm.locked('הבניין ייסגר לבד ביום השירות האחרון, ' ~ (end_date|d) ~ '. עד אז השירות ממשיך כרגיל, ואין מה לעשות כאן.') }}
   {% endif %}
-  <p class="muted">את כל הנתונים אפשר להוריד כבר עכשיו במסך <a href="{{ base }}/export">ייצוא מלא</a>.</p>
-</section>
-{% elif building.status.value == 'closed' %}
+  <p class="muted cm-after">את כל הנתונים אפשר להוריד כבר עכשיו במסך <a href="{{ base }}/export">ייצוא מלא</a>.</p>
+</section></div>
+{% elif st == 'closed' %}
 <div class="notice lock" role="status"><strong>הבניין סגור.</strong> {% if building.anonymized_at %}הנתונים האישיים הותממו ב-{{ building.anonymized_at|d }}.{% else %}הנתונים האישיים יותממו ב-{{ anonymize_date|d }}.{% endif %}</div>
 {% else %}
-{{ ui.locked('הבניין עוד לא התחיל לקבל שירות, ולכן אין מה לסיים.') }}
+{{ cm.locked('הבניין עוד לא התחיל לקבל שירות, ולכן אין מה לסיים.') }}
 {% endif %}
+</div>
 {% endblock %}

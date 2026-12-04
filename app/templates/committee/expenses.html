@@ -1,43 +1,58 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>הוצאות וחשבוניות</h1><p>כל הוצאה נרשמת עם חשבונית, מאושרת בידי חבר נציגות, ורק אז נכנסת לרשימת התשלומים.</p></div></div>
+{% set rows = pager['items'] %}
+{% set waiting = rows|selectattr('expense.status.value', 'equalto', 'pending_approval')|list %}
+<div class="cm cm-expenses">
+<div class="cm-head"><div class="cm-head-main"><h1>הוצאות וחשבוניות</h1><p>כל הוצאה נרשמת עם חשבונית, מאושרת בידי חבר נציגות, ורק אז נכנסת לרשימת התשלומים.</p></div>
+  <div class="cm-head-side"><a class="btn" href="#new-expense">{{ cm.icon('plus') }}הוצאה חדשה</a></div></div>
+
+<ol class="cm-flow" aria-label="הדרך של הוצאה">
+  <li>{{ cm.icon('receipt') }}<span>נרשמת עם חשבונית</span></li>
+  <li>{{ cm.icon('check-circle') }}<span>מאושרת בנציגות</span></li>
+  <li>{{ cm.icon('list') }}<span>נכנסת לרשימת תשלומים</span></li>
+  <li>{{ cm.icon('bank') }}<span>משולמת מחשבון הבניין</span></li>
+</ol>
+
 <section class="card" aria-labelledby="ex-h">
-  <h2 id="ex-h" class="sr-only">רשימת ההוצאות</h2>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>מספר</th><th>קטגוריה וספק</th><th>חשבונית</th><th class="num">סכום</th><th>מצב</th><th></th></tr></thead>
-    <tbody>
-    {% for r in pager['items'] %}
+  <div class="card-head"><h2 id="ex-h" class="sr-only">רשימת ההוצאות</h2>{% if waiting %}<span class="cm-state warn">{{ cm.icon('clock') }}{{ waiting|length|count_he('הוצאה אחת בדף הזה ממתינה לאישור', 'הוצאות בדף הזה ממתינות לאישור') }}</span>{% endif %}</div>
+  {% if rows %}
+  <ul class="cm-list">
+    {% for r in rows %}
     {% set e = r.expense %}
-    <tr>
-      <td data-label="מספר">{{ e.id }}</td>
-      <td class="lead" data-label="קטגוריה וספק">{{ e.category }}{% if r.vendor %} · {{ r.vendor }}{% endif %}{% if e.ticket_id %} · <a href="{{ base }}/tickets/{{ e.ticket_id }}">קריאה {{ e.ticket_id }}</a>{% endif %}</td>
-      <td data-label="חשבונית">{% if r.has_invoice %}<a href="{{ base }}/expenses/{{ e.id }}/invoice">{{ e.invoice_number or 'קובץ' }}</a>{% else %}{{ ui.chip('bad', 'חסרה חשבונית') }}{% endif %}{% if e.invoice_date %} <span class="muted">{{ e.invoice_date|d }}</span>{% endif %}</td>
-      <td class="num" data-label="סכום">{{ e.amount_agorot|ils }} ₪</td>
-      <td data-label="מצב">{{ ui.expense_chip(e.status.value) }}{% if r.approved_by %} <span class="muted">אישר/ה {{ r.approved_by }}</span>{% endif %}{% if e.paid_at %} <span class="muted">{{ e.paid_at|d }}</span>{% endif %}</td>
-      <td class="full">{% if e.status.value == 'pending_approval' %}
-        {% if r.block %}{{ ui.unavailable(r.block) }}{% else %}
-        <form method="post" action="{{ base }}/expenses/{{ e.id }}/approve">{{ ui.csrf() }}<button class="btn small" type="submit">אישור ההוצאה</button></form>{% endif %}{% endif %}</td>
-    </tr>
-    {% else %}<tr><td class="full empty" colspan="6">עוד לא נרשמו הוצאות.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
+    {% set s = e.status.value %}
+    <li><div class="cm-row">
+      <span class="cm-bubble {{ 'good' if s == 'paid' else ('warn' if s == 'pending_approval' else 'info') }}">{{ cm.icon('check' if s == 'paid' else ('clock' if s == 'pending_approval' else 'list')) }}</span>
+      <span class="cm-row-b"><span class="cm-row-t">{{ e.category }}{% if r.vendor %} · {{ r.vendor }}{% endif %}{% if e.ticket_id %} · <a href="{{ base }}/tickets/{{ e.ticket_id }}">קריאה {{ e.ticket_id }}</a>{% endif %}</span>
+        <span class="cm-row-s">{{ ui.expense_chip(s) }}{% if r.approved_by %} <span class="muted">אישר/ה {{ r.approved_by }}</span>{% endif %}{% if e.paid_at %} <span class="muted">{{ e.paid_at|d }}</span>{% endif %} <span class="muted">· מספר {{ e.id }}</span></span></span>
+      <span class="cm-row-e"><span class="num">{{ e.amount_agorot|ils }} ₪</span></span>
+      <span class="cm-row-x">
+        {% if r.has_invoice %}<a class="cm-tap" href="{{ base }}/expenses/{{ e.id }}/invoice" aria-label="חשבונית {{ e.invoice_number or '' }}, פתיחה">{{ cm.icon('receipt') }}חשבונית {{ e.invoice_number or 'קובץ' }}</a>{% else %}{{ ui.chip('bad', 'חסרה חשבונית') }}{% endif %}{% if e.invoice_date %} <span class="muted">{{ e.invoice_date|d }}</span>{% endif %}
+      </span>
+      {% if s == 'pending_approval' %}<span class="cm-row-x">
+        {% if r.block %}{{ cm.unavailable(r.block) }}{% else %}
+        <form method="post" action="{{ base }}/expenses/{{ e.id }}/approve">{{ ui.csrf() }}<button class="btn small" type="submit">{{ cm.icon('check') }}אישור ההוצאה</button></form>{% endif %}</span>{% endif %}
+    </div></li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ cm.empty('receipt', 'עוד לא נרשמו הוצאות.', 'הוצאה מקריאת שירות נרשמת לבד כשבעל המקצוע שולח חשבונית. הוצאה אחרת רושמים כאן למטה.') }}{% endif %}
   {{ ui.pager(pager, base ~ '/expenses?page=', 'הוצאות') }}
 </section>
-<details class="more"><summary>רישום הוצאה חדשה</summary><div class="body">
+
+<details class="more" id="new-expense"><summary>רישום הוצאה חדשה</summary><div class="body">
   <p class="muted">להוצאות שלא נולדו מקריאת שירות, למשל חשבון חשמל או ביטוח. הוצאה מקריאה נרשמת אוטומטית כשבעל המקצוע שולח חשבונית.</p>
   <form method="post" action="{{ base }}/expenses" enctype="multipart/form-data">{{ ui.csrf() }}
     <div class="fields">
-      <div class="field"><label for="e-cat">קטגוריה</label><input id="e-cat" name="category" type="text" maxlength="60" list="cats" required>
+      <div class="field" data-err="צריך לבחור או לכתוב קטגוריה, למשל חשמל."><label for="e-cat">קטגוריה</label><input id="e-cat" name="category" type="text" maxlength="60" list="cats" required>
         <datalist id="cats"><option value="חשמל"><option value="מים"><option value="ביטוח"><option value="ניקיון"><option value="גינון"><option value="מעלית"><option value="תיקונים"></datalist></div>
       <div class="field"><label for="e-vendor">ספק <span class="hint">רשות</span></label><select id="e-vendor" name="vendor_id"><option value="">בלי ספק מהרשימה</option>{% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="e-amount">סכום בשקלים, כולל מע"מ</label><input class="ltr" id="e-amount" name="amount" type="text" inputmode="decimal" required></div>
+      <div class="field" data-err="צריך לכתוב סכום, למשל 1200."><label for="e-amount">סכום בשקלים, כולל מע"מ</label><input class="ltr" id="e-amount" name="amount" type="text" inputmode="decimal" required></div>
       <div class="field"><label for="e-num">מספר החשבונית</label><input class="ltr" id="e-num" name="invoice_number" type="text" maxlength="60"></div>
-      <div class="field"><label for="e-date">תאריך החשבונית</label><input id="e-date" name="invoice_date" type="date" value="{{ today.isoformat() }}"></div>
-      <div class="field"><label for="e-file">קובץ החשבונית <span class="hint">PDF או תמונה, עד 15MB</span></label><input id="e-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"></div>
+      <div class="field"><label for="e-date">תאריך החשבונית <span class="hint">ברירת המחדל: היום</span></label><input id="e-date" name="invoice_date" type="date" value="{{ today.isoformat() }}"></div>
     </div>
+    <div class="cm-drop sm"><label class="cm-drop-t" for="e-file">{{ cm.icon('upload') }}<span>קובץ החשבונית</span> <small class="hint">PDF או תמונה, עד 15MB</small></label><input id="e-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"></div>
     <button class="btn" type="submit">רישום ההוצאה</button>
   </form></div></details>
+</div>
 {% endblock %}

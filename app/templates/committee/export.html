@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>ייצוא מלא</h1><p>כל נתוני הבניין בקובץ אחד, בפורמטים פתוחים (PDF ו-CSV). הנתונים שייכים לנציגות, ואפשר להוריד אותם בכל עת.</p></div></div>
-<p class="confidential">חסוי: הקובץ כולל כרטסות, שמות ופירוט חובות. יש לשמור אותו במקום בטוח ולא להפיץ.</p>
-<section class="card">
-  <h2>מה בקובץ</h2>
-  <ul>{% for folder, text in items %}<li>{{ text }} <span class="muted num">{{ folder }}</span></li>{% endfor %}</ul>
-  <form method="post" action="{{ base }}/export">{{ ui.csrf() }}<button class="btn" type="submit">הכנת הקובץ והורדה (ZIP)</button></form>
-  <p class="muted">ההכנה יכולה להימשך עד דקה בבניין עם הרבה קבלות.</p>
+<div class="cm cm-export">
+<div class="cm-head"><div class="cm-head-main"><h1>ייצוא מלא</h1><p>כל נתוני הבניין בקובץ אחד, בפורמטים פתוחים (PDF ו-CSV). הנתונים שייכים לנציגות, ואפשר להוריד אותם בכל עת.</p></div></div>
+{{ cm.confidential('חסוי: הקובץ כולל כרטסות, שמות ופירוט חובות. יש לשמור אותו במקום בטוח ולא להפיץ.') }}
+<section class="cm-hero">
+  <div class="cm-tool-h"><span class="cm-file-i zip">ZIP</span><div><h2>מה בקובץ</h2><span class="muted">{{ items|length }} תיקיות, קובץ אחד</span></div></div>
+  <ul class="cm-contents">{% for folder, text in items %}<li>{{ cm.icon('folder') }}<span>{{ text }}</span> <span class="muted num">{{ folder }}</span></li>{% endfor %}</ul>
+  <form method="post" action="{{ base }}/export">{{ ui.csrf() }}<button class="btn big cm-wide-sm" type="submit">{{ cm.icon('download') }}הכנת הקובץ והורדה (ZIP)</button></form>
+  <p class="muted cm-after">ההכנה יכולה להימשך עד דקה בבניין עם הרבה קבלות.</p>
 </section>
+</div>
 {% endblock %}

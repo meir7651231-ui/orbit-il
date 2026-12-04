@@ -1,10 +1,89 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>דירות וכרטסת</h1><p>{{ rows|length }} דירות. לחיצה על דירה פותחת את הכרטסת שלה.</p></div>
-  <a class="btn secondary small" href="{{ base }}/setup/units">עריכת דירות ודיירים</a></div>
-<p class="confidential">חסוי: פירוט היתרות לפי דירה מיועד לחברי הנציגות בלבד, ואינו להפצה לכלל הדיירים.</p>
-<div class="card">
+{% set owing = rows|selectattr('balance', 'gt', 0)|list %}
+{% set credit = rows|selectattr('balance', 'lt', 0)|list %}
+{% set even = rows|length - owing|length - credit|length %}
+{% set owed = owing|sum(attribute='balance') %}
+{% set standing = rows|selectattr('standing')|list|length %}
+{% set n = rows|length or 1 %}
+<div class="cm cm-units">
+<div class="cm-head">
+  <div class="cm-head-main"><h1>דירות וכרטסת</h1><p>{{ rows|length }} דירות. לחיצה על דירה פותחת את הכרטסת שלה.</p></div>
+  <div class="cm-head-side"><a class="btn secondary small" href="{{ base }}/setup/units">{{ cm.icon('edit') }}עריכת דירות ודיירים</a></div>
+</div>
+{{ cm.confidential('חסוי: פירוט היתרות לפי דירה מיועד לחברי הנציגות בלבד, ואינו להפצה לכלל הדיירים.') }}
+
+<section class="cm-hero" aria-label="תמונת מצב">
+  <div class="cm-hero-grid">
+    <div>
+      <span class="cm-eyebrow">סך החוב של הדירות</span>
+      <span class="cm-figure{% if owed %} bad{% endif %}">{{ cm.fig(owed) }}</span>
+      {{ cm.bar([('good', even * 1000 // n), ('bad', owing|length * 1000 // n), ('info', credit|length * 1000 // n)], even ~ ' מאוזנות, ' ~ owing|length ~ ' חייבות, ' ~ credit|length ~ ' בזכות') }}
+      <ul class="cm-legend">
+        <li class="good"><i></i><b>{{ even }}</b> מאוזנות</li>
+        <li class="bad"><i></i><b>{{ owing|length }}</b> חייבות</li>
+        {% if credit %}<li class="info"><i></i><b>{{ credit|length }}</b> בזכות</li>{% endif %}
+      </ul>
+    </div>
+    <ul class="cm-kpis">
+      <li class="cm-kpi"><b>{{ rows|length }}</b><span>דירות בבניין</span></li>
+      <li class="cm-kpi{% if owing %} bad{% endif %}"><b>{{ owing|length }}</b><span>עם חוב פתוח</span></li>
+      <li class="cm-kpi"><b>{{ standing }}</b><span>בהוראת קבע</span></li>
+    </ul>
+  </div>
+</section>
+
+{% if rows %}
+<input class="cm-seg-in cm-f1" type="radio" name="cm-show" id="show-all" checked>
+<input class="cm-seg-in cm-f2" type="radio" name="cm-show" id="show-owes">
+<input class="cm-seg-in cm-f3" type="radio" name="cm-show" id="show-credit">
+<input class="cm-seg-in cm-f4" type="radio" name="cm-show" id="show-even">
+<div class="cm-seg" role="group" aria-label="אילו דירות להציג">
+  <label class="cm-s1" for="show-all">כל הדירות <b>{{ rows|length }}</b></label>
+  <label class="cm-s2" for="show-owes">מי חייב <b>{{ owing|length }}</b></label>
+  <label class="cm-s4" for="show-even">מאוזנות <b>{{ even }}</b></label>
+  <label class="cm-s3" for="show-credit">בזכות <b>{{ credit|length }}</b></label>
+</div>
+
+{% macro tile(r) %}
+<li class="cm-item {{ 'is-owes' if r.balance > 0 else ('is-credit' if r.balance < 0 else 'is-even') }}">
+  <a class="cm-unit {{ 'is-owes' if r.balance > 0 else ('is-credit' if r.balance < 0 else 'is-even') }}" href="{{ base }}/units/{{ r.unit.id }}">
+    <span class="cm-unit-n"><small>דירה</small>{{ r.unit.number }}</span>
+    <span class="cm-unit-s">{% if r.balance > 0 %}<span class="num">{{ r.balance|ils }} ₪</span> חוב{% elif r.balance < 0 %}<span class="num">{{ (-r.balance)|ils }} ₪</span> זכות{% else %}{{ cm.icon('check') }}מאוזן{% endif %}</span>
+    <span class="cm-unit-w">{% set payer = (r.owners + r.tenants)|selectattr('is_payer')|first %}{{ (payer or (r.owners|first) or {}).name or '' }}</span>
+    {% if r.standing %}<span class="cm-unit-m" title="הוראת קבע פעילה">{{ cm.icon('repeat') }}<span class="sr-only">הוראת קבע פעילה</span></span>{% endif %}
+  </a>
+</li>
+{% endmacro %}
+<section class="cm-floors cm-filtered" aria-label="הבניין, קומה אחר קומה">
+  {% set floors = rows|map(attribute='unit.floor')|reject('none')|unique|sort(reverse=true)|list %}
+  {% for f in floors %}
+  <div class="cm-floor cm-group">
+    <div class="cm-floor-n"><span>קומה</span><b>{{ f }}</b></div>
+    <ul class="cm-floor-units">{% for r in rows if r.unit.floor == f %}{{ tile(r) }}{% endfor %}</ul>
+  </div>
+  {% endfor %}
+  {% if rows|selectattr('unit.floor', 'none')|list %}
+  <div class="cm-floor cm-group">
+    <div class="cm-floor-n"><span>בלי</span><span>קומה</span></div>
+    <ul class="cm-floor-units">{% for r in rows if r.unit.floor is none %}{{ tile(r) }}{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <div class="cm-none f2">{{ cm.empty('check-circle', 'אף דירה אינה חייבת.', 'כל הדירות מאוזנות או בזכות.') }}</div>
+  <div class="cm-none f3">{{ cm.empty('coins', 'אין דירות ביתרת זכות.') }}</div>
+  <div class="cm-none f4">{{ cm.empty('alert', 'אין כרגע דירות מאוזנות.') }}</div>
+</section>
+<ul class="cm-key" aria-label="מקרא">
+  <li><i></i>מאוזן</li><li class="is-owes"><i></i>חוב פתוח</li><li class="is-credit"><i></i>יתרת זכות</li>
+  <li>{{ cm.icon('repeat', 's') }}הוראת קבע פעילה</li>
+</ul>
+{% else %}
+<div class="card">{{ cm.empty('building', 'עוד לא רשומות דירות בבניין.', 'דירות נקלטות מקובץ האקסל של הבניין או במסך "דירות ואנשים".') }}</div>
+{% endif %}
+
+<details class="more quiet"><summary>הטבלה המלאה: בעלים, שוכרים ותשלום חודשי</summary><div class="body">
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>דירה</th><th>קומה</th><th>בעלים</th><th>שוכר/ת</th><th class="num">תשלום חודשי</th><th>יתרה</th></tr></thead>
@@ -16,11 +95,12 @@
       <td data-label="בעלים">{% for p in r.owners %}{{ p.name }}{% if p.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
       <td{% if not r.tenants %} class="hide-sm"{% endif %} data-label="שוכר/ת">{% for p in r.tenants %}{{ p.name }}{% if p.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
       <td class="num" data-label="תשלום חודשי">{{ r.unit.monthly_fee_agorot|ils }} ₪</td>
-      <td data-label="יתרה">{{ ui.balance(r.balance) }}{% if r.overdue > 0 %} <span class="muted">מזה בפיגור <span class="num">{{ r.overdue|ils }} ₪</span></span>{% endif %}</td>
+      <td data-label="יתרה">{{ ui.balance(r.balance) }}{% if r.overdue > 0 %} <span class="muted">מזה בפיגור <span class="num">{{ r.overdue|ils }} ₪</span></span>{% endif %}{% if r.standing %} {{ ui.chip('plain', 'הוראת קבע') }}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+</div></details>
 </div>
 {% endblock %}

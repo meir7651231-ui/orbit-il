@@ -1,22 +1,50 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>קריאות שירות</h1><p>{{ overview.open }} פתוחות{% if overview.overdue %} · {{ overview.overdue }} חורגות מיעד הטיפול{% endif %}{% if overview.awaiting_approval %} · {{ overview.awaiting_approval }} ממתינות לאישור{% endif %}</p></div></div>
-<section class="card" aria-labelledby="open-h">
-  <h2 id="open-h">פתוחות</h2>
-  {% if overview.tickets %}
-  <ul class="items">
-    {% for t in overview.tickets %}
-    <li><div class="row"><a class="grow" href="{{ base }}/tickets/{{ t.ticket_id }}"><strong>{{ t.ticket_id }}. {{ t.summary }}</strong></a>
-      <span>{{ ui.ticket_chip(t.status, t.overdue) }} {{ ui.urgency_chip(t.urgency) }}</span></div>
-      <span class="muted">{{ t.category|category }}{% if t.vendor_name %} · {{ t.vendor_name }}{% endif %} · נפתחה {{ t.opened_at|d }} · יעד {{ t.deadline|d }}{% if t.scheduled_for %} · ביקור {{ t.scheduled_for|dt }}{% endif %}</span></li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="empty">אין קריאות פתוחות.</p>{% endif %}
-</section>
-<details class="more"><summary>פתיחת קריאה חדשה</summary><div class="body">
+{% set lanes = [
+  ('ממתינות להחלטת הנציגות', 'flag', ['awaiting_approval'], 'אין קריאה שמחכה לאישור שלכם.'),
+  ('בבדיקה ובהצעות מחיר', 'search', ['new', 'triaged', 'awaiting_quotes'], 'אין קריאות בבדיקה.'),
+  ('אצל בעל המקצוע', 'wrench', ['assigned', 'scheduled', 'in_progress'], 'אין עבודות בביצוע.'),
+  ('ממתינות לאישור סיום', 'check-circle', ['done_by_vendor', 'verified'], 'אין עבודות שמחכות לאישור סיום.'),
+] %}
+<div class="cm cm-tickets">
+<div class="cm-head"><div class="cm-head-main"><h1>קריאות שירות</h1><p>{{ overview.open }} פתוחות{% if overview.overdue %} · {{ overview.overdue }} חורגות מיעד הטיפול{% endif %}{% if overview.awaiting_approval %} · {{ overview.awaiting_approval }} ממתינות לאישור{% endif %}</p></div>
+  <div class="cm-head-side"><a class="btn" href="#new-ticket">{{ cm.icon('plus') }}קריאה חדשה</a></div></div>
+
+<h2 id="open-h" class="sr-only">פתוחות</h2>
+{% if overview.tickets %}
+<div class="cm-board" aria-labelledby="open-h">
+  {% for title, ic, stages, none_text in lanes %}
+  {% set items = overview.tickets|selectattr('stage', 'in', stages)|list %}
+  <section class="cm-lane{% if loop.first and items %} act{% endif %}" aria-labelledby="lane-{{ loop.index }}">
+    <h3 class="cm-lane-h" id="lane-{{ loop.index }}">{{ cm.icon(ic) }}{{ title }}<b>{{ items|length }}</b></h3>
+    {% if items %}
+    <ul>
+      {% for t in items %}
+      <li><a class="cm-ticket{% if t.urgency in ('urgent', 'emergency') %} {{ t.urgency }}{% endif %}{% if t.overdue %} late{% endif %}" href="{{ base }}/tickets/{{ t.ticket_id }}">
+        <strong class="cm-ticket-t"><small>{{ t.ticket_id }}.</small>{{ t.summary }}</strong>
+        <span class="cm-ticket-c">{{ ui.urgency_chip(t.urgency) }}{{ ui.ticket_chip(t.status, t.overdue) }}</span>
+        <span class="cm-ticket-m muted">
+          <span>{{ cm.icon('wrench') }}{{ t.category|category }}{% if t.vendor_name %} · {{ t.vendor_name }}{% endif %}</span>
+          <span>{{ cm.icon('calendar') }}נפתחה {{ t.opened_at|d }}</span>
+          <span{% if t.overdue %} class="late-t"{% endif %}>{{ cm.icon('clock') }}יעד {{ t.deadline|d }}</span>
+          {% if t.scheduled_for %}<span>{{ cm.icon('door') }}ביקור {{ t.scheduled_for|dt }}</span>{% endif %}
+        </span></a></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="cm-lane-0">{{ none_text }}</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ cm.empty('check-circle', 'אין קריאות פתוחות.', 'דיירים פותחים קריאה בוואטסאפ, ואפשר לפתוח קריאה גם מכאן.') }}</div>
+{% endif %}
+
+<details class="more" id="new-ticket"><summary>פתיחת קריאה חדשה</summary><div class="body">
   <p class="muted">גם בשם דייר שאין לו וואטסאפ. מקרה חירום (הצפה, מעלית תקועה עם אנשים, ריח גז) מדווחים בוואטסאפ או בטלפון, לא כאן.</p>
   <form method="post" action="{{ base }}/tickets">{{ ui.csrf() }}
+    <div class="field" data-err="צריך לתאר את התקלה, לפחות בכמה מילים."><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5"></textarea></div>
     <div class="fields">
       <div class="field"><label for="t-cat">תחום</label><select id="t-cat" name="category">{% for t in trades %}<option value="{{ t }}">{{ t|category }}</option>{% endfor %}</select></div>
       <div class="field"><label for="t-urg">דחיפות</label><select id="t-urg" name="urgency"><option value="normal">רגילה</option><option value="urgent">דחופה</option></select></div>
@@ -24,18 +52,22 @@
       <div class="field"><label for="t-unit">נוגעת לדירה אחת? <span class="hint">רשות</span></label><select id="t-unit" name="unit_id"><option value="">לא, רכוש משותף</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
       <div class="field"><label for="t-est">אומדן עלות בשקלים <span class="hint">רשות</span></label><input class="ltr" id="t-est" name="estimate" type="text" inputmode="decimal"></div>
     </div>
-    <div class="field"><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5"></textarea></div>
     <button class="btn" type="submit">פתיחת הקריאה</button>
   </form></div></details>
+
 <section class="card" aria-labelledby="closed-h">
   <h2 id="closed-h">נסגרו לאחרונה</h2>
   {% if closed %}
-  <ul class="items">
+  <ul class="cm-list">
     {% for t in closed %}
-    <li><div class="row"><a class="grow" href="{{ base }}/tickets/{{ t.id }}">{{ t.id }}. {{ t.description or t.location or '' }}</a>{{ ui.ticket_chip(t.status.value) }}</div>
-      <span class="muted">{{ t.category|category }}{% if vendors.get(t.assigned_vendor_id) %} · {{ vendors.get(t.assigned_vendor_id) }}{% endif %} · נפתחה {{ t.opened_at|d }}{% if t.closed_at %} · נסגרה {{ t.closed_at|d }}{% endif %}</span></li>
+    <li><a class="cm-row" href="{{ base }}/tickets/{{ t.id }}">
+      <span class="cm-bubble sm {{ 'good' if t.status.value in ('closed', 'verified') else '' }}">{{ cm.icon('check' if t.status.value in ('closed', 'verified') else 'x') }}</span>
+      <span class="cm-row-b"><span class="cm-row-t">{{ t.id }}. {{ t.description or t.location or '' }}</span>
+        <span class="cm-row-s muted">{{ t.category|category }}{% if vendors.get(t.assigned_vendor_id) %} · {{ vendors.get(t.assigned_vendor_id) }}{% endif %} · נפתחה {{ t.opened_at|d }}{% if t.closed_at %} · נסגרה {{ t.closed_at|d }}{% endif %}</span></span>
+      <span class="cm-row-e">{{ ui.ticket_chip(t.status.value) }}</span></a></li>
     {% endfor %}
   </ul>
-  {% else %}<p class="empty">עוד לא נסגרו קריאות.</p>{% endif %}
+  {% else %}{{ cm.empty('archive', 'עוד לא נסגרו קריאות.', 'קריאה שטופלה ואושרה תופיע כאן.') }}{% endif %}
 </section>
+</div>
 {% endblock %}

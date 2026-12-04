@@ -1,71 +1,119 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head">
-  <div><h1>דירה {{ unit.number }}</h1><p><a href="{{ base }}/units">כל הדירות</a>{% if unit.floor is not none %} · קומה {{ unit.floor }}{% endif %}{% if unit.area_sqm %} · {{ unit.area_sqm|round|int }} מ"ר{% endif %}</p></div>
-  <div class="actions">
-    <a class="btn secondary small" href="{{ base }}/setup/units/{{ unit.id }}">עריכת הדירה והדיירים</a>
-    <a class="btn secondary small" href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת ב-PDF</a>
-    <a class="btn secondary small" href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
+{% set bal = unit_statement.balance_agorot %}
+<div class="cm cm-unit-page">
+<div class="cm-head">
+  <div class="cm-head-main">
+    {{ cm.crumb(base ~ '/units', 'כל הדירות') }}
+    <h1>דירה {{ unit.number }}</h1>
+    <p>{% if unit.floor is not none %}קומה {{ unit.floor }}{% endif %}{% if unit.area_sqm %}{% if unit.floor is not none %} · {% endif %}{{ unit.area_sqm|round|int }} מ"ר{% endif %}{% if unit.floor is not none or unit.area_sqm %} · {% endif %}תשלום חודשי <span class="num">{{ unit.monthly_fee_agorot|ils }} ₪</span></p>
   </div>
+  <div class="cm-head-side"><a class="btn secondary small" href="{{ base }}/setup/units/{{ unit.id }}">{{ cm.icon('edit') }}עריכת הדירה והדיירים</a></div>
 </div>
-<p class="confidential">חסוי: כרטסת הדירה מיועדת לחברי הנציגות ולבעל הדירה בלבד.</p>
-<div class="grid">
-  <section class="card tile"><span class="label">יתרה</span>
-    <span class="value">{{ ui.balance(unit_statement.balance_agorot) }}</span>
-    <span class="note">{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}{% if case %} · בטיפול: {{ case.stage|debt_stage }}{% endif %}</span></section>
-  <section class="card">
-    <h2>מי בדירה</h2>
-    <ul class="items">
-      {% for p in people %}<li><strong>{{ p.name }}</strong> <span class="muted">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span><br><span class="num">{{ p.phone|phone }}</span></li>{% else %}<li class="empty">לא רשומים אנשים לדירה.</li>{% endfor %}
-    </ul>
-  </section>
-</div>
-<section class="card" aria-labelledby="st-h">
-  <div class="card-head"><h2 id="st-h">כרטסת</h2><span class="muted">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></span></div>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="num">חיוב</th><th class="num">תשלום</th><th class="num">יתרה</th></tr></thead>
-    <tbody>
-    {% for line in unit_statement.lines %}
-    <tr>
-      <td data-label="תאריך">{{ line.date|d }}</td>
-      <td class="lead" data-label="פירוט">{{ line.description }}</td>
-      <td data-label="אסמכתה">{{ line.reference }}</td>
-      <td class="num" data-label="חיוב">{% if line.debit_agorot %}{{ line.debit_agorot|ils }}{% endif %}</td>
-      <td class="num" data-label="תשלום">{% if line.credit_agorot %}{{ line.credit_agorot|ils }}{% endif %}</td>
-      <td class="num" data-label="יתרה">{{ line.balance_agorot|ils }}</td>
-    </tr>
-    {% else %}<tr><td class="full empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
-    </tbody>
-  </table>
+{{ cm.confidential('חסוי: כרטסת הדירה מיועדת לחברי הנציגות ולבעל הדירה בלבד.') }}
+
+<section class="cm-hero" aria-labelledby="bal-h">
+  <div class="cm-hero-grid">
+    <div>
+      <span class="cm-eyebrow" id="bal-h">יתרה</span>
+      {% if bal > 0 %}<span class="cm-figure bad">{{ cm.fig(bal) }}</span>
+      {% elif bal < 0 %}<span class="cm-figure">{{ cm.fig(-bal) }}</span>
+      {% else %}<span class="cm-figure good">{{ cm.fig(0) }}</span>{% endif %}
+      <p class="cm-hero-sub">
+        {% if bal > 0 %}{{ ui.chip('bad', 'חוב') }}{% elif bal < 0 %}{{ ui.chip('info', 'זכות') }}{% else %}{{ ui.chip('good', 'מאוזן') }}{% endif %}
+        <span>{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}</span>
+        {% if case %}<a href="{{ base }}/debtors">בטיפול: {{ case.stage|debt_stage }}</a>{% endif %}
+      </p>
+      <div class="cm-hero-actions">
+        <a class="btn" href="#pay-h">{{ cm.icon('plus') }}רישום תשלום</a>
+        <a class="cm-tap" href="{{ base }}/units/{{ unit.id }}/statement.pdf">{{ cm.icon('download') }}כרטסת ב-PDF</a>
+        <a class="cm-tap" href="{{ base }}/units/{{ unit.id }}/statement.csv">{{ cm.icon('download') }}כרטסת ב-CSV</a>
+      </div>
+    </div>
+    <div>
+      {% set charged = unit_statement.charged_agorot %}{% set paid = unit_statement.paid_agorot %}
+      {% set share = (paid * 1000 // charged) if charged > 0 else 0 %}
+      <span class="cm-eyebrow">שולם מתוך כל החיובים</span>
+      {{ cm.bar([('good', [share, 1000]|min)], 'שולם ' ~ (share // 10) ~ ' אחוז מהחיובים') }}
+      <ul class="cm-legend">
+        <li class="good"><i></i>תשלומים: <b><span class="num">{{ paid|ils }} ₪</span></b></li>
+        <li><i></i>חיובים: <b><span class="num">{{ charged|ils }} ₪</span></b></li>
+      </ul>
+    </div>
   </div>
 </section>
-<div class="cols">
-  <section class="card" aria-labelledby="rc-h">
-    <h2 id="rc-h">קבלות</h2>
-    {% if receipts %}
-    <ul class="items">
-      {% for receipt, payment in receipts %}
-      <li class="row"><span>קבלה {{ receipt.number }} · {{ payment.received_at|d }} · {{ ui.money(payment.amount_agorot) }} · {{ payment.method|method }}</span>
-        <a href="{{ base }}/receipts/{{ receipt.id }}.pdf">הורדה</a></li>
+
+<div class="cm-split">
+  <section class="card" aria-labelledby="st-h">
+    <div class="card-head"><h2 id="st-h">כרטסת</h2><span class="muted">חיובים: <span class="num">{{ charged|ils }} ₪</span> · תשלומים: <span class="num">{{ paid|ils }} ₪</span></span></div>
+    {% if unit_statement.lines %}
+    <ol class="cm-ledger" reversed>
+      {% set ns = namespace(month='') %}
+      {% for line in unit_statement.lines|reverse %}
+      {% set m = line.date.strftime('%Y-%m') %}
+      {% if m != ns.month %}{% set ns.month = m %}<li class="cm-ledger-m" role="presentation">{{ m|period }}</li>{% endif %}
+      <li class="{{ 'in' if line.kind == 'payment' else ('back' if line.kind == 'reversal' else 'out') }}">
+        <div class="cm-row">
+          <span class="cm-bubble {{ 'good' if line.kind == 'payment' else ('warn' if line.kind == 'reversal' else '') }}">{{ cm.icon('arrow-in' if line.kind == 'payment' else ('x' if line.kind == 'reversal' else 'receipt')) }}</span>
+          <span class="cm-row-b"><span class="cm-row-t">{{ line.description }}</span>
+            <span class="cm-row-s">{{ line.date|d }}{% if line.reference %} · {{ line.reference }}{% endif %}</span></span>
+          <span class="cm-row-e">
+            {% if line.debit_agorot %}<span class="num" title="חיוב">{{ line.debit_agorot|ils }} ₪</span>{% endif %}
+            {% if line.credit_agorot %}<span class="num" title="תשלום">{% if line.credit_agorot > 0 %}+{% endif %}{{ line.credit_agorot|ils }} ₪</span>{% endif %}
+            <small>יתרה <span class="num">{{ line.balance_agorot|ils }}</span></small>
+          </span>
+          {% if line.kind == 'payment' and line.reference %}{% for receipt, payment in receipts if line.reference == 'קבלה ' ~ receipt.number %}
+          <span class="cm-row-x"><a class="cm-tap" href="{{ base }}/receipts/{{ receipt.id }}.pdf" aria-label="קבלה {{ receipt.number }}, פתיחה">{{ cm.icon('receipt') }}הקבלה</a></span>{% endfor %}{% endif %}
+        </div>
+      </li>
       {% endfor %}
-    </ul>
-    {% else %}<p class="empty">אין קבלות.</p>{% endif %}
+    </ol>
+    {% else %}{{ cm.empty('receipt', 'אין עדיין חיובים או תשלומים.', 'החיוב הראשון נוצר בתחילת החודש, ותשלומים מופיעים כאן ברגע שהם נרשמים.') }}{% endif %}
   </section>
-  <section class="card" aria-labelledby="pay-h">
-    <h2 id="pay-h">רישום תשלום שהתקבל</h2>
-    <p class="muted">מזומן או צ'ק שהנציגות הפקידה בחשבון הבניין, או העברה שזוהתה. נרשם תשלום ומופקת קבלה ממוספרת.</p>
-    <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
-      <input type="hidden" name="unit_id" value="{{ unit.id }}"><input type="hidden" name="back" value="unit">
-      <div class="fields">
-        <div class="field"><label for="amount">סכום בשקלים</label><input class="ltr" id="amount" name="amount" type="text" inputmode="decimal" required></div>
-        <div class="field"><label for="method">אמצעי התשלום</label>
-          <select id="method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
-        <div class="field"><label for="received_on">תאריך קבלת התשלום</label><input id="received_on" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
-      </div>
-      <button class="btn" type="submit">רישום התשלום</button>
-    </form>
-  </section>
+
+  <div class="cm-stack">
+    <section class="card" aria-labelledby="pay-h">
+      <h2 id="pay-h">רישום תשלום שהתקבל</h2>
+      <p class="muted">מזומן או צ'ק שהנציגות הפקידה בחשבון הבניין, או העברה שזוהתה. נרשם תשלום ומופקת קבלה ממוספרת.</p>
+      <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
+        <input type="hidden" name="unit_id" value="{{ unit.id }}"><input type="hidden" name="back" value="unit">
+        <div class="fields">
+          <div class="field" data-err="צריך לכתוב סכום, למשל 350."><label for="amount">סכום בשקלים{% if bal > 0 %} <span class="hint">היתרה לתשלום: {{ bal|ils }}</span>{% endif %}</label><input class="ltr" id="amount" name="amount" type="text" inputmode="decimal" required></div>
+          <div class="field"><label for="method">אמצעי התשלום</label>
+            <select id="method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
+          <div class="field"><label for="received_on">תאריך קבלת התשלום <span class="hint">ברירת המחדל: היום</span></label><input id="received_on" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+        </div>
+        <button class="btn" type="submit">רישום התשלום</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="who-h">
+      <h2 id="who-h">מי בדירה</h2>
+      {% if people %}
+      <ul class="cm-list">
+        {% for p in people %}<li><div class="cm-row">{{ cm.avatar(p.name, 'accent' if p.is_payer else '') }}
+          <span class="cm-row-b"><strong class="cm-row-t">{{ p.name }}</strong> <span class="cm-row-s muted">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span></span>
+          <span class="cm-row-e">{% if p.phone %}<span class="cm-tel">{{ cm.icon('phone') }}<span class="num">{{ p.phone|phone }}</span></span>{% else %}<span class="num">{{ p.phone|phone }}</span>{% endif %}</span></div></li>{% endfor %}
+      </ul>
+      {% else %}{{ cm.empty('users', 'לא רשומים אנשים לדירה.', 'מוסיפים בעלים או שוכר במסך עריכת הדירה.') }}{% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="rc-h">
+      <h2 id="rc-h">קבלות</h2>
+      {% if receipts %}
+      <ul class="cm-list">
+        {% for receipt, payment in receipts %}
+        <li><a class="cm-row" href="{{ base }}/receipts/{{ receipt.id }}.pdf">
+          <span class="cm-bubble sm">{{ cm.icon('receipt') }}</span>
+          <span class="cm-row-b"><span class="cm-row-t">קבלה {{ receipt.number }} · {{ payment.received_at|d }} · {{ ui.money(payment.amount_agorot) }} · {{ payment.method|method }}</span></span>
+          <span class="cm-tap">{{ cm.icon('download') }}הורדה</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ cm.empty('receipt', 'אין קבלות.', 'קבלה ממוספרת מופקת עם כל תשלום שנרשם.') }}{% endif %}
+    </section>
+  </div>
+</div>
 </div>
 {% endblock %}

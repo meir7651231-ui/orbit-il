@@ -1,16 +1,24 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>הפעלת הבניין</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · {{ building.address }}, {{ building.city }}</p></div>
-  <span>{{ ui.chip('good' if building.status.value == 'active' else 'warn', building.status|building_status) }}</span></div>
+{% set ok_n = checks|selectattr('ok')|list|length %}
+{% set must = checks|rejectattr('ok')|selectattr('blocking')|list|length %}
+<div class="cm cm-setup">
+<div class="cm-head"><div class="cm-head-main">{{ cm.crumb(admin_base, 'פרטי הבניין') }}<h1>הפעלת הבניין</h1><p>{{ building.address }}, {{ building.city }}</p></div>
+  <div class="cm-head-side">{{ ui.chip('good' if building.status.value == 'active' else 'warn', building.status|building_status) }}</div></div>
 {% if not can_activate %}
 <div class="notice info" role="status"><strong>אין מה להפעיל.</strong> הבניין במצב "{{ building.status|building_status }}"{% if building.start_date %}; השירות התחיל ב-{{ building.start_date|d }}{% endif %}. רק בניין במצב "בקליטה" מפעילים.</div>
 {% endif %}
 <section class="card" aria-labelledby="ck-h">
   <h2 id="ck-h">בדיקת מוכנות</h2>
-  <ul class="items checks">
+  {% if checks %}
+  <div class="cm-readiness"><div class="cm-gauge">{{ cm.ring(ok_n * 100 // (checks|length), 'bad' if must else 'good', 'כמה מהבדיקות תקינות') }}<b>{{ ok_n }}/{{ checks|length }}</b></div>
+    <p>{% if must %}<strong>{{ must|count_he('תנאי חובה אחד חסר', 'תנאי חובה חסרים') }}.</strong> עד שיושלם אי אפשר להפעיל.{% elif ok_n == checks|length %}<strong>הכול מוכן.</strong>{% else %}<strong>אפשר להפעיל.</strong> נשארו דברים שכדאי להשלים.{% endif %}</p></div>
+  {% endif %}
+  <ul class="cm-checks checks">
     {% for c in checks %}
-    <li>{% if c.ok %}{{ ui.chip('good', 'תקין') }}{% elif c.blocking %}{{ ui.chip('bad', 'חובה') }}{% else %}{{ ui.chip('warn', 'כדאי להשלים') }}{% endif %} {{ c.text }}</li>
+    <li class="{{ 'ok' if c.ok else ('must' if c.blocking else 'should') }}"><span class="mark">{{ cm.icon('check' if c.ok else ('x' if c.blocking else 'alert')) }}</span><span>{{ c.text }}</span>{% if c.ok %}{{ ui.chip('good', 'תקין') }}{% elif c.blocking %}{{ ui.chip('bad', 'חובה') }}{% else %}{{ ui.chip('warn', 'כדאי להשלים') }}{% endif %}</li>
     {% endfor %}
   </ul>
   <p class="muted">שורה שמסומנת "חובה" עוצרת את ההפעלה. את השאר אפשר להשלים גם אחרי ההפעלה, אבל עדיף לפני.</p>
@@ -18,22 +26,23 @@
 {% if can_activate %}
 <section class="card" aria-labelledby="go-h">
   <h2 id="go-h">מה יקרה בלחיצה על "הפעלה"</h2>
-  <ol>
+  <ol class="cm-consequences">
     <li>הבניין עובר למצב "פעיל", והחודש הקלנדרי הראשון הוא בלי דמי ניהול לחברה.</li>
     <li>יתרות החוב הפתוחות שנקלטו הופכות לחיובים בכרטסות הדירות.</li>
     <li>נוצר החיוב החודשי של החודש הנוכחי לכל דירה (אם יום תחילת השירות הוא היום או קודם).</li>
     <li>לכל דייר ולכל חבר נציגות שיש לו מספר טלפון ({{ recipients }} אנשים) נשלחת בוואטסאפ הודעת הפתיחה: מי אנחנו, יידוע הפרטיות, איך פונים ואיך משלמים. ההודעות יוצאות רק בשעות השליחה המותרות.</li>
   </ol>
-  <p><strong>אי אפשר לבטל הפעלה:</strong> ההודעות נשלחות והחיובים נוצרים. חיוב שגוי אפשר לבטל אחר כך במסך "חיובים ותשלומים".</p>
+  <div class="notice warn" role="note"><strong>אי אפשר לבטל הפעלה:</strong> ההודעות נשלחות והחיובים נוצרים. חיוב שגוי אפשר לבטל אחר כך במסך "חיובים ותשלומים".</div>
   {% if blocked %}
-  {{ ui.locked('יש תנאי חובה שלא מולא (מסומן ברשימה למעלה). אחרי שמשלימים אותו אפשר להפעיל.') }}
+  {{ cm.locked('יש תנאי חובה שלא מולא (מסומן ברשימה למעלה). אחרי שמשלימים אותו אפשר להפעיל.') }}
   {% else %}
   <form method="post" action="{{ admin_base }}/activate">{{ ui.csrf() }}
-    <div class="fields"><div class="field"><label for="start">יום תחילת השירות</label><input id="start" name="start_date" type="date" value="{{ today.isoformat() }}" required></div></div>
+    <div class="fields"><div class="field" data-err="צריך לבחור את יום תחילת השירות."><label for="start">יום תחילת השירות <span class="hint">ברירת המחדל: היום</span></label><input id="start" name="start_date" type="date" value="{{ today.isoformat() }}" required></div></div>
     <div class="field"><label class="check" for="confirm"><input id="confirm" name="confirm" type="checkbox" value="1" required> קראתי מה יקרה, והנציגות אישרה את תחילת השירות.</label></div>
-    <button class="btn" type="submit">הפעלת הבניין</button>
+    <button class="btn big cm-wide-sm" type="submit">{{ cm.icon('power') }}הפעלת הבניין</button>
   </form>
   {% endif %}
 </section>
 {% endif %}
+</div>
 {% endblock %}

@@ -1,44 +1,51 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
 {% set v = values %}
-<div class="page-head"><div><h1>{{ vendor.name if vendor else 'ספק חדש' }}</h1><p><a href="/admin/vendors">כל הספקים</a> · כרטיס הספק משותף לכל הבניינים שהוא עובד איתם.</p></div>
-  {% if vendor %}<span>{% if vendor.active %}{{ ui.chip('good', 'פעיל') }}{% else %}{{ ui.chip('bad', 'לא פעיל') }}{% endif %}</span>{% endif %}</div>
+<div class="cm cm-setup">
+<div class="cm-head"><div class="cm-head-main">{{ cm.crumb('/admin/vendors', 'כל הספקים') }}<h1>{{ vendor.name if vendor else 'ספק חדש' }}</h1><p>כרטיס הספק משותף לכל הבניינים שהוא עובד איתם.</p></div>
+  {% if vendor %}<div class="cm-head-side">{% if vendor.active %}{{ ui.chip('good', 'פעיל') }}{% else %}{{ ui.chip('bad', 'לא פעיל') }}{% endif %}</div>{% endif %}</div>
 {% if error %}<div class="notice bad" role="alert"><strong>הפרטים לא נשמרו.</strong> {{ error }}</div>{% endif %}
 <section class="card" aria-labelledby="vf-h">
   <h2 id="vf-h">פרטי הספק</h2>
   <form method="post" action="{{ '/admin/vendors/' ~ vendor.id if vendor else '/admin/vendors/new' }}">{{ ui.csrf() }}
     <div class="fields">
-      <div class="field"><label for="v-name">שם הספק</label><input id="v-name" name="name" type="text" maxlength="200" value="{{ v.name }}" required></div>
+      <div class="field" data-err="צריך לכתוב את שם הספק."><label for="v-name">שם הספק</label><input id="v-name" name="name" type="text" maxlength="200" value="{{ v.name }}" required></div>
       <div class="field"><label for="v-trade">תחום</label><select id="v-trade" name="trade">{% for t in trades %}<option value="{{ t }}"{% if v.trade == t %} selected{% endif %}>{{ t|category }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="v-phone">טלפון <span class="hint">לוואטסאפ ולשיחת חירום</span></label><input class="ltr" id="v-phone" name="phone" type="tel" inputmode="tel" value="{{ v.phone|phone if (v.phone or '').startswith('+') else v.phone }}" required></div>
+      <div class="field" data-err="צריך מספר טלפון, למשל 050-1234567."><label for="v-phone">טלפון <span class="hint">לוואטסאפ ולשיחת חירום</span></label><input class="ltr" id="v-phone" name="phone" type="tel" inputmode="tel" value="{{ v.phone|phone if (v.phone or '').startswith('+') else v.phone }}" required></div>
       <div class="field"><label for="v-lic">מספר רישיון <span class="hint">אם נדרש בתחום</span></label><input class="ltr" id="v-lic" name="license_number" type="text" maxlength="60" value="{{ v.license_number }}"></div>
       <div class="field"><label for="v-lice">תוקף הרישיון</label><input id="v-lice" name="license_expiry" type="date" value="{{ v.license_expiry }}"></div>
       <div class="field"><label for="v-ins">תוקף הביטוח</label><input id="v-ins" name="insurance_expiry" type="date" value="{{ v.insurance_expiry }}"></div>
       <div class="field"><label for="v-night">תעריף קריאת לילה, בשקלים <span class="hint">כפי שסוכם עם הכונן</span></label><input class="ltr" id="v-night" name="night_callout" type="text" inputmode="decimal" value="{{ v.night_callout }}"></div>
     </div>
     <div class="field"><label class="check" for="v-shabbat"><input id="v-shabbat" name="available_shabbat_holidays" type="checkbox" value="1"{% if v.available_shabbat_holidays %} checked{% endif %}> זמין לקריאות בשבת ובחג. בלי הסימון, הספק אינו נקרא מערב שבת או חג ועד צאתם, גם בחירום.</label></div>
-    <p class="muted">ספק שתוקף הרישיון או הביטוח שלו פג אינו משובץ לעבודה, ומתקבלת על כך התראה.</p>
+    <p class="cm-form-note">{{ cm.icon('info') }}<span class="muted">ספק שתוקף הרישיון או הביטוח שלו פג אינו משובץ לעבודה, ומתקבלת על כך התראה.</span></p>
     <button class="btn" type="submit">{{ 'שמירת פרטי הספק' if vendor else 'פתיחת כרטיס הספק' }}</button>
   </form>
 </section>
 {% if vendor %}
 <section class="card" aria-labelledby="vb-h">
   <h2 id="vb-h">בניינים</h2>
-  <ul class="items">
-    {% for l in links %}<li><a href="/admin/buildings/{{ l.building_id }}/vendors">{{ building_names.get(l.building_id, '') }}</a> <span class="muted">{{ l.trade|category }}</span>{% if l.is_default %} {{ ui.chip('good', 'ספק קבוע') }}{% endif %}{% if l.is_on_call %} {{ ui.chip('info', 'כונן ' ~ l.on_call_priority) }}{% endif %}</li>
-    {% else %}<li class="empty">הספק עוד לא שויך לבניין. משייכים במסך "ספקים וכוננים" של הבניין.</li>{% endfor %}
+  {% if links %}
+  <ul class="cm-list">
+    {% for l in links %}<li><a class="cm-row" href="/admin/buildings/{{ l.building_id }}/vendors"><span class="cm-bubble">{{ cm.icon('building') }}</span><span class="cm-row-b"><span class="cm-row-t">{{ building_names.get(l.building_id, '') }}</span> <span class="cm-row-s muted">{{ l.trade|category }}</span></span><span class="cm-row-e">{% if l.is_default %} {{ ui.chip('good', 'ספק קבוע') }}{% endif %}{% if l.is_on_call %} {{ ui.chip('info', 'כונן ' ~ l.on_call_priority) }}{% endif %}</span></a></li>{% endfor %}
   </ul>
+  {% else %}{{ cm.empty('building', 'הספק עוד לא שויך לבניין. משייכים במסך "ספקים וכוננים" של הבניין.') }}{% endif %}
 </section>
+{% if vendor.active %}<div class="cm-zone"><h2>פעולה חריגה</h2>{% endif %}
 <section class="card" aria-labelledby="va-h">
   <h2 id="va-h">{{ 'השבתת הספק' if vendor.active else 'הפעלה מחדש' }}</h2>
   <form method="post" action="/admin/vendors/{{ vendor.id }}/active">{{ ui.csrf() }}
     <input type="hidden" name="active" value="{{ '0' if vendor.active else '1' }}">
     {% if vendor.active %}
     <p class="muted">ספק מושבת אינו משובץ לקריאות חדשות ואינו מקבל קריאות חירום. ההיסטוריה, החשבוניות והשיוכים לבניינים נשארים.</p>
+    <div class="field"><label class="check" for="va-confirm"><input id="va-confirm" type="checkbox" required> להשבית את {{ vendor.name }} בכל הבניינים.</label></div>
     <button class="btn danger" type="submit">השבתה</button>
     {% else %}<button class="btn secondary" type="submit">הפעלה מחדש</button>{% endif %}
   </form>
 </section>
+{% if vendor.active %}</div>{% endif %}
 {% endif %}
+</div>
 {% endblock %}

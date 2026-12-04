@@ -1,0 +1,53 @@
+{# Shared pieces of the committee and building-management screens. Styles: /static/css/committee.css (.cm-). #}
+
+{% macro icon(name, cls='') %}<svg class="cm-i{% if cls %} {{ cls }}{% endif %}" aria-hidden="true" focusable="false"><use href="/static/committee/icons.svg#{{ name }}"></use></svg>{% endmacro %}
+
+{# the way back, above the page title #}
+{% macro crumb(href, text) %}<a class="cm-crumb" href="{{ href }}">{{ icon('back') }}<span>{{ text }}</span></a>{% endmacro %}
+
+{# a designed empty state: what is missing, in words, and what to do about it #}
+{% macro empty(icon_name, title, hint='') %}<div class="cm-empty"><span class="cm-empty-i">{{ icon(icon_name) }}</span><p class="cm-empty-t empty">{{ title }}</p>{% if hint %}<p class="cm-empty-h">{{ hint }}</p>{% endif %}</div>{% endmacro %}
+
+{# the round mark with the first letter of a name #}
+{% macro avatar(name, tone='') %}<span class="cm-av{% if tone %} {{ tone }}{% endif %}" aria-hidden="true">{{ (name or '?')|trim|first }}</span>{% endmacro %}
+
+{# a horizontal bar: `parts` is a list of (kind, share out of 1000); drawn right to left #}
+{% macro bar(parts, label='') %}
+<svg class="cm-bar" viewBox="0 0 1000 10" preserveAspectRatio="none" role="img" aria-label="{{ label }}">
+  <rect class="track" x="0" y="0" width="1000" height="10"></rect>
+  {%- set ns = namespace(x=1000) %}
+  {%- for kind, share in parts %}{% if share > 0 %}{% set ns.x = ns.x - share %}<rect class="{{ kind }}" x="{{ ns.x }}" y="0" width="{{ share }}" height="10"></rect>{% endif %}{% endfor %}
+</svg>
+{% endmacro %}
+
+{# a ring that fills clockwise from the top: pct is 0 to 100 #}
+{% macro ring(pct, kind='accent', label='') %}
+<svg class="cm-ring {{ kind }}" viewBox="0 0 44 44" role="img" aria-label="{{ label }}">
+  <circle class="track" cx="22" cy="22" r="18" pathLength="100"></circle>
+  <circle class="value" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="{{ pct }} 100" transform="rotate(-90 22 22)"></circle>
+</svg>
+{% endmacro %}
+
+{# a sparkline: values are 0 to 10000 (basis points), oldest first; drawn right to left like the text #}
+{% macro spark(values, label='') %}
+{% set n = values|length %}
+<svg class="cm-spark" viewBox="0 0 200 48" preserveAspectRatio="none" role="img" aria-label="{{ label }}">
+  {%- if n > 1 %}
+  <polyline class="area" points="200,48 {% for v in values %}{{ (200 - loop.index0 * 200 / (n - 1))|round(1) }},{{ (44 - v * 40 / 10000)|round(1) }} {% endfor %}0,48"></polyline>
+  <polyline class="line" points="{% for v in values %}{{ (200 - loop.index0 * 200 / (n - 1))|round(1) }},{{ (44 - v * 40 / 10000)|round(1) }} {% endfor %}"></polyline>
+  {%- endif %}
+</svg>
+{% endmacro %}
+
+{# status with a mark and a word (never colour alone) #}
+{% macro state(kind, text) %}<span class="cm-state {{ kind }}">{{ icon({'good': 'check', 'bad': 'alert', 'warn': 'clock', 'info': 'info', 'plain': 'pause'}.get(kind, 'info')) }}<span>{{ text }}</span></span>{% endmacro %}
+
+{# why something is not available to this person, as a quiet lock line #}
+{% macro locked(reason, strong='') %}<p class="cm-locked">{{ icon('lock') }}<span>{% if strong %}<strong>{{ strong }}</strong> {% endif %}{{ reason }}</span></p>{% endmacro %}
+{% macro unavailable(reason) %}{{ locked(reason, 'האישור אינו זמין לך.') }}{% endmacro %}
+
+{# a large money figure: the whole shekels large, the agorot and the sign small #}
+{% macro fig(agorot) %}{% set t = (agorot|ils).split('.') %}<span class="num">{{ t[0] }}<small>{% if t|length > 1 %}.{{ t[1] }}{% endif %} ₪</small></span>{% endmacro %}
+
+{# the confidentiality line of a screen #}
+{% macro confidential(text) %}<p class="cm-note confidential">{{ icon('lock') }}<span>{{ text }}</span></p>{% endmacro %}

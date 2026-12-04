@@ -1,14 +1,19 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_cm.html" as cm %}
 {% block content %}
-<div class="page-head"><div><h1>חברי הנציגות</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · מי שנבחר באסיפה הכללית. חבר נציגות נכנס ללוח הבקרה בקוד שנשלח לוואטסאפ שלו.</p></div></div>
+<div class="cm cm-setup">
+<div class="cm-head"><div class="cm-head-main">{{ cm.crumb(admin_base, 'פרטי הבניין') }}<h1>חברי הנציגות</h1><p>מי שנבחר באסיפה הכללית. חבר נציגות נכנס ללוח הבקרה בקוד שנשלח לוואטסאפ שלו.</p></div>
+  <div class="cm-head-side"><a class="btn" href="#add-member">{{ cm.icon('plus') }}הוספת חבר נציגות</a></div></div>
 {% if approvers == 0 %}<div class="notice bad" role="alert"><strong>אין חבר נציגות שרשאי לאשר.</strong> בלי זה אי אפשר להפעיל את הבניין, ואף הוצאה לא תאושר.</div>
 {% elif approvers == 1 %}<div class="notice warn" role="status"><strong>רק חבר נציגות אחד רשאי לאשר.</strong> חבר נציגות אינו יכול לאשר עבודה בדירה שלו, ולכן כדאי שיהיו לפחות שניים.</div>{% endif %}
+{% if members %}<div class="cm-vendors">
 {% for m in members %}
 <section class="card" aria-labelledby="m-{{ m.id }}">
-  <div class="card-head"><h2 id="m-{{ m.id }}">{{ m.person.full_name }}</h2>
-    <span>{{ ui.chip('plain', m.role|committee_role) }}{% if m.can_approve %} {{ ui.chip('good', 'רשאי/ת לאשר') }}{% endif %}{% if m.is_bank_signatory %} {{ ui.chip('info', 'מורשה חתימה') }}{% endif %}</span></div>
-  <p class="num">{{ m.person.phone_e164|phone }} <a href="{{ base }}/setup/people/{{ m.person_id }}">עריכת שם וטלפון</a></p>
+  <div class="cm-person-h">{{ cm.avatar(m.person.full_name, 'accent') }}
+    <div><h2 id="m-{{ m.id }}">{{ m.person.full_name }}</h2>
+      <p class="num cm-person-p">{{ m.person.phone_e164|phone }} <a href="{{ base }}/setup/people/{{ m.person_id }}">עריכת שם וטלפון</a></p></div></div>
+  <p class="cm-chips">{{ ui.chip('plain', m.role|committee_role) }}{% if m.can_approve %} {{ ui.chip('good', 'רשאי/ת לאשר') }}{% endif %}{% if m.is_bank_signatory %} {{ ui.chip('info', 'מורשה חתימה') }}{% endif %}</p>
   <form method="post" action="{{ admin_base }}/committee/{{ m.id }}">{{ ui.csrf() }}
     <div class="fields">
       <div class="field"><label for="role-{{ m.id }}">תפקיד</label><select id="role-{{ m.id }}" name="role">{% for r in roles %}<option value="{{ r }}"{% if m.role.value == r %} selected{% endif %}>{{ r|committee_role }}</option>{% endfor %}</select></div>
@@ -17,23 +22,26 @@
     <div class="field"><label class="check" for="sg-{{ m.id }}"><input id="sg-{{ m.id }}" name="is_bank_signatory" type="checkbox" value="1"{% if m.is_bank_signatory %} checked{% endif %}> מורשה חתימה בחשבון הבנק של הבניין (מסמן רשימת תשלומים כבוצעה)</label></div>
     <button class="btn secondary" type="submit">שמירה</button>
   </form>
-  <details class="sub"><summary>הסרה מהנציגות</summary>
+  <details class="sub cm-danger"><summary>הסרה מהנציגות</summary>
     <form method="post" action="{{ admin_base }}/committee/{{ m.id }}/remove">{{ ui.csrf() }}
       <p class="muted">הכניסות הפתוחות של {{ m.person.full_name }} ללוח הבקרה ינותקו מיד. אישורים שכבר נתן/ה נשארים בתוקף. האדם עצמו נשאר רשום בדירה שלו.</p>
       <div class="field"><label class="check" for="rm-{{ m.id }}"><input id="rm-{{ m.id }}" name="confirm" type="checkbox" value="1" required> להסיר את {{ m.person.full_name }} מהנציגות</label></div>
       <button class="btn danger small" type="submit">הסרה</button></form></details>
 </section>
-{% else %}<div class="card"><p class="empty">עוד לא נרשמו חברי נציגות.</p></div>{% endfor %}
-<details class="more"{% if not members %} open{% endif %}><summary>הוספת חבר נציגות</summary><div class="body">
+{% endfor %}
+</div>
+{% else %}<div class="card">{{ cm.empty('users', 'עוד לא נרשמו חברי נציגות.', 'מוסיפים את מי שנבחר באסיפה הכללית בטופס שלמטה.') }}</div>{% endif %}
+<details class="more" id="add-member"{% if not members %} open{% endif %}><summary>הוספת חבר נציגות</summary><div class="body">
   <form method="post" action="{{ admin_base }}/committee">{{ ui.csrf() }}
     <div class="fields">
       <div class="field"><label for="c-person">מי <span class="hint">מהאנשים שרשומים בבניין ויש להם טלפון</span></label><select id="c-person" name="person_id"><option value="">אדם שאינו ברשימה (ממלאים שם וטלפון)</option>{% for p in candidates %}<option value="{{ p.id }}">{{ p.full_name }}</option>{% endfor %}</select></div>
       <div class="field"><label for="c-name">שם מלא <span class="hint">רק לאדם שאינו ברשימה</span></label><input id="c-name" name="full_name" type="text" maxlength="200"></div>
       <div class="field"><label for="c-phone">טלפון נייד <span class="hint">רק לאדם שאינו ברשימה</span></label><input class="ltr" id="c-phone" name="phone" type="tel" inputmode="tel"></div>
-      <div class="field"><label for="c-role">תפקיד</label><select id="c-role" name="role">{% for r in roles %}<option value="{{ r }}"{% if r == 'member' %} selected{% endif %}>{{ r|committee_role }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="c-role">תפקיד <span class="hint">ברירת המחדל: חבר/ה</span></label><select id="c-role" name="role">{% for r in roles %}<option value="{{ r }}"{% if r == 'member' %} selected{% endif %}>{{ r|committee_role }}</option>{% endfor %}</select></div>
     </div>
     <div class="field"><label class="check" for="c-approve"><input id="c-approve" name="can_approve" type="checkbox" value="1" checked> רשאי/ת לאשר הצעות מחיר, הוצאות, מכתבי התראה והסדרי תשלום</label></div>
     <div class="field"><label class="check" for="c-sign"><input id="c-sign" name="is_bank_signatory" type="checkbox" value="1"> מורשה חתימה בחשבון הבנק של הבניין</label></div>
     <button class="btn" type="submit">הוספה לנציגות</button>
   </form></div></details>
+</div>
 {% endblock %}

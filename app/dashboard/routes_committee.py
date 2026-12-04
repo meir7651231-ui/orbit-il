@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.billing import bank_import, charges, common, debt, expenses, ledger, payments, receipts
+from app.billing import bank_import, charges, common, debt, expenses, ledger, payments, receipts, recurring
 from app.billing.common import BillingError
 from app.core import api as core_api
 from app.core import audit, documents, files
@@ -268,7 +268,8 @@ def units_list(request: Request, building: Building = Depends(building_of), user
         people = unit_people_rows(db, unit.id)
         rows.append({"unit": unit, "balance": balance, "overdue": debt.overdue_total(db, unit.id, today),
                      "owners": [p for p in people if p["role"] == "owner"],
-                     "tenants": [p for p in people if p["role"] == "tenant"]})
+                     "tenants": [p for p in people if p["role"] == "tenant"],
+                     "standing": recurring.active_mandate(db, unit.id) is not None})      # read-only, for the unit tile
     audit.record(db, action="unit_balances_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
     db.commit()
     return page(request, "committee/units.html", user, building, db, title="דירות", rows=rows)
@@ -341,7 +342,9 @@ def billing(request: Request, period: str | None = None, cpage: int | None = Que
                 periods=periods, collection=ledger.collection_status(db, building.id, period),
                 charges_pager=paginate(charge_rows, cpage, LIST_PAGE), payments_pager=paginate(payment_rows, ppage, LIST_PAGE),
                 units=list(units.values()), today=local_today(),
-                next_period=common.shift_period(current, 1), current_period=current)
+                next_period=common.shift_period(current, 1), current_period=current,
+                trend=[{"period": p, "rate_bp": ledger.collection_status(db, building.id, p).rate_bp}       # read-only, for the sparkline
+                       for p in sorted(p for p in periods if p <= period)[-6:]])
 
 
 @router.post("/billing/payments")
