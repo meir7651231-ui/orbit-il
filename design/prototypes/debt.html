@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>חייבים</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&family=Cousine:wght@400;700&family=Gveret+Levin&family=Frank+Ruhl+Libre:wght@500;900&display=swap">
+<style>
+/* The debtors screen is the committee's filing drawer, seen from above. One manila folder per
+   debtor. Inside: an index card under a paper clip, a tear-off calendar that counts the days,
+   the transit line the case travels along, and the envelopes posted on the way.
+   Light comes from the top right. By day it is a window; by night it is a desk lamp, and one
+   multiply layer over the drawer (--shade) turns the same materials into a lamp-lit scene. */
+:root{--bg:#e9e6de;--ink:#191a1f;--mut:#5f616c;--red:#c0182a;--red-ui:#b51226;--amber:#d98a12;--green:#1f7a47;--blue:#2f5fd0;--e:cubic-bezier(.2,.9,.25,1);
+  --desk:radial-gradient(120% 70% at 82% -8%,rgba(255,243,214,.9),transparent 62%),var(--noise);
+  --shade:linear-gradient(#fff 0,#fff 70%,#d9d0c2 92%,#b3a999);
+  --fshade:none;--metalf:none;--win:#1c2a3a;--lamp:#fff3b0;--headglow:0;
+  --drop:0 60px 70px -46px rgba(46,28,10,.75),0 22px 34px -22px rgba(46,28,10,.5);
+  --toast:#1d1a16;--toast-ink:#fbf3e2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0906;--ink:#f3e9d8;--mut:#a99c8b;--red-ui:#ff7468;
+  --desk:radial-gradient(62% 760px at 58% 520px,rgba(255,170,78,.26),rgba(255,150,60,.08) 55%,transparent 78%),var(--grain);
+  --shade:radial-gradient(ellipse 86% 900px at 58% 300px,#fff3d6 0,#fcdcaa 24%,#c2935f 56%,#6f4f31 82%,#4a331f 100%);
+  --fshade:radial-gradient(90% 260% at 58% -150%,#c79a66,#6a4b2e 70%,#463019);--metalf:brightness(.66) sepia(.35) saturate(1.3);--win:#ffe9a0;--headglow:1;
+  --drop:0 60px 80px -40px #000,0 0 0 1px rgba(0,0,0,.6);
+  --toast:#f6e7c6;--toast-ink:#23180b}}
+:root[data-theme="dark"]{--bg:#0e0906;--ink:#f3e9d8;--mut:#a99c8b;--red-ui:#ff7468;
+  --desk:radial-gradient(62% 760px at 58% 520px,rgba(255,170,78,.26),rgba(255,150,60,.08) 55%,transparent 78%),var(--grain);
+  --shade:radial-gradient(ellipse 86% 900px at 58% 300px,#fff3d6 0,#fcdcaa 24%,#c2935f 56%,#6f4f31 82%,#4a331f 100%);
+  --fshade:radial-gradient(90% 260% at 58% -150%,#c79a66,#6a4b2e 70%,#463019);--metalf:brightness(.66) sepia(.35) saturate(1.3);--win:#ffe9a0;--headglow:1;
+  --drop:0 60px 80px -40px #000,0 0 0 1px rgba(0,0,0,.6);
+  --toast:#f6e7c6;--toast-ink:#23180b}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--desk);color:var(--ink);font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;direction:rtl;-webkit-font-smoothing:antialiased;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums lining-nums}
+:focus-visible{outline:3px solid #6d5cff;outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:30px 20px 90px}
+
+/* ---------- heading ---------- */
+.head{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:flex-end;justify-content:space-between;margin-bottom:26px}
+.head h1{margin:0;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:clamp(2.3rem,5.4vw,3.9rem);line-height:.95;letter-spacing:-.015em}
+.head p{margin:10px 0 0;color:var(--mut);max-width:52ch;font-size:1.02rem;line-height:1.55;text-wrap:pretty}
+.sum{display:flex;gap:0;align-items:stretch}
+.sum div{text-align:start;padding:2px 22px;border-inline-start:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.sum div:last-child{padding-inline-end:0}
+.sum b{display:block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.5rem;line-height:1;white-space:nowrap}
+.sum b small{font-size:.62em;font-weight:500;margin-inline-start:.12em;opacity:.8}
+.sum .r b{color:var(--red-ui)}
+.sum span.cap{display:block;margin-top:6px;font-size:.78rem;font-weight:500;letter-spacing:.08em;color:var(--mut)}
+
+/* ---------- the drawer ---------- */
+.drawer{position:relative;isolation:isolate;padding:66px 28px 0;border-radius:10px 10px 7px 7px;overflow:hidden;
+  background:var(--grain),linear-gradient(90deg,#7b5330,#8a6038 12%,#74502d 50%,#8a6038 88%,#6b4726);background-size:600px 300px,auto;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(0,0,0,.35),var(--drop)}
+/* the cavity, with the two steel rails the folders hang on */
+.drawer::before{content:"";position:absolute;inset:12px 12px 0;border-radius:4px 4px 0 0;z-index:0;
+  background:linear-gradient(90deg,#8d929b 0,#f1f2f4 2px,#9aa0a9 4px,#4b4f57 6px,transparent 7px),linear-gradient(270deg,#8d929b 0,#f1f2f4 2px,#9aa0a9 4px,#4b4f57 6px,transparent 7px),var(--grain),linear-gradient(#22150b,#3a2513 40%,#2c1c0e);
+  background-size:auto,auto,600px 300px,auto;
+  box-shadow:inset 0 14px 26px rgba(0,0,0,.75),inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.07)}
+/* the light: one multiply layer over everything inside the drawer */
+.drawer::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:var(--shade);mix-blend-mode:multiply}
+.tabs{position:absolute;top:16px;right:52px;left:52px;display:flex;gap:2px;align-items:flex-end;height:50px}
+.tab{position:relative;z-index:1;border:0;background:none;height:46px;padding:0 24px 4px;display:flex;align-items:center;transform:translateY(9px);transition:transform .4s var(--e);color:#33250e}
+.tab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:11px 11px 0 0;transform:perspective(70px) rotateX(13deg);transform-origin:50% 100%;
+  background:var(--noise),linear-gradient(#cfad66,#b8954e);
+  box-shadow:inset 0 2px 0 rgba(255,244,205,.75),inset 0 3px 1px rgba(255,255,255,.18),inset 2px 0 0 rgba(255,244,205,.25),inset -2px 0 2px rgba(90,55,10,.3),inset 0 -12px 12px -8px rgba(60,35,5,.45),0 -1px 0 #7d5f27,0 -3px 6px rgba(0,0,0,.5)}
+.tab:nth-child(2n)::before{background:var(--noise),linear-gradient(#c8a660,#b08d47)}
+.tab:hover{transform:translateY(5px)}
+.tab[aria-selected="true"]{z-index:3;transform:translateY(1px)}
+.tab[aria-selected="true"]::before{background:var(--noise),linear-gradient(#f7e5b8,#f0dba6);box-shadow:inset 0 2px 0 #fff6da,inset 2px 0 0 rgba(255,250,225,.5),inset -2px 0 2px rgba(120,80,20,.22),0 -1px 0 #a98a4b,0 -4px 8px rgba(0,0,0,.45)}
+.tab .lbl{position:relative;display:flex;align-items:baseline;gap:9px;padding:3px 10px 3px 12px;border-radius:1.5px;background:linear-gradient(#fffef7,#f3eedd);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.28),0 1px 1.5px rgba(0,0,0,.35),inset 5px 0 0 var(--c);font-family:Cousine,monospace;font-weight:700;font-size:.86rem;line-height:1.35;white-space:nowrap;transform:rotate(var(--tr,0deg))}
+.tab .lbl small{font-weight:400;font-size:.74rem;color:#6a6048}
+.tab.paid .lbl{color:#59604f}
+.back1,.back2{position:absolute;right:28px;left:28px;height:40px;border-radius:5px 5px 0 0;background:var(--noise),linear-gradient(#cdaa63,#b9964f);box-shadow:inset 0 1.5px 0 rgba(255,244,205,.7),0 -1px 0 #7d5f27,0 -3px 6px rgba(0,0,0,.45)}
+.back1{top:50px;transform:scaleX(.988)}.back2{top:58px;transform:scaleX(.995);background:var(--noise),linear-gradient(#d6b46e,#c29f58)}
+#folder{position:relative;z-index:2;perspective:1600px}
+.folder{position:relative;min-height:520px;padding:38px 36px 46px;border-radius:5px 5px 0 0;color:#2a2418;transform-origin:50% 100%;transition:transform .25s ease-out;
+  background:linear-gradient(90deg,transparent calc(50% - 2px),rgba(120,80,20,.2) calc(50% - 1px),rgba(120,80,20,.1) 50%,rgba(255,250,225,.45) calc(50% + 1px),transparent calc(50% + 4px)),
+    var(--fiber),var(--noise),radial-gradient(130% 90% at 84% 0,#f7e6b9,#ecd59d 45%,#dfc283 80%,#d6b771);
+  box-shadow:inset 0 1.5px 0 #fff6da,inset 1px 0 0 rgba(255,250,225,.5),inset -1px 0 0 rgba(120,80,20,.25),inset 0 0 110px rgba(120,80,20,.2),0 -1px 0 #a98a4b,0 -4px 10px rgba(0,0,0,.4);animation:pull .7s var(--e) both}
+@keyframes pull{from{transform:translateY(46px) rotateX(-5deg);opacity:.2}60%{transform:translateY(-3px)}}
+/* two-prong steel fastener */
+.folder::before{content:"";position:absolute;top:11px;left:50%;width:176px;height:17px;margin-left:-88px;border-radius:2.5px;
+  background:radial-gradient(circle at 20px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),radial-gradient(circle at 156px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),
+    linear-gradient(90deg,transparent 68px,rgba(0,0,0,.28) 68px 69px,rgba(255,255,255,.7) 69px 70px,transparent 70px 106px,rgba(0,0,0,.28) 106px 107px,rgba(255,255,255,.7) 107px 108px,transparent 108px),
+    linear-gradient(#fbfbfc,#c3c8cf 38%,#878d97 62%,#b9bec6);
+  box-shadow:0 1px 0 rgba(0,0,0,.5),-1px 3px 4px rgba(0,0,0,.4),inset 0 1px 0 #fff}
+
+/* ---------- drawer front: wood, brass label holder, brass pull ---------- */
+.front{position:relative;z-index:5;isolation:isolate;margin:0 -28px;height:142px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:var(--grain),linear-gradient(#93633a,#7a5230 30%,#5e3d1f);background-size:600px 300px,auto;
+  box-shadow:inset 0 2px 0 rgba(255,236,200,.35),inset 0 5px 6px -3px rgba(255,236,200,.18),inset 0 -5px 9px rgba(0,0,0,.5),0 -14px 22px rgba(0,0,0,.55)}
+.front::before{content:"";position:absolute;inset:11px 14px;border-radius:5px;box-shadow:inset 0 2px 3px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.2),0 1px 0 rgba(255,236,200,.22),0 0 0 1px rgba(255,236,200,.06)}
+.front::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--fshade);mix-blend-mode:multiply;z-index:1}
+.plate{position:relative;z-index:2;padding:6px 34px;border-radius:4px;filter:var(--metalf);
+  background:radial-gradient(circle at 17px 50%,#6b4d14 0 1px,#f8e7a8 1.4px 3px,#8a6a22 3.6px 4.6px,transparent 5px),radial-gradient(circle at calc(100% - 17px) 50%,#6b4d14 0 1px,#f8e7a8 1.4px 3px,#8a6a22 3.6px 4.6px,transparent 5px),
+    linear-gradient(#f6e3a1,#cfa64f 35%,#9a7526 70%,#d9b765);
+  box-shadow:inset 0 1px 0 #fff6cf,inset 0 -1px 0 #6b4d14,0 1px 0 #4b350d,-2px 5px 6px rgba(0,0,0,.5)}
+.lab{display:block;padding:5px 20px 4px;background:var(--fiber),linear-gradient(#fffdf4,#f1ecd9);font-family:Cousine,monospace;font-size:.88rem;color:#2a2418;white-space:nowrap;box-shadow:inset 0 2px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,246,207,.7)}
+.hnd{position:relative;z-index:2;width:270px;height:19px;filter:var(--metalf)}
+.hnd::before{content:"";position:absolute;inset:-7px 12px;background:radial-gradient(circle closest-side,#fbeab0,#d9b765 42%,#9a7526 80%,#5d4410 96%,transparent 100%) 100% 0/33px 33px no-repeat,radial-gradient(circle closest-side,#fbeab0,#d9b765 42%,#9a7526 80%,#5d4410 96%,transparent 100%) 0 0/33px 33px no-repeat;filter:drop-shadow(-2px 4px 3px rgba(0,0,0,.55))}
+.hnd::after{content:"";position:absolute;inset:0;border-radius:10px;background:linear-gradient(#fff6d0,#ecca75 20%,#b88d32 50%,#7d5c18 68%,#c9a552 90%,#8a6a22);
+  box-shadow:inset 0 1px 0 #fffbe6,inset 0 -1px 0 rgba(75,53,13,.7),0 1px 0 #4b350d,-4px 14px 10px rgba(0,0,0,.5),-1px 5px 3px rgba(0,0,0,.4)}
+/* a faded rubber stamp on the folder itself */
+.fstamp{position:absolute;left:54px;bottom:58px;padding:0 22px 2px;border:4px solid #a8131f;border-radius:6px;color:#a8131f;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.3rem;letter-spacing:.14em;line-height:1.3;transform:rotate(-8deg);opacity:.42;mix-blend-mode:multiply;pointer-events:none;-webkit-mask:var(--ink-mask);mask:var(--ink-mask)}
+@media(max-width:859px){.fstamp{display:none}}
+
+/* ---------- index card under a paper clip ---------- */
+.ftop{position:relative;display:flex;flex-wrap:wrap;gap:8px 30px;justify-content:space-between;align-items:flex-end;margin:8px 0 34px;padding:40px 28px 17px;border-radius:2px;transform:rotate(-.45deg);
+  background:linear-gradient(rgba(192,24,42,.6),rgba(192,24,42,.6)) 0 30px/100% 1.5px no-repeat,repeating-linear-gradient(transparent 0 27px,rgba(70,120,190,.2) 27px 28px) 0 32px,var(--fiber),linear-gradient(#fffdf6,#f6f1e0);
+  box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,0 2px 1px rgba(0,0,0,.18),-2px 12px 14px -8px rgba(60,35,5,.6),-1px 3px 4px rgba(60,35,5,.2)}
+.ftop::before{content:"כרטיס חייב · ועד הבית";position:absolute;top:9px;right:28px;font-size:.62rem;font-weight:700;letter-spacing:.16em;color:rgba(178,22,40,.85)}
+.ftop h2{margin:0;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.6rem;line-height:1.06;letter-spacing:-.005em}
+.meta{display:flex;flex-wrap:wrap;gap:0 18px;margin:7px 0 0;padding:0;list-style:none;font-family:Cousine,monospace;font-size:.84rem;line-height:28px;color:#4a463c}
+.meta li{white-space:nowrap}.meta li+li::before{content:"·";margin-inline-end:18px;margin-inline-start:-9px;color:#9a927c}
+.owe{text-align:end}
+.owe b{display:inline-block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:3.3rem;line-height:.95;color:var(--red);white-space:nowrap;padding-bottom:5px;border-bottom:4px double currentColor;text-shadow:.5px .5px 0 rgba(192,24,42,.35)}
+.owe b small{font-size:.48em;font-weight:500;margin-inline-start:.15em}
+.owe span.cap{display:block;margin-top:5px;font-size:.78rem;font-weight:500;letter-spacing:.08em;color:#5c5136}
+.clip{position:absolute;top:-35px;left:31%;width:45px;height:121px;overflow:visible;pointer-events:none;transform:rotate(3deg)}
+.bigstamp{position:absolute;left:39%;top:66px;z-index:3;padding:1px 24px 3px;border:5px solid var(--c);border-radius:7px;box-shadow:inset 0 0 0 2px #f6f1e0,inset 0 0 0 3.5px var(--c);color:var(--c);font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2rem;letter-spacing:.08em;transform:rotate(-11deg);opacity:.82;animation:stamp .45s cubic-bezier(.3,1.7,.4,1) both;pointer-events:none;mix-blend-mode:multiply;
+  -webkit-mask:var(--ink-mask);mask:var(--ink-mask)}
+@keyframes stamp{from{transform:rotate(-11deg) scale(2.4);opacity:0}}
+
+.inside{display:grid;gap:30px 34px;grid-template-areas:"cal" "main" "acts"}
+@media(min-width:860px){.inside{grid-template-columns:minmax(0,1fr) 236px;grid-template-rows:auto 1fr;grid-template-areas:"main cal" "main acts"}}
+.calw{grid-area:cal;justify-self:center;width:236px;max-width:100%}.main{grid-area:main;min-width:0}.acts{grid-area:acts}
+.cap3{margin:0 0 10px;font-size:.8rem;font-weight:700;letter-spacing:.1em;color:#6b5a34}
+
+/* ---------- the tear-off wall calendar ---------- */
+.cal{position:relative;padding:20px 11px 24px;transform:rotate(1.3deg);transform-origin:50% 8px}
+/* grey chipboard backing, hung on a nail */
+.cal::before{content:"";position:absolute;inset:0;border-radius:4px;z-index:-1;background:radial-gradient(circle at 50% 10px,#1a1208 0 3.5px,rgba(0,0,0,.25) 4px,transparent 5.5px),var(--noise),var(--fiber),linear-gradient(#a39a85,#8a816c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(0,0,0,.12),0 1px 0 #6b6352,0 2px 0 #7c7462,0 3px 0 #5d5646,-6px 26px 26px -8px rgba(40,22,4,.6),-2px 6px 8px rgba(40,22,4,.3)}
+.cal::after{content:"";position:absolute;top:5px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:radial-gradient(circle at 62% 32%,#fff,#c3c8cf 30%,#6f747e 70%,#3d4047);box-shadow:-1px 2px 2px rgba(0,0,0,.55)}
+.cal .back{position:relative;border-radius:2px;background:#f4f1e6;box-shadow:-2px 14px 10px -6px rgba(0,0,0,.5)}
+/* the pad: a few hundred page edges */
+.cal .back::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;border-radius:0 0 2px 2px;background:linear-gradient(90deg,rgba(0,0,0,.14),transparent 6%,transparent 94%,rgba(0,0,0,.2)),repeating-linear-gradient(#fdfbf3 0 1px,#cbc5b3 1px 2px);box-shadow:0 1px 0 #a39d8c,-2px 5px 5px rgba(0,0,0,.4)}
+.cal .hd{position:relative;padding:25px 10px 9px;border-radius:2px 2px 0 0;background:var(--fiber),linear-gradient(#dd3145,#b3172a 70%,#9d1322);color:#fff;text-align:center;font-family:"Frank Ruhl Libre",serif;font-weight:500;font-size:1.08rem;letter-spacing:.06em;text-shadow:-.8px .6px 0 rgba(90,0,10,.55);box-shadow:inset 0 -2px 3px rgba(0,0,0,.22)}
+/* crimped tin binding with two rivets */
+.cal .hd::before{content:"";position:absolute;top:-5px;left:-4px;right:-4px;height:17px;border-radius:2px;
+  background:radial-gradient(circle at 22px 8.5px,#4b4f57 0 1px,#f4f5f7 1.5px 3px,#6f747e 3.6px 4.4px,transparent 5px),radial-gradient(circle at calc(100% - 22px) 8.5px,#4b4f57 0 1px,#f4f5f7 1.5px 3px,#6f747e 3.6px 4.4px,transparent 5px),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 1px,rgba(255,255,255,.35) 1px 2px,transparent 2px 6px),linear-gradient(#fbfbfc,#c3c8cf 34%,#7d828c 62%,#b4b9c1 90%,#6f747e);
+  box-shadow:0 1px 0 rgba(0,0,0,.5),-1px 3px 4px rgba(0,0,0,.45),inset 0 1px 0 #fff}
+/* stubs left by the pages already torn */
+.cal .hd::after{content:"";position:absolute;left:0;right:0;top:100%;height:6px;z-index:2;background:linear-gradient(#e9e4d3,#f8f5ea);clip-path:polygon(0 0,100% 0,100% 55%,96% 80%,91% 45%,86% 90%,80% 60%,74% 100%,67% 50%,61% 85%,55% 40%,48% 95%,42% 55%,36% 90%,29% 45%,23% 100%,17% 60%,11% 85%,5% 40%,0 75%);filter:drop-shadow(0 1px .5px rgba(0,0,0,.25))}
+.page{position:relative;padding:12px 10px 18px;text-align:center;background:var(--fiber),linear-gradient(#fffefa,#f5f2e8);border-radius:0 0 2px 2px}
+.page b{display:block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:6.5rem;line-height:1;letter-spacing:-.02em;color:#1b1a18;text-shadow:0 1px 0 rgba(255,255,255,.8)}
+.page span{display:block;margin-top:2px;padding-top:7px;border-top:1.5px solid #b3172a;margin-inline:16px;font-size:.88rem;font-weight:500;color:#4a463c}
+.page small{display:block;margin-top:2px;font-family:Cousine,monospace;font-size:.74rem;color:#7d7868}
+.page::after{content:"";position:absolute;left:0;bottom:0;width:34px;height:34px;background:linear-gradient(45deg,#c9c4b3 0 46%,rgba(0,0,0,.22) 49%,#fbf9f1 51%,#e9e5d8);border-radius:0 0 2px 0;filter:drop-shadow(2px -2px 2px rgba(0,0,0,.2))}
+.page.fly{position:absolute;inset:auto 0 0 0;z-index:3;pointer-events:none;box-shadow:0 8px 14px rgba(0,0,0,.35);backface-visibility:visible}
+.calbtn{display:flex;gap:10px;margin-top:22px}.calbtn button{flex:1}
+
+/* ---------- keys ---------- */
+.calbtn button,.acts button,.sign{position:relative;border:0;border-radius:7px;min-height:44px;padding:8px 16px;font-family:Heebo,sans-serif;font-weight:500;font-size:.94rem;line-height:1.2;color:var(--kt);
+  background:linear-gradient(var(--k1),var(--k2));box-shadow:inset 0 1px 0 var(--kh),inset 0 -2px 2px rgba(0,0,0,.16),0 3px 0 var(--k3),-1px 8px 9px -2px rgba(40,22,4,.5);transition:transform .09s,box-shadow .09s,filter .2s}
+.calbtn button:hover,.acts button:hover,.sign:hover{filter:brightness(1.07)}
+.calbtn button:active,.acts button:active,.sign:active{transform:translateY(3px);box-shadow:inset 0 1px 0 var(--kh),inset 0 2px 4px rgba(0,0,0,.25),0 0 0 var(--k3),0 2px 3px rgba(40,22,4,.4)}
+.calbtn button:disabled,.acts button:disabled,.sign:disabled{opacity:.45;cursor:default;filter:none}
+.calbtn button{--k1:#55401f;--k2:#33240d;--k3:#1a1105;--kh:rgba(255,236,190,.35);--kt:#f7e6b9}
+.acts{display:flex;flex-direction:column;gap:13px;align-self:start}
+.acts button{--k1:#fbf6e6;--k2:#e6dcc0;--k3:#a3966f;--kh:#fff;--kt:#33250e;text-align:center}
+.acts .pay{--k1:#31a568;--k2:#1c7443;--k3:#0f4a29;--kh:rgba(255,255,255,.4);--kt:#fff;font-weight:700;font-size:1rem;min-height:50px;text-shadow:0 -1px 0 rgba(0,0,0,.25)}
+.sign{--k1:#dd3145;--k2:#a8131f;--k3:#6b0b15;--kh:rgba(255,255,255,.4);--kt:#fff;font-weight:700;font-size:1rem;padding:10px 22px;text-shadow:0 -1px 0 rgba(0,0,0,.25);white-space:nowrap}
+
+/* ---------- the line: a transit map strip ---------- */
+.line{--cs:34px;--lt:76px;position:relative;margin:0 0 20px;padding:var(--lt) 0 14px;border-radius:3px;
+  background:linear-gradient(90deg,transparent calc(33.3% - 1px),rgba(0,0,0,.07) 33.3%,rgba(255,255,255,.7) calc(33.3% + 1px),transparent calc(33.3% + 2px),transparent calc(66.6% - 1px),rgba(0,0,0,.07) 66.6%,rgba(255,255,255,.7) calc(66.6% + 1px),transparent calc(66.6% + 2px)),var(--fiber),linear-gradient(#fdfaf0,#f3eedd);
+  box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 10px 12px -8px rgba(60,35,5,.55),-1px 2px 3px rgba(60,35,5,.18)}
+.line ol{list-style:none;margin:0;padding:0;display:flex;position:relative}
+.line ol::before{content:"";position:absolute;top:calc(var(--cs)/2 - 5px);right:8.33%;left:8.33%;height:10px;border-radius:5px;background:repeating-linear-gradient(90deg,#d9b7b3 0 7px,#eddcd6 7px 12px)}
+.line .fill{position:absolute;top:calc(var(--lt) + var(--cs)/2 - 5px);right:8.33%;height:10px;border-radius:5px;background:var(--red);width:0;transition:width 1.1s cubic-bezier(.45,0,.2,1);z-index:1}
+.line li{flex:1;min-width:0;text-align:center;position:relative;z-index:1;padding:0 2px;font-size:.82rem;font-weight:500;line-height:1.2;color:#6b6352}
+.line li i{display:block;width:var(--cs);height:var(--cs);margin:0 auto 9px;border-radius:50%;background:#fffdf4;border:5px solid #d9b7b3;font-style:normal;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.74rem;line-height:calc(var(--cs) - 10px);color:#9a8a80;transition:background-color .5s,border-color .5s,box-shadow .5s,color .5s}
+.line li:last-child i{border-radius:9px}
+.line li.past{color:#3a342a}.line li.past i{border-color:var(--red);color:var(--red)}
+.line li.now{color:#17181d;font-weight:700}
+.line li.now i{background:var(--red);border-color:#fffdf4;color:#fff;box-shadow:0 0 0 3px var(--red),0 0 0 9px rgba(192,24,42,.18);animation:pulse 2s ease-in-out infinite}
+.line li.block i{background:var(--amber);box-shadow:0 0 0 3px var(--amber),0 0 0 9px rgba(217,138,18,.25);--pc:rgba(217,138,18,0)}
+.line.paid li.past i{border-color:var(--green);color:var(--green)}
+.line.paid li.done i,.line li.done i{background:var(--green);border-color:#fffdf4;color:#fff;box-shadow:0 0 0 3px var(--green)}
+@keyframes pulse{50%{box-shadow:0 0 0 3px var(--red),0 0 0 14px rgba(192,24,42,0)}}
+.line li.block i{animation-name:pulseA}@keyframes pulseA{50%{box-shadow:0 0 0 3px var(--amber),0 0 0 14px rgba(217,138,18,0)}}
+.line li small{display:block;margin-top:2px;font-family:Cousine,monospace;font-size:.7rem;font-weight:400;color:#8a8170}
+.train{position:absolute;top:calc(var(--lt) - 37px);right:8.33%;width:70px;height:33px;margin-right:-35px;transition:right 1.1s cubic-bezier(.45,0,.2,1);z-index:2}
+.train svg{display:block;width:100%;height:100%;overflow:visible}
+.train .w{fill:var(--win)}.train .glow{opacity:var(--headglow)}
+.train.go svg{animation:rock .28s linear 4}
+@keyframes rock{25%{transform:translateY(-1px) rotate(-.6deg)}75%{transform:translateY(.6px) rotate(.5deg)}}
+.here{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%) rotate(-2deg);padding:2px 10px 1px;border-radius:3px;background:linear-gradient(#ffd94a,#f2bd1d);color:#1d1a10;font-size:.72rem;font-weight:700;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 0 #a67c00,-1px 4px 5px rgba(0,0,0,.35)}
+.here::after{content:"";position:absolute;top:100%;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#e9b312;border-bottom:0;filter:drop-shadow(0 1px 0 #a67c00)}
+.next{position:relative;margin:0 0 26px;padding:13px 18px 13px 16px;border-inline-start:6px solid var(--c,var(--red));border-radius:2px;background:var(--fiber),linear-gradient(#fffdf6,#f6f1e0);box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 9px 10px -8px rgba(60,35,5,.55);font-size:1rem;line-height:1.5;text-wrap:pretty;transition:border-color .4s}
+.next strong{font-weight:700}
+
+/* ---------- the post: envelopes ---------- */
+.envs{display:flex;flex-wrap:wrap;gap:22px 24px;align-items:flex-end}
+.env{position:relative;width:212px;height:142px;padding:60px 12px 8px;border-radius:2px;text-align:center;color:#2a2418;transform:rotate(var(--r));
+  background:linear-gradient(145.5deg,transparent 49.6%,rgba(90,60,10,.14) 50%,rgba(255,255,255,.6) 50.5%,transparent 51%),linear-gradient(214.5deg,transparent 49.6%,rgba(90,60,10,.14) 50%,rgba(255,255,255,.6) 50.5%,transparent 51%),var(--fiber),linear-gradient(#fbf6e6,#ece4cc);
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(90,60,10,.08),0 1px 0 #cfc5a8,-3px 14px 14px -9px rgba(40,22,4,.65),-1px 3px 4px rgba(40,22,4,.2);animation:drop .75s cubic-bezier(.3,1,.4,1) both;transition:transform .35s var(--e)}
+.env:hover{transform:rotate(0) translateY(-5px)}
+@keyframes drop{from{opacity:0;transform:translateY(-70px) rotate(calc(var(--r) - 16deg))}55%{opacity:1;transform:translateY(5px) rotate(calc(var(--r) + 2deg))}78%{transform:translateY(-2px) rotate(calc(var(--r) - .6deg))}}
+.env .flap{position:absolute;inset:0 0 auto 0;height:56%;background:var(--fiber),linear-gradient(#f6f0dd,#e6dec6);clip-path:polygon(0 0,100% 0,53% 96%,50% 100%,47% 96%);filter:drop-shadow(0 2px 1.5px rgba(40,22,4,.32));transform-origin:50% 0;transition:transform .6s cubic-bezier(.5,0,.3,1.2)}
+/* the open flap shows the blue security lining */
+.env.open .flap{transform:rotateX(180deg);z-index:-1;filter:none;background:repeating-linear-gradient(45deg,rgba(47,95,208,.3) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgba(47,95,208,.3) 0 1px,transparent 1px 4px),#e9edf5}
+.env.open{box-shadow:inset 0 5px 5px -3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(90,60,10,.08),0 1px 0 #cfc5a8,-3px 14px 14px -9px rgba(40,22,4,.65)}
+/* stamp: perforated edge, a little building, a denomination */
+.env .stmp{position:absolute;top:10px;left:12px;width:32px;height:38.4px;z-index:2;background:radial-gradient(circle,transparent 1.5px,#fdfaf0 1.8px) -3.2px -3.2px/6.4px 6.4px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));transform:rotate(-2deg)}
+.env .stmp::before{content:"";position:absolute;inset:3.6px;
+  background:linear-gradient(var(--c),var(--c)) 50% 45%/7px 2px no-repeat,linear-gradient(var(--c),var(--c)) 50% 60%/7px 2px no-repeat,linear-gradient(var(--c),var(--c)) 50% 80%/3px 5px no-repeat,linear-gradient(#fff,#fff) 50% 92%/74% 1.6px no-repeat,linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.95)) 50% 68%/46% 56% no-repeat,linear-gradient(135deg,rgba(255,255,255,.4),transparent 55%,rgba(0,0,0,.18)),var(--c)}
+.env .stmp::after{content:"₪";position:absolute;right:5px;top:2.5px;font-size:.42rem;line-height:1;color:#fff;font-style:normal;font-weight:700}
+/* postmark: double ring with the date, wavy cancel lines running over the stamp */
+.env .pm{position:absolute;top:5px;left:36px;width:46px;height:46px;border-radius:50%;z-index:3;display:grid;place-items:center;transform:rotate(-12deg);border:1.6px solid rgba(26,26,58,.72);box-shadow:inset 0 0 0 2.6px transparent,inset 0 0 0 3.6px rgba(26,26,58,.4);
+  font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.56rem;line-height:1;color:rgba(26,26,58,.82);mix-blend-mode:multiply;animation:pmk .4s cubic-bezier(.3,1.7,.4,1) both;
+  background:linear-gradient(rgba(26,26,58,.5),rgba(26,26,58,.5)) 50% 31%/62% 1px no-repeat,linear-gradient(rgba(26,26,58,.5),rgba(26,26,58,.5)) 50% 69%/62% 1px no-repeat}
+@keyframes pmk{from{transform:rotate(-12deg) scale(2.2);opacity:0}}
+.env .pm::after{content:"";position:absolute;right:calc(100% - 3px);top:9px;width:42px;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='6.5' viewBox='0 0 42 6.5'%3E%3Cpath d='M0 3.2q5.25-4 10.5 0t10.5 0t10.5 0t10.5 0' fill='none' stroke='rgb(26,26,58)' stroke-opacity='.62' stroke-width='1.1'/%3E%3C/svg%3E") 0 0/42px 6.5px;-webkit-mask:linear-gradient(90deg,transparent,#000 35%);mask:linear-gradient(90deg,transparent,#000 35%)}
+.env b{position:relative;z-index:1;display:block;font-family:"Gveret Levin",Heebo,cursive;font-weight:400;font-size:1.5rem;line-height:1;color:#1d2a52;transform:rotate(-1.5deg)}
+.env small{position:relative;z-index:1;display:block;margin-top:1px;font-size:.72rem;font-weight:500;color:#5f563f}
+/* glassine address window */
+.env .win{position:relative;z-index:1;display:block;margin:5px auto 0;padding:3px 10px 2px;width:max-content;max-width:94%;border-radius:4px;text-align:start;font-family:Cousine,monospace;font-size:.66rem;line-height:1.3;color:#26231c;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 38%,transparent 46%,transparent 62%,rgba(255,255,255,.4) 66%,transparent 70%),linear-gradient(#fffefa,#f4f1e6);
+  box-shadow:inset 0 0 0 1px rgba(60,40,10,.3),inset 0 2px 3px rgba(60,40,10,.3),0 1px 0 rgba(255,255,255,.8)}
+.env .win span{display:block;white-space:nowrap}
+.env.reg-mail{border:6px solid transparent;border-image:repeating-linear-gradient(135deg,#c0182a 0 9px,#fbf6e6 9px 18px,#2f5fd0 18px 27px,#fbf6e6 27px 36px) 6;padding:54px 6px 2px}
+.env.reg-mail .flap{inset:-6px -6px auto -6px;height:calc(56% + 6px);clip-path:polygon(6px 6px,calc(100% - 6px) 6px,53% 96%,50% 100%,47% 96%)}
+.env.reg-mail .stmp{top:4px;left:6px}.env.reg-mail .pm{top:-1px;left:30px}
+.env .reg{position:absolute;right:5px;top:6px;z-index:3;padding:1px 6px 0;background:#fffefa;border:1.5px solid var(--red);border-radius:1.5px;color:var(--red);font-family:Cousine,monospace;font-size:.62rem;font-weight:700;line-height:1.35;transform:rotate(3deg);box-shadow:0 1px 1px rgba(0,0,0,.25);animation:pmk .4s .15s cubic-bezier(.3,1.7,.4,1) both}
+/* the letter waits half out of the open envelope; it is clipped at the envelope's mouth */
+.env .slot{position:absolute;left:22px;right:22px;bottom:calc(100% - 2px);height:84px;overflow:hidden;z-index:0;pointer-events:none}
+.env.reg-mail .slot{left:16px;right:16px;bottom:calc(100% + 4px)}
+.env .letter{position:absolute;inset:4px 4px auto 4px;height:130px;padding:8px 10px;background:var(--fiber),linear-gradient(#fff,#f6f4ee);box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 5px rgba(0,0,0,.35);text-align:start;font-family:"Frank Ruhl Libre",serif;font-size:.58rem;line-height:1.4;color:#333;transition:transform .55s cubic-bezier(.5,0,.6,1)}
+.env .letter strong{display:block;font-weight:900;font-size:.68rem;color:#111;border-bottom:1px solid #b3172a;padding-bottom:1px;margin-bottom:2px}
+.env .letter .sg{position:absolute;left:8px;top:36px;width:66px;height:32px;overflow:visible}
+.env .letter .sg path{fill:none;stroke:#1d3fae;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:240;stroke-dashoffset:240}
+.env.signing .letter .sg path{stroke-dashoffset:0;transition:stroke-dashoffset .45s cubic-bezier(.4,0,.5,1)}
+.env .letter .sl{position:absolute;left:8px;top:64px;width:72px;border-top:1px dotted #777;font-family:Heebo;font-size:.46rem;color:#777;text-align:center}
+.env.sealed .letter{transform:translateY(100px)}
+.env.open{margin-top:88px}
+.pend{display:flex;flex-direction:row;align-items:flex-end;gap:22px}.pend .sign{margin-bottom:14px}
+.conf{margin:22px 0 0;font-size:.82rem;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,30px);max-width:calc(100vw - 32px);padding:11px 22px;border-radius:4px;background:var(--toast);color:var(--toast-ink);font-weight:500;box-shadow:0 14px 24px -8px rgba(0,0,0,.55);opacity:0;transition:opacity .4s,transform .4s var(--e);z-index:20;pointer-events:none;text-align:center}.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:859px){.acts{flex-direction:row;flex-wrap:wrap}.acts button{flex:1 1 auto}.acts .pay{flex-basis:100%}}
+@media(max-width:720px){
+  :root{--shade:linear-gradient(#fff 0,#fff 80%,#d9d0c2 96%,#b3a999)}
+  .wrap{padding:22px 12px 80px}.head{margin-bottom:20px}.sum{width:100%}.sum div:first-child{border:0;padding-inline-start:0}.sum b{font-size:2.1rem}
+  .drawer{padding:62px 12px 0}.drawer::before{inset:7px 7px 0}.tabs{right:20px;left:20px}.tab{padding:0 13px 4px}.tab .lbl{font-size:.8rem;padding:3px 7px 3px 10px;box-shadow:0 0 0 .5px rgba(0,0,0,.28),0 1px 1.5px rgba(0,0,0,.35),inset 4px 0 0 var(--c)}.tab .lbl small{display:none}
+  .back1,.back2{right:12px;left:12px}.back1{top:48px}.back2{top:55px}
+  .front{margin:0 -12px;height:118px;gap:17px}.hnd{width:180px}.lab{font-size:.8rem;padding-inline:14px}.plate{padding-inline:28px}
+  .folder{padding:36px 14px 34px}.folder::before{width:132px;margin-left:-66px;background:radial-gradient(circle at 16px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),radial-gradient(circle at 116px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),linear-gradient(#fbfbfc,#c3c8cf 38%,#878d97 62%,#b9bec6)}
+  .ftop{padding:40px 16px 15px;margin-bottom:30px;gap:10px}.ftop::before{right:16px}.ftop h2{font-size:2.05rem}.meta{font-size:.8rem;gap:0 14px}.meta li+li::before{margin-inline-end:14px;margin-inline-start:-7px}
+  .owe{width:100%;display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-end;text-align:start}.owe b{font-size:2.5rem}.owe span.cap{margin:0 0 9px}
+  .clip{left:22px;top:-28px;width:36px;height:97px}
+  .bigstamp{left:auto;right:26px;top:192px;font-size:1.25rem;padding:0 14px 2px;border-width:4px}.folder:has(.bigstamp) .owe .cap{visibility:hidden}.meta li:last-child{flex-basis:100%}.meta li:last-child::before{display:none}
+  .cal{transform:rotate(.8deg)}
+  .line{--cs:30px;--lt:72px;margin-inline:-4px}.line li{font-size:.68rem;padding:0 1px;line-height:1.15}.line li i{border-width:4px;line-height:calc(var(--cs) - 8px);font-size:.68rem;margin-bottom:7px}.line li small{font-size:.62rem}
+  .train{width:60px;height:28px;margin-right:-30px;top:calc(var(--lt) - 32px)}
+  .next{font-size:.96rem;padding:12px 14px}
+  .envs{display:grid;grid-template-columns:1fr 1fr;gap:20px 12px}.env{width:auto;height:136px;padding-top:58px;padding-inline:6px}.env b{font-size:1.28rem}.env small{font-size:.66rem}.env .win{font-size:.62rem;padding-inline:7px}
+  .env.reg-mail{padding:52px 2px 2px}
+  .pend{grid-column:1/-1;flex-direction:column;align-items:center;gap:16px}.pend .sign{margin:0}.pend .env{width:212px}
+}
+@media (max-width:720px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]){--shade:radial-gradient(ellipse 150% 1300px at 55% 420px,#fff0cf 0,#fbd9a4 30%,#c79a66 66%,#8a6642 100%)}}
+@media (max-width:720px){:root[data-theme="dark"]{--shade:radial-gradient(ellipse 150% 1300px at 55% 420px,#fff0cf 0,#fbd9a4 30%,#c79a66 66%,#8a6642 100%)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div><h1>חייבים</h1><p>מגירת התיקים של הוועד. תיק לכל חייב: הימים שעוברים, התחנות בדרך, והמכתבים שנשלחו. מכתב התראה יוצא רק בחתימתך.</p></div>
+    <div class="sum"><div class="r"><b id="s-total"></b><span class="cap">חוב בפיגור</span></div><div><b class="num" id="s-open"></b><span class="cap">תיקים פתוחים</span></div></div>
+  </header>
+  <section class="drawer">
+    <div class="tabs" id="tabs" role="tablist" aria-label="תיקי החייבים"></div>
+    <i class="back1"></i><i class="back2"></i><div id="folder"></div><div class="front"><span class="plate"><span class="lab">חייבים · 2026 · חסוי</span></span><span class="hnd"></span></div>
+  </section>
+  <p class="conf">חסוי: שמות החייבים ופירוט החוב מיועדים לחברי הנציגות בלבד. זו הדגמה: הכפתורים אינם שולחים דבר.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function(){
+"use strict";
+var NOISE="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .05 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E\")";
+var GRAIN="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .9' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .04 0 0 0 0 .01 0 0 0 .8 0'/%3E%3C/filter%3E%3Crect width='600' height='300' filter='url(%23g)'/%3E%3C/svg%3E\")";
+// long paper fibres, for manila, card and envelope stock
+var FIBER="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .5' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .24 -.09'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E\")";
+// worn rubber-stamp ink
+var INK="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23i)'/%3E%3C/svg%3E\")";
+var RS=document.documentElement.style;RS.setProperty("--noise",NOISE);RS.setProperty("--grain",GRAIN);RS.setProperty("--fiber",FIBER);RS.setProperty("--ink-mask",INK);
+var RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function H(t,c,p,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;if(p)p.appendChild(e);return e}
+var $=function(s){return document.querySelector(s)};
+function ils(v){return v.toLocaleString("en-US",{minimumFractionDigits:2})}
+// an amount: the number is isolated left-to-right, the shekel sign follows it in reading order
+function money(el,v){el.textContent="";H("span","num",el,ils(v));el.appendChild(document.createTextNode(" "));H("small","",el,"₪")}
+var AC=null;function tone(f,t0,d,v,type){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();var o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(0,AC.currentTime+t0);g.gain.linearRampToValueAtTime(v||.06,AC.currentTime+t0+.01);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t0+d);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+t0);o.stop(AC.currentTime+t0+d+.02)}catch(e){}}
+function toast(x){var t=$("#toast");t.textContent=x;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove("on")},2800)}
+
+// steel gem clip. The big loop lies on the card; the two free legs run behind it and only emboss the paper.
+var FRONT="M21 20V11A8 8 0 0 0 5 11V56A6.5 6.5 0 0 0 18 56V16A4.5 4.5 0 0 0 9 16V20";
+var CLIP='<svg class="clip" viewBox="0 0 26 70" aria-hidden="true"><defs><filter id="cb" x="-50%" y="-20%" width="200%" height="140%"><feGaussianBlur stdDeviation="1.1"/></filter></defs><g fill="none" stroke-linecap="round">'
+ +'<path d="M21 21V26M9 21V46" stroke="rgba(90,60,20,.16)" stroke-width="3" transform="translate(-.6 .7)"/><path d="M21 21V26M9 21V46" stroke="rgba(255,255,255,.55)" stroke-width="1.6" transform="translate(.3 -.2)"/>'
+ +'<path d="'+FRONT+'" stroke="rgba(40,22,4,.5)" stroke-width="2.8" transform="translate(-1.6 2.4)" filter="url(#cb)"/>'
+ +'<path d="'+FRONT+'" stroke="#4b4f57" stroke-width="3"/><path d="'+FRONT+'" stroke="#aeb3bc" stroke-width="2.1"/><path d="'+FRONT+'" stroke="#e9ebee" stroke-width="1.1" transform="translate(.25 -.2)"/><path d="'+FRONT+'" stroke="#fff" stroke-width=".55" transform="translate(.55 -.35)"/>'
+ +'</g></svg>';
+// the train runs right to left, so its nose is on the left
+var TRAIN='<svg viewBox="0 0 70 33" aria-hidden="true"><defs><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfdfd"/><stop offset=".45" stop-color="#d5d9de"/><stop offset="1" stop-color="#8d929c"/></linearGradient><radialGradient id="tg"><stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient></defs>'
+ +'<ellipse cx="35" cy="31.6" rx="30" ry="1.6" fill="rgba(40,22,4,.35)"/>'
+ +'<path d="M14 3H61a4 4 0 0 1 4 4V24a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V15C5 8 9 3 14 3Z" fill="url(#tb)" stroke="#5d626c" stroke-width=".8"/>'
+ +'<path d="M5.4 19H64.6V23H5.4Z" fill="#b3172a"/><path d="M14 3.6H61a3.4 3.4 0 0 1 3 1.6H10.5A9 9 0 0 1 14 3.6Z" fill="#fff" opacity=".9"/>'
+ +'<path class="w" d="M13.5 8H19V16H7.6C8.2 12.4 10.4 9.4 13.5 8Z"/><rect class="w" x="22.5" y="8" width="11" height="8" rx="1"/><rect class="w" x="36.5" y="8" width="11" height="8" rx="1"/><rect class="w" x="50.5" y="8" width="11" height="8" rx="1"/>'
+ +'<path d="M22.5 8h11v2.4h-11zM36.5 8h11v2.4h-11zM50.5 8h11v2.4h-11z" fill="#fff" opacity=".22"/>'
+ +'<path d="M35 6.5V26" stroke="#5d626c" stroke-width=".6" opacity=".6"/>'
+ +'<circle class="glow" cx="5" cy="21" r="9" fill="url(#tg)"/><circle cx="6.6" cy="21" r="1.5" fill="#fff6c8" stroke="#8a6a22" stroke-width=".4"/>'
+ +'<g fill="#23262c" stroke="#8d929c" stroke-width=".9"><circle cx="15" cy="27.6" r="3"/><circle cx="24" cy="27.6" r="3"/><circle cx="46" cy="27.6" r="3"/><circle cx="55" cy="27.6" r="3"/></g></svg>';
+var SIGNATURE='<svg class="sg" viewBox="0 0 70 34" aria-hidden="true"><path d="M4 24c5-9 9-18 12-17s-5 20-2 20 6-12 9-12 0 9 3 9 5-11 8-11-1 10 2 10 5-7 8-7 1 6 5 5 6-5 9-9M10 30c16-4 34-6 54-5"/></svg>';
+
+// the stations of a case, and the day each one is reached
+var ST=[{n:"תזכורת",d:10,how:"וואטסאפ"},{n:"תזכורת שנייה",d:20,how:"וואטסאפ"},{n:"הודעה רשמית",d:30,how:"וואטסאפ ומייל"},{n:"שיחה אישית",d:45,how:"חבר נציגות"},{n:"מכתב התראה",d:60,how:"דואר רשום",sign:true},{n:"תיק לתביעה",d:78,how:"למפקח על המקרקעין"}];
+var D=[{unit:7,name:"משה ביטון",phone:"050-1234515",debt:700,day:64,signed:false},{unit:20,name:"הילה קליין",phone:"050-1234528",debt:350,day:24,signed:false},{unit:15,name:"אורי עמר",phone:"050-1234523",debt:175,day:24,signed:false}];
+var cur=0;
+function reached(c){var k=-1;ST.forEach(function(s,i){if(c.day>=s.d)k=i});return k}
+function stage(c){var r=reached(c);return (!c.signed&&r>4)?4:r}      // a case cannot pass the letter without a signature
+function dateOf(c,d){var x=new Date(2026,11,4);x.setDate(x.getDate()-(c.day-d));return x.getDate()+"."+(x.getMonth()+1)}
+function color(c){return c.paid?"var(--green)":(stage(c)>=4?"var(--red)":"var(--amber)")}
+
+function totals(){var open=D.filter(function(c){return !c.paid});money($("#s-total"),open.reduce(function(s,c){return s+c.debt},0));$("#s-open").textContent=open.length}
+function tabs(){var box=$("#tabs"),had=box.contains(document.activeElement);box.textContent="";D.forEach(function(c,i){var b=H("button","tab"+(c.paid?" paid":""),box);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",i===cur);b.style.setProperty("--c",color(c));b.style.setProperty("--tr",[-.8,.9,-.4][i%3]+"deg");
+  var l=H("span","lbl",b);l.appendChild(document.createTextNode("דירה "+c.unit));H("small","",l,c.paid?"שולם":"יום "+c.day);
+  b.addEventListener("click",function(){if(cur===i)return;cur=i;tone(200,0,.08,.07,"square");tabs();folder(true)});if(had&&i===cur)b.focus()})}
+
+function folder(fresh){
+  var c=D[cur],box=$("#folder");box.textContent="";var f=H("section","folder",box);if(!fresh)f.style.animation="none";f.style.setProperty("--c",color(c));f.setAttribute("aria-label","התיק של דירה "+c.unit);
+  var top=H("div","ftop",f),a=H("div","",top);H("h2","",a,c.name);
+  var m=H("ul","meta",a);H("li","",m,"דירה "+c.unit);H("span","num",H("li","",m),c.phone);var mp=H("li","",m,"תשלום חודשי ");H("span","num",mp,"350.00");mp.appendChild(document.createTextNode(" ₪"));
+  var o=H("div","owe",top),ob=H("b","",o);money(ob,c.paid?0:c.debt);ob.style.color=c.paid?"var(--green)":"";H("span","cap",o,c.paid?"החוב שולם":"חוב בפיגור");
+  top.insertAdjacentHTML("beforeend",CLIP);
+  if(c.paid){var bs=H("span","bigstamp",f,"שולם ✓");bs.style.setProperty("--c","var(--green)")}
+  H("span","fstamp",f,"חסוי").setAttribute("aria-hidden","true");var ins=H("div","inside",f);
+  // calendar
+  var calw=H("div","calw",ins),cal=H("div","cal",calw),back=H("div","back",cal);H("div","hd",back,"ימים בפיגור");var pg=page(c);back.appendChild(pg);
+  var cb=H("div","calbtn",calw),b1=H("button","",cb,"לתלוש יום"),b7=H("button","",cb,"שבוע קדימה");b1.type=b7.type="button";b1.disabled=b7.disabled=!!c.paid;
+  b1.addEventListener("click",function(){tear(c,back,1)});b7.addEventListener("click",function(){tear(c,back,7)});
+  // the line, the next step, the post
+  var right=H("div","main",ins);H("h3","cap3",right,"מסלול הגבייה");var line=H("div","line",right);line.id="line";var tr=H("div","train",line);tr.setAttribute("aria-hidden","true");tr.innerHTML=TRAIN;H("span","here",tr,"אתם כאן");H("div","fill",line);var ol=H("ol","",line);ST.forEach(function(s,i){var li=H("li","",ol);H("i","",li,i+1);li.appendChild(document.createTextNode(s.n));H("small","",li,"יום "+s.d)});
+  H("p","next",right).id="next";var post=H("div","post",right);H("h3","cap3",post,"הדואר שיצא");H("div","envs",post).id="envs";
+  var ac=H("div","acts",ins),pay=H("button","pay",ac,"רישום תשלום"),call=H("button","",ac,"רישום שיחה אישית"),zip=H("button","",ac,"תיק מסמכים לתביעה");[pay,call,zip].forEach(function(x){x.type="button"});pay.disabled=!!c.paid;
+  pay.addEventListener("click",function(){c.paid=true;tone(880,0,.15,.07);tone(1320,.12,.4,.07);toast("התשלום נרשם. התיק של דירה "+c.unit+" נסגר.");totals();tabs();folder(false)});
+  call.addEventListener("click",function(){toast("השיחה נרשמה בתיק (הדגמה)")});zip.addEventListener("click",function(){toast("קובץ המסמכים ירד כאן (הדגמה)")});
+  c.shown=-1;paint(c,true);
+}
+function page(c){var p=H("div","page");H("b","num",p,c.day);H("span","",p,c.paid?"התיק נסגר":"ימים מאז מועד התשלום");H("small","num",p,"מאז "+dateOf(c,0)+".2026");return p}
+function tear(c,back,n){
+  if(c.paid||c.busy)return;c.busy=true;var k=0;
+  (function one(){var old=back.querySelector(".page:not(.fly)"),fly=old.cloneNode(true);c.day++;var np=page(c);back.replaceChild(np,old);
+    if(!RM){fly.className="page fly";back.appendChild(fly);tone(900+Math.random()*300,0,.05,.03,"sawtooth");var dir=Math.random()<.5?-1:1,P="perspective(700px) ";
+      // the page rips along the perforation from one corner, peels up, then falls and flutters
+      fly.style.transformOrigin=(dir>0?"0%":"100%")+" 0%";
+      fly.animate([
+        {transform:P+"translate(0,0) rotateZ(0deg) rotateX(0deg) rotateY(0deg)",opacity:1,easing:"cubic-bezier(.3,0,.6,1)"},
+        {transform:P+"translate(0,3px) rotateZ("+(dir*5)+"deg) rotateX(-24deg) rotateY("+(dir*-8)+"deg)",opacity:1,offset:.2,easing:"cubic-bezier(.4,0,.8,.6)"},
+        {transform:P+"translate("+(dir*46)+"px,70px) rotateZ("+(dir*19)+"deg) rotateX(28deg) rotateY("+(dir*16)+"deg)",opacity:1,offset:.55,easing:"cubic-bezier(.4,.2,.8,.7)"},
+        {transform:P+"translate("+(dir*96)+"px,330px) rotateZ("+(dir*58)+"deg) rotateX(-46deg) rotateY("+(dir*-34)+"deg)",opacity:0}],{duration:n>1?620:980}).onfinish=function(){fly.remove()};
+      // the pad kicks back a little when a page leaves it
+      back.parentNode.animate([{transform:"rotate(1.3deg)"},{transform:"rotate("+(1.3+dir*1.4)+"deg) translateY(1px)",offset:.25},{transform:"rotate("+(1.3-dir*.6)+"deg)",offset:.6},{transform:"rotate(1.3deg)"}],{duration:520,easing:"ease-out"})}
+    paint(c,false);tabs();k++;if(k<n)setTimeout(one,RM?0:170);else c.busy=false})();
+}
+function paint(c,first){
+  var s=stage(c),r=reached(c),lis=document.querySelectorAll("#line li"),line=$("#line");
+  lis.forEach(function(li,i){li.className=i<s?"past":(i===s?(c.paid?"past done":((ST[i].sign&&!c.signed)?"now block":"now")):"");if(i===s&&!c.paid)li.setAttribute("aria-current","step");else li.removeAttribute("aria-current")});
+  line.classList.toggle("paid",!!c.paid);var pos=s<0?0:(s/(ST.length-1))*83.34,tr=line.querySelector(".train"),moved=tr.style.right!==(8.33+pos)+"%";line.querySelector(".fill").style.width=pos+"%";tr.style.right=(8.33+pos)+"%";line.querySelector(".fill").style.background=c.paid?"var(--green)":"";
+  if(moved&&!first&&!RM){tr.classList.remove("go");void tr.offsetWidth;tr.classList.add("go")}
+  tr.style.visibility=s<0?"hidden":"";
+  var nx=$("#next");nx.textContent="";nx.style.setProperty("--c",color(c));
+  if(c.paid){H("strong","",nx,"התיק סגור. ");nx.appendChild(document.createTextNode("החוב שולם, והטיפול נעצר."))}
+  else if(s===4&&!c.signed){H("strong","",nx,"מחכה לך: ");nx.appendChild(document.createTextNode("מכתב ההתראה לפני תביעה מוכן. הוא נותן 14 ימים לתשלום, ולא יישלח בלי חתימה של חבר נציגות."));nx.style.setProperty("--c","var(--amber)")}
+  else if(s>=5){H("strong","",nx,"התיק מוכן לתביעה. ");nx.appendChild(document.createTextNode("ההחלטה אם להגיש למפקח על המקרקעין היא של הנציגות בלבד."))}
+  else{var n2=ST[s+1];H("strong","",nx,"התחנה הבאה: "+n2.n+". ");nx.appendChild(document.createTextNode("תצא אוטומטית ביום "+n2.d+", בעוד "+(n2.d-c.day)+" ימים ("+n2.how+")."))}
+  // envelopes: one per station reached; new ones drop in
+  var envs=$("#envs");if(first){envs.textContent="";c.shown=-1}
+  for(var i=c.shown+1;i<=s;i++)envs.appendChild(env(c,i,first));
+  if(!first&&s>c.shown&&s>=0){tone(300,0,.1,.08,"square");toast(ST[s].sign&&!c.signed?"מכתב התראה מוכן ומחכה לחתימתך":"נשלחה "+ST[s].n+" לדירה "+c.unit)}
+  c.shown=Math.max(c.shown,s);
+  document.querySelector(".folder").style.setProperty("--c",color(c));
+}
+function env(c,i,first){
+  var s=ST[i],pending=s.sign&&!c.signed,e=H("div","env"+(pending?" open":""));e.style.setProperty("--r",((i%2?1:-1)*(1.2+i%3*.9)).toFixed(1)+"deg");e.style.setProperty("--c",i>=4?"var(--red)":(i>=2?"var(--amber)":"var(--blue)"));if(first)e.style.animationDelay=(i*.09)+"s";
+  if(s.sign){var sl=H("div","slot",e),l=H("div","letter",sl);H("strong","",l,"התראה לפני נקיטת הליכים");l.appendChild(document.createTextNode("לכבוד "+c.name+", דירה "+c.unit+". יתרת החוב: "));H("span","num",l,ils(c.debt));l.appendChild(document.createTextNode(" ₪. יש להסדירו בתוך 14 ימים."));l.insertAdjacentHTML("beforeend",SIGNATURE);H("span","sl",l,"חתימת חבר הנציגות")}
+  H("div","flap",e);H("i","stmp",e);if(!pending){var pm=H("span","pm num",e);pm.textContent=dateOf(c,s.d)}
+  if(s.sign||i===5)e.classList.add("reg-mail");H("b","",e,s.n);H("small","",e,pending?(c.paid?"לא נשלח":"ממתין לחתימה"):"יום "+s.d+" · "+s.how);var w=H("span","win",e);H("span","",w,"לכבוד "+c.name);H("span","",w,"דירה "+c.unit);if(s.sign&&!pending)H("span","reg",e,"רשום "+(4410+c.unit));
+  if(pending){var b=H("button","sign",null,c.paid?"התיק נסגר. המכתב לא יישלח":"קראתי. לחתום ולשלוח");b.type="button";b.disabled=!!c.paid;var holder=H("div","pend");holder.appendChild(e);holder.appendChild(b);
+    b.addEventListener("click",function(){if(c.signed)return;c.signed=true;b.disabled=true;e.classList.add("signing");tone(1500,0,.05,.02,"sawtooth");tone(1100,.12,.2,.02,"sawtooth");   // the pen
+      setTimeout(function(){e.classList.add("sealed")},RM?0:470);                                                                                                     // the letter slides in
+      setTimeout(function(){e.classList.remove("open");tone(160,0,.12,.1,"square");var pm2=H("span","pm num",e);pm2.textContent=dateOf(c,c.day);H("span","reg",e,"רשום "+(4410+c.unit));e.querySelector("small").textContent="יום "+c.day+" · דואר רשום";
+        var sl2=e.querySelector(".slot");if(sl2)sl2.remove();holder.style.minHeight=holder.offsetHeight+"px";b.remove();setTimeout(function(){holder.style.minHeight=""},RM?0:900);
+        if(!RM)e.animate([{transform:"rotate(var(--r)) scale(1)"},{transform:"rotate(var(--r)) scale(.965)",offset:.3},{transform:"rotate(var(--r)) scale(1)"}],{duration:260,easing:"ease-out"});   // the thump of the postmark
+        tone(880,.1,.3,.06);toast("מכתב ההתראה נחתם ונשלח בדואר רשום");paint(c,false);tabs()},RM?0:1000)});
+    return holder}
+  return e}
+totals();tabs();folder(true);
+if(!RM){var dr=document.querySelector(".drawer");dr.addEventListener("pointermove",function(e){if(e.pointerType!=="mouse")return;var f=document.querySelector(".folder");if(!f)return;var r=dr.getBoundingClientRect();f.style.transform="rotateX("+(((e.clientY-r.top)/r.height-.5)*-1.6).toFixed(2)+"deg) rotateY("+(((e.clientX-r.left)/r.width-.5)*1.8).toFixed(2)+"deg)"});dr.addEventListener("pointerleave",function(){var f=document.querySelector(".folder");if(f)f.style.transform=""})}
+})();
+</script>
+</body>
+</html>
