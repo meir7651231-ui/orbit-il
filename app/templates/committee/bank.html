@@ -17,6 +17,7 @@
 {% set bal = reconciliation.bank_balance_agorot %}
 <div class="nd-bank" data-nd-bank>
   <div class="bk-sky" aria-hidden="true"><i></i><i></i><i></i><b></b><u></u></div>
+  <div class="bk-page">
 
   <header class="bk-top">
     <div class="bk-words">
@@ -26,10 +27,11 @@
         {% if view.last_month %}{% set mn = view.last_month.net_agorot %}<span class="bk-pill {{ 'up' if mn >= 0 else 'down' }}"><span class="num">{{ '▲ +' if mn >= 0 else '▼ −' }}{{ (mn|abs)|ils }}</span>&nbsp;ב{{ view.last_month.name }}</span>{% endif %}
         {% if reconciliation.balanced %}<a class="bk-pill ok" href="#rec-h">הפנקס והבנק מתאימים</a>{% else %}<a class="bk-pill bad" href="#rec-h">הפרש לא מוסבר&nbsp;<span class="num">{{ reconciliation.difference_agorot|ils }} ₪</span></a>{% endif %}
         {% if queue %}<a class="bk-pill warn" href="#q-h">{% if queue|length == 1 %}תנועה אחת ממתינה{% else %}{{ queue|length }} תנועות ממתינות{% endif %} לזיהוי</a>{% endif %}
-        {% if statement.covered_through %}<span class="bk-pill">הדף מכסה עד&nbsp;<span class="num">{{ statement.covered_through|d }}</span></span>{% endif %}
+        {% if statement.covered_through %}<span class="bk-pill">הדף מכסה עד&nbsp;<span class="num">{{ ([statement.covered_through, today]|min)|d }}</span></span>{% endif %}
       </div>
       <p class="bk-say">{% if statement.last_upload_at %}ההעלאה האחרונה: <span class="num">{{ statement.last_upload_at|d }}</span>.{% else %}עוד לא הועלה דף בנק.{% endif %}
         {% if view.rows %} מוצגות התנועות מ-<span class="num">{{ view.start|d }}</span> עד <span class="num">{{ view.end|d }}</span>. לחיצה על כרטיס מחליפה בין הכול, מה שנכנס ומה שיצא.{% endif %}</p>
+      {% if view.future %}<p class="bk-note" id="bk-future" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>{% if view.future == 1 %}תנועה אחת בתאריך עתידי אינה נכללת{% else %}<span class="num">{{ view.future }}</span> תנועות בתאריך עתידי אינן נכללות{% endif %} ביתרה, בתרשים, בסכומים וברשימה. {{ 'היא תופיע' if view.future == 1 else 'הן יופיעו' }} כאן כשיגיע {{ 'התאריך שלה' if view.future == 1 else 'התאריך שלהן' }}.</span></p>{% endif %}
     </div>
     <div class="bk-stack" role="group" aria-label="בחירת תצוגה: הכול, נכנס או יצא">
       <button class="bk-card" data-k="out" data-pos="2" type="button" aria-pressed="false">
@@ -52,7 +54,7 @@
     <div class="bk-g bk-tile"><h2>יצא</h2><b class="num down {{ len(view.out_agorot) }}">{{ signed(-view.out_agorot) }}</b><small>{{ count(view.out_count) }}</small><span class="bk-meter down"><i data-w="{{ (view.out_agorot * 100 / big)|round(1) }}"></i></span></div>
     <div class="bk-g bk-tile"><h2>נטו בתקופה</h2><b class="num {{ 'up' if view.net_agorot >= 0 else 'down' }} {{ len(view.net_agorot) }}">{{ signed(view.net_agorot) }}</b><small>נכנס פחות יצא</small><span class="bk-meter {{ 'up' if view.net_agorot >= 0 else 'down' }}"><i data-w="{{ ((view.net_agorot|abs) * 100 / big)|round(1) }}"></i></span></div>
     <div class="bk-g bk-tile bk-wide"><h2>תנועות שזוהו</h2><b><span class="num">{{ view.identified }}</span> <small>מתוך <span class="num">{{ view.rows }}</span></small></b>
-      <small>{% if not view.rows %}אין תנועות בתקופה{% elif view.identified == view.rows %}כל תנועה משויכת לדירה, להוצאה או סומנה{% elif view.rows - view.identified == 1 %}תנועה אחת ממתינה לזיהוי{% else %}{{ view.rows - view.identified }} ממתינות לזיהוי{% endif %}</small>
+      <small>{% if not view.rows %}אין תנועות בתקופה{% elif view.identified == view.rows %}כל תנועה משויכת לדירה או להוצאה{% else %}{% if view.waiting == 1 %}תנועה אחת ממתינה לזיהוי{% elif view.waiting %}{{ view.waiting }} ממתינות לזיהוי{% endif %}{% if view.waiting and view.ignored %} · {% endif %}{% if view.ignored == 1 %}תנועה אחת סומנה כלא שייכת לפנקס{% elif view.ignored %}{{ view.ignored }} סומנו כלא שייכות לפנקס{% endif %}{% endif %}</small>
       <svg class="bk-ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="tr" cx="32" cy="32" r="27"/><circle class="fg" cx="32" cy="32" r="27" data-part="{{ (view.identified / view.rows)|round(4) if view.rows else 0 }}"/></svg></div>
   </section>
 
@@ -72,7 +74,7 @@
             <button class="bk-btn" type="submit">שיוך לדירה</button></form>
           {% else %}
           <form class="bk-form" method="post" action="{{ base }}/bank/transactions/{{ tx.id }}/match-expense">{{ ui.csrf() }}
-            <div class="bk-field"><label for="x-{{ tx.id }}">תשלום של הוצאה</label><select id="x-{{ tx.id }}" name="expense_id" required><option value="">בחירת הוצאה</option>{% for e in open_expenses %}<option value="{{ e.id }}">{{ e.id }}: {{ vendors.get(e.vendor_id) or e.category }}, {{ e.amount_agorot|ils }} ₪</option>{% endfor %}</select></div>
+            <div class="bk-field"><label for="x-{{ tx.id }}">תשלום של הוצאה</label><select id="x-{{ tx.id }}" name="expense_id" required><option value="">בחירת הוצאה</option>{% for e in open_expenses %}<option value="{{ e.id }}">{{ e.id }}: {{ vendors.get(e.vendor_id) or (e.category|category) }}, {{ e.amount_agorot|ils }} ₪</option>{% endfor %}</select></div>
             <button class="bk-btn" type="submit">שיוך להוצאה</button></form>
           {% endif %}
           <form class="bk-form" method="post" action="{{ base }}/bank/transactions/{{ tx.id }}/ignore">{{ ui.csrf() }}
@@ -83,6 +85,7 @@
       </li>
       {% endfor %}
     </ul>
+    {% elif view.all_ignored %}<p class="bk-none">אין תנועה שממתינה לזיהוי. {% if view.all_ignored == 1 %}תנועה אחת סומנה כלא שייכת לפנקס.{% else %}{{ view.all_ignored }} תנועות סומנו כלא שייכות לפנקס.{% endif %}</p>
     {% else %}<p class="bk-none">כל התנועות זוהו.</p>{% endif %}
   </section>
 
@@ -113,11 +116,12 @@
     <div class="bk-side">
       <section class="bk-g" aria-labelledby="sp-h"><div class="bk-head"><h2 id="sp-h">לאן הלך הכסף</h2></div>
         {% if view.spending %}
-        <div class="bk-donut"><div class="bk-hole"><svg viewBox="0 0 120 120" data-bk-donut aria-hidden="true"></svg><div class="bk-mid"><div><b class="num" data-bk-dmid data-total="{{ view.out_agorot }}">{{ fig(view.out_agorot) }}</b><small data-bk-dsub>סך מה שיצא</small></div></div></div>
+        <div class="bk-donut"><div class="bk-hole"><svg viewBox="0 0 120 120" data-bk-donut aria-hidden="true"></svg><div class="bk-mid"><div><b class="num" data-bk-dmid data-total="{{ view.spending_agorot }}">{{ fig(view.spending_agorot) }}</b><small data-bk-dsub>{{ 'סך ההוצאות' if view.ignored_out_count else 'סך מה שיצא' }}</small></div></div></div>
           <ul class="bk-key">
             {% for g in view.spending %}<li class="c{{ loop.index0 }}" data-agorot="{{ g.agorot }}" tabindex="0"><em></em><span class="bk-kl">{{ g.label }}</span><span class="num bk-ka">{{ g.agorot|ils }}</span><b class="num">{{ g.percent }}%</b></li>{% endfor %}
           </ul></div>
-        {% else %}<p class="bk-none">בתקופה הזאת לא יצא כסף מהחשבון.</p>{% endif %}
+        {% else %}<p class="bk-none">{{ 'בתקופה הזאת לא יצא כסף על הוצאות הבניין.' if view.ignored_out_count else 'בתקופה הזאת לא יצא כסף מהחשבון.' }}</p>{% endif %}
+        {% if view.ignored_out_count %}<p class="bk-foot">לא {{ 'כולל תנועה אחת שסומנה כלא שייכת' if view.ignored_out_count == 1 else 'כולל ' ~ view.ignored_out_count ~ ' תנועות שסומנו כלא שייכות' }} לפנקס, בסך <span class="num">{{ view.ignored_out_agorot|ils }} ₪</span>.</p>{% endif %}
       </section>
 
       <section class="bk-g bk-rec" aria-labelledby="rec-h">
@@ -130,18 +134,20 @@
           <dt>אשראי שטרם זוכה בבנק</dt><dd>{{ ui.money(reconciliation.in_transit_agorot) }}</dd>
           <dt>תשלומים שדווחו וטרם בבנק</dt><dd>{{ ui.money(reconciliation.undeposited_agorot) }}</dd>
           <dt>הוצאות ששולמו וטרם בבנק</dt><dd>{{ ui.money(reconciliation.expenses_not_in_bank_agorot) }}</dd>
-          <dt>תנועות שלא זוהו</dt><dd>{{ ui.money(reconciliation.unmatched_bank_agorot) }} <span class="num">({{ reconciliation.unmatched_bank_lines }})</span></dd>
+          <dt>תנועות בבנק שאינן בפנקס{% if reconciliation.unmatched_bank_lines %}<small>{% if view.all_waiting %}{{ 'אחת ממתינה' if view.all_waiting == 1 else view.all_waiting ~ ' ממתינות' }} לזיהוי{% endif %}{% if view.all_waiting and view.all_ignored %} · {% endif %}{% if view.all_ignored %}{{ 'אחת סומנה כלא שייכת' if view.all_ignored == 1 else view.all_ignored ~ ' סומנו כלא שייכות' }} לפנקס{% endif %}</small>{% endif %}</dt><dd>{{ ui.money(reconciliation.unmatched_bank_agorot) }} <span class="num">({{ reconciliation.unmatched_bank_lines }})</span></dd>
         </dl>
+        <p class="bk-foot">נכון ל-<span class="num">{{ today|d }}</span>.{% if view.future %} <a href="#bk-future">{{ 'תנועה אחת בתאריך עתידי אינה נכללת' if view.future == 1 else view.future ~ ' תנועות בתאריך עתידי אינן נכללות' }}</a>.{% endif %}</p>
       </section>
 
       <section class="bk-g bk-drop" aria-labelledby="up-h" data-bk-drop>
         <h2 id="up-h">העלאת דף בנק</h2>
         <p>מורידים מאתר הבנק את תנועות חשבון הבניין כקובץ Excel או CSV ומעלים כאן, פעם בשבוע. שורות שכבר במערכת לא נקלטות שוב. אם יש שגיאה בקובץ, לא נשמר ממנו דבר.</p>
         <form method="post" action="{{ base }}/bank/upload" enctype="multipart/form-data">{{ ui.csrf() }}
-          <div class="bk-field"><label for="bank-file">קובץ התנועות <span class="bk-hint">xlsx או csv. אפשר גם לגרור לכאן</span></label><input id="bank-file" name="file" type="file" accept=".csv,.xlsx,.xls" required></div>
+          <div class="bk-field bk-file"><label for="bank-file">קובץ התנועות <span class="bk-hint">xlsx או csv. אפשר גם לגרור לכאן</span></label><input id="bank-file" name="file" type="file" accept=".csv,.xlsx,.xls" required></div>
           <button class="bk-go" type="submit">העלאה והתאמה</button></form>
       </section>
     </div>
+  </div>
   </div>
 </div>
 {% endblock %}
