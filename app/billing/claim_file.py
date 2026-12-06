@@ -324,7 +324,8 @@ def build_claim_file(db: Session, debt_case_id: int, *, now: datetime | None = N
                     f"ביום {format_date(warning.at)}. המכתב מוען לבעל/ת הדירה: {escape(owner_names)}.</p>")
 
     # 12 delivery proof: uploaded registered-mail proof (mandatory) + WhatsApp statuses
-    proofs = _uploaded(db, building.id, DocumentType.DELIVERY_PROOF, debt_case_id=case.id)
+    # (the same proofs that let the ladder go on: attached to the case, or to its unit since it opened)
+    proofs = [d for d in debt.delivery_proofs(db, case) if files.get_storage().exists(d.file_path)]
     if proofs:
         rows = [[STAGE_HE.get(a.stage.value, a.stage.value), format_date(a.at), _delivery_text(db, a).replace("<br>", "; ")]
                 for a in actions if a.stage in (DebtStage.NOTICE, DebtStage.WARNING_LETTER) and a.delivery_proof]

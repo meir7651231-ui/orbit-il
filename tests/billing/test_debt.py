@@ -12,7 +12,8 @@ from sqlalchemy import func, select
 
 from app.billing import charges, common, debt, payments
 from app.billing.common import BillingError
-from app.core import documents, files, scheduler, timeutil
+from app.adapters import factory
+from app.core import documents, files, messaging, scheduler, timeutil, webhooks
 from app.core import models as m
 from tests.billing.conftest import FEE, make_billing_building, outbox_texts, unit_by_number, units_of
 from tests.conftest import fresh, make_user
@@ -23,6 +24,10 @@ S = m.DebtStage
 
 def day_of(moment: datetime) -> int:
     return (timeutil.to_local(moment).date() - START).days
+
+
+def day_of_date(day: date) -> int:
+    return (day - START).days
 
 
 def simulate(db, days, on_day=None, *, building=None, debtors=frozenset(), next_months: bool = True) -> None:
@@ -41,6 +46,7 @@ def simulate(db, days, on_day=None, *, building=None, debtors=frozenset(), next_
                         payments.record_payment(db, building_id=building.id, unit_id=unit.id, amount_agorot=FEE,
                                                 method="bank_transfer", source="manual", send_receipt=False)
                 db.commit()
+            scheduler.run_scheduled("outbox_dispatch", timeutil.utcnow())      # in production: every minute
             scheduler.run_scheduled("debt_ladder", timeutil.utcnow())
             fresh(db)
             if on_day is not None:
@@ -428,3 +434,182 @@ def test_messages_respect_the_sending_window(db, four):
                                              m.Outbox.kind == m.OutboxKind.TEMPLATE)).all()
     assert len(rows) == 1 and rows[0].status == m.OutboxStatus.QUEUED
     assert timeutil.to_local(rows[0].not_before).strftime("%Y-%m-%d %H:%M") == "2027-01-17 08:00"
+
+
+# ---- the claim file never rests on a warning letter that did not reach the owner -------------
+def letter_row(db, letter: m.DebtAction) -> m.Outbox:
+    """The owner's WhatsApp template message of an approved letter (the row its proof names)."""
+    return debt.proof_outbox_rows(db, letter.delivery_proof)[0]
+
+
+def to_the_letter(db, building, number: int = 2):
+    """Run the ladder to day 60, where the letter is prepared and waits for approval."""
+    pay_all_except(db, building, {number})
+    unit = unit_by_number(db, building, number)
+    simulate(db, range(0, 61), next_months=False)
+    case = case_of(db, unit)
+    chair = common.committee_people(db, building.id, approvers=True)[0]
+    return unit, case, debt.last_action(db, case.id, S.WARNING_LETTER), chair
+
+
+def approve_on_day_60(db, letter, chair) -> m.DebtAction:
+    with timeutil.frozen_time(datetime(2027, 3, 2, 11, 0)):               # a Tuesday morning: messages leave at once
+        approved = debt.approve_warning_letter(db, letter.id, chair.id)
+        db.commit()
+    return approved
+
+
+def test_a_delivered_letter_lets_the_case_go_on_after_the_days_to_pay(db, four):
+    unit, case, letter, chair = to_the_letter(db, four)
+    assert debt.letter_hold(db, case) is None                              # not approved yet: nothing to explain
+    approve_on_day_60(db, letter, chair)
+    row = letter_row(db, letter)
+    assert row.status == m.OutboxStatus.SENT and debt.letter_delivery(db, case, letter).state == "sent"
+    webhooks.process_delivery_status(db, row.provider_message_id, "delivered")
+    db.commit()
+    delivery = debt.letter_delivery(db, case, letter)
+    assert delivery.state == "confirmed" and delivery.delivered and day_of_date(delivery.left_on) == 60
+    simulate(db, range(61, 75), next_months=False)
+    assert case_of(db, unit).stage == S.WARNING_LETTER                     # day 74: the 14 days are not over
+    simulate(db, range(75, 77), next_months=False)
+    assert actions_of(db, unit)[-1] == (75, "claim_ready")
+    assert db.scalar(select(func.count()).select_from(m.AuditLog)
+                     .where(m.AuditLog.action == "warning_letter_undelivered")) == 0
+
+
+def test_a_letter_whose_send_failed_holds_the_case_until_a_registered_mail_proof(db, four):
+    unit, case, letter, chair = to_the_letter(db, four)
+    provider = factory.get_messaging()
+    provider.fail_next = 1                                                 # the owner's message fails; the rest goes out
+    approve_on_day_60(db, letter, chair)
+    row = letter_row(db, letter)
+    assert row.status == m.OutboxStatus.QUEUED and row.attempts == 1       # the outbox will try again
+    held = debt.letter_hold(db, case)
+    assert held.state == "queued" and not held.delivered and "mock messaging failure" in held.error
+    assert any("אושר, וממתין בתור לשליחה" in t for t in outbox_texts(db, chair.phone_e164))
+    assert not any("אושר ונשלח" in t for t in outbox_texts(db, chair.phone_e164))
+
+    def on_day(day: int) -> None:
+        if day < 60 + messaging.MAX_ATTEMPTS:
+            provider.fail_next = 1                                         # tomorrow's retry of that row fails too
+
+    on_day(60)
+    simulate(db, range(61, 81), on_day, next_months=False)
+    fresh(db)
+    assert letter_row(db, letter).status == m.OutboxStatus.FAILED
+    assert actions_of(db, unit)[-1] == (60, "warning_letter")              # day 80: still no claim file
+    case = case_of(db, unit)
+    assert case.stage == S.WARNING_LETTER
+    held = debt.letter_hold(db, case)
+    assert held.state == "failed" and "mock messaging failure" in held.error
+    # the committee was told once, the day the case would have moved on (day 75)
+    told = [t for t in outbox_texts(db, chair.phone_e164) if "לא הגיע ליעדו" in t]
+    assert len(told) == 1 and "שליחת המכתב בוואטסאפ נכשלה" in told[0] and "דואר רשום" in told[0]
+    notes = db.scalars(select(m.AuditLog).where(m.AuditLog.action == "warning_letter_undelivered")).all()
+    assert len(notes) == 1 and day_of(notes[0].at) == 75 and notes[0].after_json["state"] == "failed"
+
+    # a proof for another unit, or one uploaded before the letter was approved, releases nothing
+    other = unit_by_number(db, four, 3)
+    for moment, doc_unit in ((datetime(2027, 3, 22, 9, 0), other), (datetime(2027, 2, 20, 9, 0), unit)):
+        with timeutil.frozen_time(moment):
+            db.add(m.Document(building_id=four.id, unit_id=doc_unit.id, doc_type=m.DocumentType.DELIVERY_PROOF,
+                              file_path="x/proof.pdf", uploaded_at=timeutil.utcnow()))
+            db.commit()
+    simulate(db, range(81, 83), next_months=False)
+    assert case_of(db, unit).stage == S.WARNING_LETTER
+    # the committee sent it by registered mail and uploaded the delivery proof for the unit
+    with timeutil.frozen_time(datetime(2027, 3, 24, 9, 0)):                # day 82, after that day's run
+        db.add(m.Document(building_id=four.id, unit_id=unit.id, doc_type=m.DocumentType.DELIVERY_PROOF,
+                          file_path="x/proof2.pdf", uploaded_at=timeutil.utcnow()))
+        db.commit()
+    assert debt.letter_hold(db, case_of(db, unit)) is None
+    assert debt.letter_delivery(db, case_of(db, unit), letter).state == "registered"
+    simulate(db, range(83, 85), next_months=False)
+    assert actions_of(db, unit)[-1] == (83, "claim_ready")
+
+
+def test_a_queued_letter_holds_the_case_and_the_days_to_pay_run_from_the_day_it_left(db, four):
+    unit, case, letter, chair = to_the_letter(db, four)
+    approve_on_day_60(db, letter, chair)
+    row = letter_row(db, letter)
+    # put the message back in the queue, as when it waits for a later sending time
+    row.status, row.sent_at, row.provider_message_id = m.OutboxStatus.QUEUED, None, None
+    row.not_before = timeutil.local_to_utc(START + timedelta(days=76), time(8, 0))     # a Thursday
+    db.commit()
+    held = debt.letter_hold(db, case)
+    assert held.state == "queued" and held.not_before == row.not_before
+    simulate(db, range(61, 76), next_months=False)
+    assert actions_of(db, unit)[-1] == (60, "warning_letter") and case_of(db, unit).stage == S.WARNING_LETTER
+    assert debt.letter_hold(db, case_of(db, unit)).state == "queued"
+    simulate(db, range(76, 91), next_months=False)                         # day 76: the outbox sends it
+    fresh(db)
+    delivery = debt.letter_delivery(db, case_of(db, unit), letter)
+    assert delivery.state == "sent" and day_of_date(delivery.left_on) == 76
+    assert case_of(db, unit).stage == S.WARNING_LETTER                     # day 90 = 76 + 14: the owner still has time
+    simulate(db, range(91, 93), next_months=False)
+    assert actions_of(db, unit)[-1] == (91, "claim_ready")
+
+
+def test_a_letter_whatsapp_reported_undelivered_holds_the_case_until_it_is_delivered(db, four):
+    unit, case, letter, chair = to_the_letter(db, four)
+    approve_on_day_60(db, letter, chair)
+    row = letter_row(db, letter)
+    webhooks.process_delivery_status(db, row.provider_message_id, "failed")
+    db.commit()
+    assert debt.letter_hold(db, case).state == "rejected"
+    simulate(db, range(61, 81), next_months=False)
+    assert actions_of(db, unit)[-1] == (60, "warning_letter") and case_of(db, unit).stage == S.WARNING_LETTER
+    webhooks.process_delivery_status(db, row.provider_message_id, "delivered")     # it got through after all
+    db.commit()
+    assert debt.letter_hold(db, case_of(db, unit)) is None
+    simulate(db, range(81, 83), next_months=False)
+    assert actions_of(db, unit)[-1] == (81, "claim_ready")                 # it left on day 60: the days to pay are over
+
+
+def test_a_letter_to_an_owner_without_a_phone_holds_the_case(db, four):
+    unit, case, letter, chair = to_the_letter(db, four)
+    owner = common.owners_of(db, unit.id)[0]
+    owner.phone_e164 = None
+    db.commit()
+    approved = approve_on_day_60(db, letter, chair)
+    assert approved.delivery_proof == "undeliverable:no_phone"
+    assert debt.letter_hold(db, case).state == "no_phone"
+    assert any("אושר אבל לא נשלח: לבעל הדירה אין מספר טלפון רשום" in t for t in outbox_texts(db, chair.phone_e164))
+    simulate(db, range(61, 81), next_months=False)
+    assert actions_of(db, unit)[-1] == (60, "warning_letter") and case_of(db, unit).stage == S.WARNING_LETTER
+    db.add(m.Document(building_id=four.id, debt_case_id=case.id, doc_type=m.DocumentType.DELIVERY_PROOF,
+                      file_path="x/p.pdf"))
+    db.commit()
+    assert debt.letter_hold(db, case_of(db, unit)) is None
+
+
+def test_broken_plan_summary_says_what_was_missed(db, four):
+    pay_all_except(db, four, {3})
+    unit = unit_by_number(db, four, 3)
+    chair = common.committee_people(db, four.id, approvers=True)[0]
+    plan_rows = [{"due_date": "2027-02-20", "amount_agorot": 20_000}, {"due_date": "2027-03-25", "amount_agorot": 15_000}]
+
+    def on_day(day: int) -> None:
+        if day == 35:
+            assert debt.broken_plan(db, case_of(db, unit).id) is None      # no plan at all
+            with timeutil.frozen_time(datetime(2027, 2, 5, 12, 0)):
+                debt.create_payment_plan(db, case_of(db, unit).id, plan_rows, chair.id)
+        if day == 40:                                                      # 50 of the first 200 shekels came in
+            with timeutil.frozen_time(datetime(2027, 2, 10, 12, 0)):
+                payments.record_payment(db, building_id=four.id, unit_id=unit.id, amount_agorot=5_000,
+                                        method="bank_transfer", source="manual", send_receipt=False)
+        if day == 50:
+            assert debt.broken_plan(db, case_of(db, unit).id) is None      # a plan that is kept is not a broken one
+
+    simulate(db, range(0, 53), on_day, next_months=False)
+    case = case_of(db, unit)
+    broken = debt.broken_plan(db, case.id)
+    assert broken.plan.status == "broken" and day_of_date(broken.broken_on) == 51
+    assert (broken.required_agorot, broken.paid_agorot, broken.missing_agorot) == (20_000, 5_000, 15_000)
+    assert [(i["due_date"], i["amount_agorot"], i["was_due"]) for i in broken.installments] == [
+        (date(2027, 2, 20), 20_000, True), (date(2027, 3, 25), 15_000, False)]
+    # a new plan replaces the broken one on the case
+    with timeutil.frozen_time(datetime(2027, 2, 23, 12, 0)):
+        debt.create_payment_plan(db, case.id, [{"due_date": "2027-03-10", "amount_agorot": 30_000}], chair.id)
+        db.commit()
+    assert debt.broken_plan(db, case.id) is None
