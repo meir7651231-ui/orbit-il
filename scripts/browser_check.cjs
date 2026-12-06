@@ -91,16 +91,16 @@ function lastCode() {
         await page.screenshot({ path: file, fullPage: true });
         shots.push(file);
       }
-      if (spec.role === "committee" && sizeName === "phone") {      // the menu on a phone, opened with the keyboard
+      if (spec.role === "committee" && sizeName === "phone") {      // the button panel on a phone, reached with the keyboard
         where = "menu";
         await page.goto(`${BASE}/dashboard/${building}`, { waitUntil: "networkidle" });
-        await page.focus("#nav-toggle");
-        await page.keyboard.press("Space");
-        if (!(await page.isVisible("nav a[href$='/debtors']"))) problems.push("[phone/menu] the menu did not open with the keyboard");
+        await page.focus("nav a[href$='/debtors']");
+        if (!(await page.isVisible("nav a[href$='/debtors']"))) problems.push("[phone/menu] the panel button cannot be reached");
         const file = path.join(OUT, `menu-open-${sizeName}.png`);
         await page.screenshot({ path: file, fullPage: false });
         shots.push(file);
-        await Promise.all([page.waitForURL(/\/debtors$/), page.click("nav a[href$='/debtors']")]);     // htmx-boosted navigation
+        await Promise.all([page.waitForURL(/\/debtors$/), page.keyboard.press("Enter")]);     // htmx-boosted navigation
+        await page.waitForFunction(() => !document.documentElement.hasAttribute("data-nd-doors"));
         if (!(await page.textContent("h1")).includes("חייבים")) problems.push("[phone/menu] menu navigation failed");
       }
       where = "logout";

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "allowScriptTags": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
 <title>{{ title }} · {{ brand }}</title>
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/css/committee.css">
@@ -18,9 +18,9 @@
 <link rel="stylesheet" href="/static/nd/chat.css">
 <link rel="stylesheet" href="/static/nd/rest.css">
 <link rel="stylesheet" href="/static/nd/other.css">
+<script src="/static/nd/shell.js"></script>
 <script src="/static/vendor/htmx.min.js" defer></script>
 <script src="/static/building3d.js" defer></script>
-<script src="/static/nd/shell.js" defer></script>
 <script src="/static/nd/home.js" defer></script>
 <script src="/static/nd/bank.js" defer></script>
 <script src="/static/nd/units.js" defer></script>
@@ -30,64 +30,83 @@
 <script src="/static/nd/rest.js" defer></script>
 <script src="/static/nd/other.js" defer></script>
 </head>
-<body>
+<body class="nd-shell">
 <a class="skip" href="#main">דילוג לתוכן</a>
 {% import "_macros.html" as ui with context %}
-<header class="topbar">
-  <div class="topbar-in">
-    <a class="brand" href="/">{{ brand }}</a>
-    <span class="where">{% if building %}{{ building.name }}, {{ building.city }}{% elif section == 'admin' %}לוח הבעלים{% elif section == 'owner' %}אזור בעלי הדירות{% endif %}</span>
-    {% if user %}
-    <div class="who">
-      <span>{{ user.full_name }}</span>
-      <form method="post" action="/logout">{{ ui.csrf() }}<button class="btn-quiet" type="submit">יציאה</button></form>
-    </div>
-    {% endif %}
-  </div>
-</header>
-<div class="frame{% if not section %} plain{% endif %}">
-  {% if section %}
-  <nav class="nav" aria-label="תפריט ראשי" hx-boost="true">
-    <input class="nav-toggle" type="checkbox" id="nav-toggle" aria-label="פתיחת התפריט">
-    <label class="nav-label" for="nav-toggle">תפריט: {{ title }}</label>
+{# The destinations of the current section: (address, name, waiting count, calm count, exact match, leaves the section). #}
+{% set floors = [] %}
+{% if section == 'committee' %}
+  {% set floors = [
+    (base, 'מבט על', 0, False, True, False),
+    (base ~ '/units', 'דירות וכרטסת', 0, False, False, False),
+    (base ~ '/billing', 'חיובים ותשלומים', 0, False, False, False),
+    (base ~ '/debtors', 'חייבים', 0, False, False, False),
+    (base ~ '/tickets', 'קריאות שירות', 0, False, False, False),
+    (base ~ '/expenses', 'הוצאות וחשבוניות', 0, False, False, False),
+    (base ~ '/payment-batches', 'רשימת תשלומים', 0, False, False, False),
+    (base ~ '/bank', 'דף בנק', 0, False, False, False),
+    (base ~ '/vendors', 'ספקים', 0, False, False, False),
+    (base ~ '/documents', 'מסמכים', 0, False, False, False),
+    (base ~ '/reports', 'דוחות', 0, False, False, False),
+    (base ~ '/export', 'ייצוא מלא', 0, False, False, False),
+    (base ~ '/setup', 'ניהול הבניין', 0, False, False, False)] %}
+  {% if user.is_admin %}{% set floors = floors + [('/admin', 'חזרה לכל הבניינים', 0, False, True, True)] %}{% endif %}
+  {% if user.owned_unit_ids and not user.is_admin %}{% set floors = floors + [('/owner', 'הדירה שלי', 0, False, True, True)] %}{% endif %}
+{% elif section == 'admin' %}
+  {% set floors = [
+    ('/admin', 'כל הבניינים', 0, False, True, False),
+    ('/admin/handoff', 'פניות שממתינות לאדם', handoffs, False, False, False),
+    ('/admin/reports', 'דוחות חודשיים', reviews, False, False, False),
+    ('/admin/jobs', 'שגיאות ומשימות', problems, False, False, False),
+    ('/admin/leads', 'לידים', 0, False, False, False),
+    ('/admin/vendors', 'ספקים', 0, False, False, False),
+    ('/admin/costs', 'עלויות הודעות ו-LLM', 0, False, False, False),
+    ('/admin/users', 'משתמשים', 0, False, False, False)] %}
+{% elif section == 'owner' %}
+  {% set floors = [('/owner', 'הדירה שלי והדוחות', 0, False, True, False)] %}
+  {% if user.committee_building_ids %}{% set floors = floors + [('/dashboard', 'לוח הנציגות', 0, False, True, True)] %}{% endif %}
+{% endif %}
+{% set here = namespace(mark='', level='', name=title) %}
+{% for href, text, count, calm, exact, leaves in floors %}
+  {% if path == href or (not exact and path.startswith(href + '/')) %}
+    {% set here.mark = '⇄' if leaves else ('ל' if loop.index0 == 0 else loop.index0) %}
+    {% set here.level = 'מעבר' if leaves else ('לובי' if loop.index0 == 0 else 'קומה ' ~ loop.index0) %}
+    {% set here.name = text %}
+  {% endif %}
+{% endfor %}
+<div class="nd-frame{% if floors %} nd-frame--panel{% endif %}">
+<header class="nd-panel">
+  <a class="nd-brand" href="/">{{ brand }}</a>
+  {% if building %}
+  {% set street = building.address.rsplit(' ', 1) if building.address else [] %}
+  <p class="nd-plate">
+    {% if street|length == 2 and street[1].isdigit() %}<span class="nd-plate-no" aria-hidden="true"><b>{{ street[1] }}</b><small>{{ street[0] }}</small></span>{% endif %}
+    <span class="nd-plate-name">{{ building.name }}, {{ building.city }}</span>
+  </p>
+  {% elif section == 'admin' %}<p class="nd-plate"><span class="nd-plate-name">לוח הבעלים</span></p>
+  {% elif section == 'owner' %}<p class="nd-plate"><span class="nd-plate-name">אזור בעלי הדירות</span></p>
+  {% endif %}
+  {% if floors %}
+  <div class="nd-disp" aria-hidden="true" data-nd-mark="{{ here.mark or '·' }}" data-nd-name="{{ here.name }}"><b><u>▲</u><span class="nd-disp-mark">{{ here.mark or '·' }}</span></b><small class="nd-disp-name">{{ here.name }}</small></div>
+  <nav class="nd-floors" aria-label="תפריט ראשי" hx-boost="true">
     <ul>
-    {% macro item(href, text, count=0, calm=False, exact=False) %}
-      <li><a href="{{ href }}"{% if path == href or (not exact and path.startswith(href + '/')) %} aria-current="page"{% endif %}>
-        <span>{{ text }}</span>{% if count %}<span class="count{% if calm %} calm{% endif %}">{{ count }}<span class="sr-only"> ממתינים</span></span>{% endif %}</a></li>
-    {% endmacro %}
-    {% if section == 'committee' %}
-      {{ item(base, 'מבט על', exact=True) }}
-      {{ item(base ~ '/units', 'דירות וכרטסת') }}
-      {{ item(base ~ '/billing', 'חיובים ותשלומים') }}
-      {{ item(base ~ '/debtors', 'חייבים') }}
-      {{ item(base ~ '/tickets', 'קריאות שירות') }}
-      {{ item(base ~ '/expenses', 'הוצאות וחשבוניות') }}
-      {{ item(base ~ '/payment-batches', 'רשימת תשלומים') }}
-      {{ item(base ~ '/bank', 'דף בנק') }}
-      {{ item(base ~ '/vendors', 'ספקים') }}
-      {{ item(base ~ '/documents', 'מסמכים') }}
-      {{ item(base ~ '/reports', 'דוחות') }}
-      {{ item(base ~ '/export', 'ייצוא מלא') }}
-      {{ item(base ~ '/setup', 'ניהול הבניין') }}
-      {% if user.is_admin %}<li class="sep" role="presentation"></li>{{ item('/admin', 'חזרה לכל הבניינים', exact=True) }}{% endif %}
-      {% if user.owned_unit_ids and not user.is_admin %}<li class="sep" role="presentation"></li>{{ item('/owner', 'הדירה שלי', exact=True) }}{% endif %}
-    {% elif section == 'admin' %}
-      {{ item('/admin', 'כל הבניינים', exact=True) }}
-      {{ item('/admin/handoff', 'פניות שממתינות לאדם', handoffs) }}
-      {{ item('/admin/reports', 'דוחות חודשיים', reviews) }}
-      {{ item('/admin/jobs', 'שגיאות ומשימות', problems) }}
-      {{ item('/admin/leads', 'לידים') }}
-      {{ item('/admin/vendors', 'ספקים') }}
-      {{ item('/admin/costs', 'עלויות הודעות ו-LLM') }}
-      {{ item('/admin/users', 'משתמשים') }}
-    {% elif section == 'owner' %}
-      {{ item('/owner', 'הדירה שלי והדוחות', exact=True) }}
-      {% if user.committee_building_ids %}<li class="sep" role="presentation"></li>{{ item('/dashboard', 'לוח הנציגות', exact=True) }}{% endif %}
-    {% endif %}
+    {% for href, text, count, calm, exact, leaves in floors %}
+      {% set mark = '⇄' if leaves else ('ל' if loop.index0 == 0 else loop.index0) %}
+      <li{% if leaves %} class="nd-leaves"{% endif %}><a class="nd-fb" href="{{ href }}" data-nd-order="{{ loop.index0 }}" data-nd-mark="{{ mark }}" data-nd-level="{{ 'מעבר' if leaves else ('לובי' if loop.index0 == 0 else 'קומה ' ~ loop.index0) }}"{% if path == href or (not exact and path.startswith(href + '/')) %} aria-current="page"{% endif %}>
+        <i aria-hidden="true">{{ mark }}</i><span class="nd-fb-name">{{ text }}</span>{% if count %}<span class="count{% if calm %} calm{% endif %}">{{ count }}<span class="sr-only"> ממתינים</span></span>{% endif %}</a></li>
+    {% endfor %}
     </ul>
   </nav>
   {% endif %}
-  <main id="main">
+  {% if user %}
+  <div class="nd-who">
+    <span class="nd-who-name">{{ user.full_name }}</span>
+    <form method="post" action="/logout">{{ ui.csrf() }}<button class="nd-out" type="submit">יציאה</button></form>
+  </div>
+  {% endif %}
+  <button class="nd-sw" type="button" data-nd-theme aria-pressed="false" hidden><i aria-hidden="true"></i><span>מצב לילה</span></button>
+</header>
+  <main id="main" class="nd-main">
     {% if flash %}<div class="notice {{ 'bad' if flash[0] == 'err' else 'good' }}" role="{{ 'alert' if flash[0] == 'err' else 'status' }}">{{ flash[1] }}</div>{% endif %}
     {% if section == 'committee' and statement and statement.reminder and not hide_statement_reminder %}
     <div class="notice warn" role="status"><strong>תזכורת: דף בנק.</strong>
@@ -98,5 +117,7 @@
     {% block content %}{% endblock %}
   </main>
 </div>
+<div class="nd-doors" aria-hidden="true"><i class="nd-door nd-door--l"></i><i class="nd-door nd-door--r"></i>
+  <p class="nd-sign"><small>{{ here.level or brand }}</small><b>{{ here.name }}</b><i></i></p></div>
 </body>
 </html>
