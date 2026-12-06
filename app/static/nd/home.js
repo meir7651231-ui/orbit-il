@@ -9,6 +9,7 @@
   "use strict";
 
   var REFRESH_MS = 60000;
+  var REFRESH_MAX_MS = 15 * 60000;   // after repeated failures the page is re-read at most this rarely
   var CLOCK_MS = 5000;
   var NARROW = 760;
   var reduced = window.matchMedia ? window.matchMedia("(prefers-reduced-motion:reduce)") : { matches: false };
@@ -32,6 +33,7 @@
     group.textContent = "";
     for (var i = 0; i < count; i++) {
       var c = el("i", "c", group);
+      c.setAttribute("aria-hidden", "true");
       c.innerHTML = CELL;
       var b = c.getElementsByTagName("b");
       c._u = b[0]; c._l = b[1]; c._ff = b[2]; c._fb = b[3];
@@ -241,6 +243,15 @@
   }
   function showRow(row) { widths(row).forEach(function (w) { if (w[0]) setGroup(w[0], rowText(row, w[3]), w[2]); }); }
 
+  var CLOCK_LABEL = "השעה עכשיו";
+  // the clock is one image with one name, not five cells that are read digit by digit
+  function showClock(clock, tz) {
+    var text = clockText(tz);
+    setGroup(clock, text, true);
+    clock.setAttribute("role", "img");
+    clock.setAttribute("aria-label", CLOCK_LABEL + " " + text);
+  }
+
   function clockText(tz) {
     var now = new Date();
     try {
@@ -255,23 +266,65 @@
 
   // ---------------------------------------------------------------- real changes
   // The page itself is the data source: read it again and move only what is different.
-  function refresh() {
+  // One request at a time, none while the tab is hidden. A redirect (the sign-in page) or a refusal
+  // ends the re-reading; any other failure doubles the wait, up to REFRESH_MAX_MS.
+  function refresh(force) {
     var screen = S;
-    if (!screen || screen.loading || document.visibilityState === "hidden") return;
+    if (!screen || screen.loading || screen.stopped || document.visibilityState === "hidden") return;
+    if (!force && Date.now() < (screen.notBefore || 0)) return;
     screen.loading = true;
-    fetch(screen.root.dataset.self, { credentials: "same-origin", cache: "no-store", headers: { Accept: "text/html" } })
+    fetch(screen.root.dataset.self, { credentials: "same-origin", cache: "no-store", headers: { Accept: "text/html", "X-ND-Refresh": "1" } })
       .then(function (res) {
-        if (res.redirected || !res.ok) { if (res.redirected || res.status === 401 || res.status === 403) screen.stopped = true; return null; }
+        if (res.redirected || res.status === 401 || res.status === 403) { screen.stopped = true; return null; }
+        if (!res.ok) throw new Error("status " + res.status);
         return res.text();
       })
       .then(function (html) {
         screen.loading = false;
+        if (screen !== S) return;
+        var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector(".nd-home[data-nd-home]");
+        if (!fresh) { if (!screen.stopped) failed(screen); else stale(screen); return; }
+        screen.fails = 0;
+        screen.notBefore = 0;
         screen.last = Date.now();
-        if (!html || screen !== S) return;
-        var fresh = new DOMParser().parseFromString(html, "text/html").querySelector(".nd-home[data-nd-home]");
-        if (fresh) apply(fresh);
+        screen.lastText = clockText(screen.root.dataset.tz);
+        apply(fresh);
       })
-      .catch(function () { screen.loading = false; });
+      .catch(function () { screen.loading = false; if (screen === S) failed(screen); });
+  }
+
+  function failed(screen) {
+    screen.fails = (screen.fails || 0) + 1;
+    screen.notBefore = Date.now() + Math.min(REFRESH_MAX_MS, REFRESH_MS * Math.pow(2, screen.fails)) - 1000;
+    if (screen.fails >= 2) stale(screen);
+  }
+
+  // the board must not look live when it is not: say since when it shows what it shows
+  function stale(screen) {
+    var more = screen.root.querySelector("[data-more]");
+    if (more) more.textContent = "הלוח לא התעדכן מאז " + screen.lastText + ". כדי לראות את המצב עכשיו יש לרענן את הדף.";
+  }
+
+  // replace the inside of a block without losing the place of the keyboard
+  function swapInside(mine, html) {
+    var active = document.activeElement, held = active && active !== mine && mine.contains(active) ? active : null, href, nth = 0;
+    if (held && held.getAttribute("href")) {
+      href = held.getAttribute("href");
+      var before = mine.querySelectorAll("a[href]");
+      for (var i = 0; i < before.length && before[i] !== held; i++) if (before[i].getAttribute("href") === href) nth++;
+    }
+    mine.innerHTML = html;
+    if (!held) return;
+    var same = [], after = mine.querySelectorAll("a[href]");
+    for (var j = 0; j < after.length; j++) if (after[j].getAttribute("href") === href) same.push(after[j]);
+    var target = same[nth] || same[0] || (mine.closest(".crd") || mine).querySelector("a.go, a[href]");
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  function rowLabels(root) {
+    var out = [];
+    root.querySelectorAll("[data-rows] a.rw").forEach(function (row) { out.push((row.dataset.label || "") + ". " + (row.dataset.s || "")); });
+    return out;
   }
 
   function copyAttrs(from, to, names) {
@@ -282,7 +335,7 @@
   }
 
   function apply(fresh) {
-    var root = S.root;
+    var root = S.root, saidBefore = rowLabels(root);
     // rows: the same place on the board shows the new text, so its flaps turn
     var list = root.querySelector("[data-rows]"), want = fresh.querySelectorAll("[data-rows] > li"), have = list.children, i;
     for (i = 0; i < want.length; i++) {
@@ -301,6 +354,11 @@
       showRow(row);
     }
     while (have.length > want.length) list.removeChild(have[have.length - 1]);
+    // a screen reader hears only what is new on the board, once, and nothing when nothing changed
+    var added = rowLabels(root).filter(function (label) { return saidBefore.indexOf(label) < 0; });
+    if (S.say && added.length) {
+      S.say.textContent = "חדש על הלוח: " + added.slice(0, 2).join(" ") + (added.length > 2 ? " ועוד " + (added.length - 2) + " שורות." : "");
+    }
 
     // keys: a tag whose status changed swings on its hook
     fresh.querySelectorAll(".bunch[data-key]").forEach(function (b) {
@@ -318,7 +376,7 @@
       if (body && bodyNext) {
         var from = body.querySelector(".from");
         if (from) from.remove();
-        if (body.innerHTML !== bodyNext.innerHTML) body.innerHTML = bodyNext.innerHTML;
+        if (body.innerHTML !== bodyNext.innerHTML) swapInside(body, bodyNext.innerHTML);
         if (from) body.insertBefore(from, body.firstChild);
       }
     });
@@ -334,7 +392,7 @@
     });
     ["[data-live]", "[data-more]"].forEach(function (sel) {
       var mine = root.querySelector(sel), theirs = fresh.querySelector(sel);
-      if (mine && theirs && mine.innerHTML !== theirs.innerHTML) mine.innerHTML = theirs.innerHTML;
+      if (mine && theirs && mine.innerHTML !== theirs.innerHTML) swapInside(mine, theirs.innerHTML);
     });
   }
 
@@ -362,7 +420,7 @@
   // set from here (a saved copy of the page would bring them back as inline styles, which the
   // Content-Security-Policy refuses).
   function undress(root) {
-    root.querySelectorAll(".bunch svg, .crd .from").forEach(function (n) { n.remove(); });
+    root.querySelectorAll(".bunch svg, .crd .from, [data-say]").forEach(function (n) { n.remove(); });
     root.querySelectorAll(".slot.gone, .crd.on, .hand.on, .hand.in").forEach(function (n) { n.classList.remove("gone", "on", "in"); });
     root.querySelectorAll(".bunch").forEach(function (n) {
       n.className = "bunch" + (n.dataset.level ? " " + n.dataset.level : "");
@@ -377,8 +435,28 @@
       for (var i = 0; i < clock.children.length; i++) shown += clock.children[i]._want || " ";
       clock.textContent = shown.trim();
     }
+    if (clock) { clock.removeAttribute("role"); clock.setAttribute("aria-label", CLOCK_LABEL); }
     root.querySelectorAll("[style]").forEach(function (n) { if (!n.closest(".b3d")) n.removeAttribute("style"); });
     root.classList.remove("js");
+  }
+
+  // The 3D model (building3d.js) draws into a canvas and marks its block as ready. A saved copy of
+  // the page would come back with a dead canvas, buttons that do nothing and inline styles, so the
+  // copy gets the block as the server sent it and the model is built again when the page returns.
+  function resetModel(root) {
+    var model = root.querySelector(".b3d[data-b3d]");
+    if (!model || !model.dataset.ready) return;
+    delete model.dataset.ready;
+    var canvas = model.querySelector("canvas"), stage = model.querySelector(".b3d-stage"), sheet = model.querySelector(".b3d-sheet");
+    if (canvas) {
+      var clean = document.createElement("canvas");
+      clean.setAttribute("aria-label", canvas.getAttribute("aria-label") || "");
+      canvas.parentNode.replaceChild(clean, canvas);
+    }
+    model.querySelectorAll(".b3d-floors, .b3d-layers").forEach(function (n) { n.textContent = ""; });
+    if (stage) stage.hidden = false;
+    if (sheet) { sheet.textContent = ""; el("p", "b3d-fallback", sheet, "טוען את מודל הבניין…"); }
+    model.querySelectorAll("[style]").forEach(function (n) { n.removeAttribute("style"); });
   }
 
   function init() {
@@ -409,15 +487,19 @@
     if (clock) {
       cells(clock, 5);
       var tz = root.dataset.tz;
-      setGroup(clock, clockText(tz), true);
+      showClock(clock, tz);
       S.clockTimer = setInterval(function () {
         if (screen !== S || !root.isConnected) { if (screen === S) stop(); return; }
-        setGroup(clock, clockText(tz), true);
+        showClock(clock, tz);
       }, CLOCK_MS);
     }
+    S.lastText = clockText(root.dataset.tz);
+    S.say = el("p", "sr-only", root);
+    S.say.setAttribute("data-say", "");
+    S.say.setAttribute("role", "status");
     S.refreshTimer = setInterval(function () {
       if (screen !== S || !root.isConnected) { if (screen === S) stop(); return; }
-      if (!screen.stopped) refresh();
+      refresh();
     }, REFRESH_MS);
 
     // one listener for the whole screen: rows, keys and the "hang it back" button
@@ -442,18 +524,23 @@
     S.root.querySelectorAll("[data-rows] .rw").forEach(showRow);
   });
   document.addEventListener("visibilitychange", function () {
-    if (S && !S.stopped && document.visibilityState === "visible" && Date.now() - S.last >= REFRESH_MS) refresh();
+    if (S && document.visibilityState === "visible" && Date.now() - S.last >= REFRESH_MS) refresh();
   });
   document.addEventListener("htmx:beforeHistorySave", function () {
     var root = document.querySelector(".nd-home[data-nd-home]");
-    if (root) { stop(); undress(root); }
+    if (root) { stop(); undress(root); resetModel(root); }
   });
   document.addEventListener("DOMContentLoaded", init);
   document.addEventListener("htmx:afterSwap", init);
   document.addEventListener("htmx:load", init);
-  document.addEventListener("htmx:historyRestore", init);
+  document.addEventListener("htmx:historyRestore", function () {
+    init();
+    // building3d.js starts on htmx:afterSettle, which a page restored from the history does not fire
+    var model = document.querySelector(".nd-home .b3d[data-b3d]");
+    if (model && !model.dataset.ready && window.htmx) window.htmx.trigger(model, "htmx:afterSettle");
+  });
   if (document.readyState !== "loading") init();
 
   // for the browser checks: ask for a refresh now instead of waiting a minute
-  window.ndHome = { refresh: refresh };
+  window.ndHome = { refresh: function () { refresh(true); } };
 })();

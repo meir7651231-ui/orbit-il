@@ -140,7 +140,8 @@
           <li class="todo"><strong>רשימת תשלומים {{ b.id }}</strong> · {{ ui.money(b.total_agorot) }} לביצוע מחשבון הבניין, {{ (b.items_json or [])|length }} תשלומים
             <a class="act" href="{{ base }}/payment-batches">לרשימה</a></li>
           {% else %}<li>אין רשימת תשלומים שממתינה לביצוע.</li>
-          {% endfor %}</ul>
+          {% endfor %}
+          {% for line in k.lines %}<li class="todo">{{ line }}. <a class="act" href="{{ base }}/payment-batches">להכנת רשימת תשלומים</a></li>{% endfor %}</ul>
       {% elif k.id == 'bank' %}
         <ul><li>יתרת חשבון הבנק: <strong class="num">{{ reconciliation.bank_balance_agorot|ils }} ₪</strong></li>
           <li>{% if statement.covered_through %}לפי דף הבנק עד {{ statement.covered_through|d }}{% else %}עוד לא הועלה דף בנק{% endif %}</li>

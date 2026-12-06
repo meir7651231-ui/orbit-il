@@ -2,16 +2,16 @@
 from __future__ import annotations
 
 import re
-from datetime import timedelta
+from datetime import date, time, timedelta
 
 from sqlalchemy import select
 
 from app.billing import bank_import, common, ledger
 from app.core import models as m
-from app.core.timeutil import local_today, period_of, utcnow
+from app.core.timeutil import local_to_utc, local_today, period_of, utcnow
 from app.dashboard import alerts, home_board
 from app.dashboard.routes_committee import waiting_for_committee
-from app.dispatch import sla
+from app.dispatch import recurring, sla
 from tests.dashboard.conftest import HTML, login
 
 CHAIR = "0501234567"
@@ -81,7 +81,10 @@ def test_keys_are_the_committee_screens_with_their_real_status(client, db, demo)
     assert keys["calls"]["level"] == "alert" and keys["calls"]["state"] == f"{len(waiting['tickets'])} לאישור"
     assert keys["debt"]["level"] == "alert" and keys["debt"]["state"] == "מכתב לחתימה"
     assert keys["expenses"]["level"] == "alert" and keys["reports"]["level"] == "alert"
-    assert keys["batches"]["level"] == "" and keys["export"]["level"] == ""
+    # the seed has an approved expense that is in no payment list yet: the payment-lists screen offers it
+    unlisted = home_board.approved_unlisted(db, demo.id)
+    assert unlisted and keys["batches"]["level"] == "warn" and keys["batches"]["state"] == f"{len(unlisted)} לרשימה"
+    assert keys["export"]["level"] == ""
     assert keys["bank"]["state"] == f"{common.ils(ledger.reconcile(db, demo.id).bank_balance_agorot)} ₪"
     assert keys["bank"]["level"] == "warn"                         # no bank statement was uploaded yet
     assert home["waiting_keys"] == sum(1 for key in home["keys"] if key["level"] == "alert")
@@ -138,3 +141,220 @@ def test_the_page_carries_the_board_the_keys_and_everything_the_overview_had(cli
     for path in ("/units", "/billing", "/debtors", "/tickets", "/expenses", "/payment-batches", "/bank", "/vendors",
                  "/documents", "/reports", "/export", "/setup"):
         assert f'href="{base}{path}"' in page, path
+
+
+QUIET = {"tickets": [], "expenses": [], "letters": [], "batches": [], "count": 0}
+
+
+def ticket_row(ticket_id: int, *, status: str = "new", urgency: str = "normal", overdue: bool = False, opened_at=None) -> dict:
+    """One entry of sla.overview()["tickets"]."""
+    return {"ticket_id": ticket_id, "category": "plumbing", "urgency": urgency, "status": status, "stage": status,
+            "summary": f"תקלה {ticket_id}", "opened_at": opened_at or utcnow(), "deadline": utcnow(), "overdue": overdue,
+            "vendor_name": None, "scheduled_for": None}
+
+
+def test_approved_expenses_that_wait_for_a_payment_list_light_the_payments_key(db, demo):
+    for expense in home_board.approved_unlisted(db, demo.id):
+        expense.status = m.ExpenseStatus.PAID
+    db.flush()
+    home = board(db, demo)
+    key = {k["id"]: k for k in home["keys"]}["batches"]
+    assert key["level"] == "" and key["state"] == "אין רשימה פתוחה" and not any(r["key"] == "batches" for r in home["all_rows"])
+    db.add(m.Expense(building_id=demo.id, category="גינון", amount_agorot=60_000, status=m.ExpenseStatus.APPROVED))
+    db.flush()
+    home = board(db, demo)
+    key = {k["id"]: k for k in home["keys"]}["batches"]
+    row = next(r for r in home["all_rows"] if r["key"] == "batches")
+    assert key["level"] == "warn" and key["state"] == "1 לרשימה" and "600.00" in key["lines"][0]
+    assert row["colour"] == "y" and row["state"] == "לרשימה" and row["href"].endswith("/payment-batches")
+    # a list that waits for the bank still comes first on the tag
+    waiting = dict(QUIET, batches=[m.PaymentBatch(id=77, building_id=demo.id, total_agorot=60_000)], count=1)
+    key = {k["id"]: k for k in board(db, demo, waiting=waiting)["keys"]}["batches"]
+    assert key["level"] == "alert" and key["state"] == "רשימה לביצוע"
+    db.rollback()
+
+
+def test_an_emergency_is_never_cut_off_the_board(db, demo):
+    old = utcnow() - timedelta(days=20)
+    rows = [ticket_row(900 + n, overdue=True, opened_at=old + timedelta(hours=n)) for n in range(12)]
+    rows.append(ticket_row(950, urgency="emergency", status="assigned"))               # opened a moment ago, the newest red row
+    home = board(db, demo, tickets={"open": len(rows), "overdue": 12, "tickets": rows})
+    assert len([r for r in home["all_rows"] if r["colour"] == "r"]) > home_board.MAX_ROWS
+    first = home["rows"][0]
+    assert first["href"].endswith("/tickets/950") and first["state"] == "חירום" and first["colour"] == "r"
+    assert home["hidden_rows"] == len(home["all_rows"]) - home_board.MAX_ROWS
+    # an open emergency makes the calls key red even when nothing is late and nothing waits for approval
+    calm = board(db, demo, waiting=QUIET, tickets={"open": 1, "overdue": 0, "tickets": [rows[-1]]})
+    key = {k["id"]: k for k in calm["keys"]}["calls"]
+    assert key["level"] == "alert" and key["state"] == "קריאת חירום"
+
+
+def test_every_ticket_status_has_a_hebrew_word_on_the_board(db, demo):
+    final = {m.TicketStatus.CLOSED, m.TicketStatus.CANCELLED}
+    rows = [ticket_row(800 + n, status=status.value) for n, status in enumerate(m.TicketStatus) if status not in final]
+    rows.append(ticket_row(899, status="a_status_of_the_future"))
+    home = board(db, demo, waiting=QUIET, tickets={"open": len(rows), "overdue": 0, "tickets": rows})
+    for row in home["all_rows"]:
+        assert not re.search(r"[A-Za-z_]", row["state"] + row["text"] + row["label"]), row
+    assert next(r for r in home["all_rows"] if r["href"].endswith("/tickets/899"))["state"] == "פתוחה"
+
+
+def test_a_reversed_payment_is_not_income_and_a_bank_line_shows_no_hour_before_its_hour(db, demo):
+    unit = db.scalar(select(m.Unit).where(m.Unit.building_id == demo.id).order_by(m.Unit.id))
+    today = local_today()
+    before = len(home_board.payments_today(db, demo.id, today))
+    paid = m.Payment(building_id=demo.id, unit_id=unit.id, amount_agorot=35000, method=m.PaymentMethod.CHEQUE,
+                     source=m.PaymentSource.MANUAL, received_at=utcnow())
+    db.add(paid)
+    db.flush()
+    assert len(home_board.payments_today(db, demo.id, today)) == before + 1
+    db.add(m.Payment(building_id=demo.id, unit_id=unit.id, amount_agorot=-35000, method=m.PaymentMethod.CHEQUE,
+                     source=m.PaymentSource.MANUAL, received_at=utcnow(), provider_payment_id=f"reversal:{paid.id}"))
+    db.flush()
+    assert len(home_board.payments_today(db, demo.id, today)) == before
+    # a transfer from a bank statement is recorded at noon of its day; at 09:00 the board must not say "12:00"
+    db.add(m.Payment(building_id=demo.id, unit_id=unit.id, amount_agorot=1234, method=m.PaymentMethod.BANK_TRANSFER,
+                     source=m.PaymentSource.BANK_MATCH, received_at=local_to_utc(today, time(12, 0))))
+    db.flush()
+    morning = board(db, demo, waiting=QUIET, now=local_to_utc(today, time(9, 0)))
+    evening = board(db, demo, waiting=QUIET, now=local_to_utc(today, time(18, 0)))
+    def row_of(home):
+        return next(r for r in home["all_rows"] if "12.34" in r["label"])
+    assert row_of(morning)["time"] == "" and row_of(evening)["time"] == "12:00"
+    db.rollback()
+
+
+def test_today_is_the_local_day_also_around_midnight_and_when_the_clock_changes(db, demo):
+    unit = db.scalar(select(m.Unit).where(m.Unit.building_id == demo.id).order_by(m.Unit.id))
+    day = date(2026, 10, 25)                                    # Israel moves the clock back: this day is 25 hours long
+    since, until = home_board._local_day(day)
+    assert until - since == timedelta(hours=25)
+    spring = home_board._local_day(date(2026, 3, 27))           # and this one 23
+    assert spring[1] - spring[0] == timedelta(hours=23)
+    for moment in (since - timedelta(seconds=1), since, until - timedelta(seconds=1), until):
+        db.add(m.Payment(building_id=demo.id, unit_id=unit.id, amount_agorot=777, method=m.PaymentMethod.CHEQUE,
+                         source=m.PaymentSource.MANUAL, received_at=moment))
+    db.add(m.Ticket(building_id=demo.id, category="cleaning", status=m.TicketStatus.CLOSED, closed_at=until - timedelta(minutes=5)))
+    db.add(m.Ticket(building_id=demo.id, category="cleaning", status=m.TicketStatus.CLOSED, closed_at=until + timedelta(minutes=5)))
+    db.flush()
+    assert [p["at"] for p in home_board.payments_today(db, demo.id, day) if p["amount_agorot"] == 777] == [since, until - timedelta(seconds=1)]
+    assert len(home_board.closed_today(db, demo.id, day)) == 1
+    # five minutes after local midnight the board speaks about the new day
+    home = board(db, demo, waiting=QUIET, now=until + timedelta(minutes=6))
+    assert home["clock"] == "00:06" and sum(1 for r in home["all_rows"] if r["state"] == "נסגרה") == 1
+    db.rollback()
+
+
+def test_a_duplicate_report_that_was_merged_is_not_a_ticket_closed_today(db, demo):
+    parent = db.scalar(select(m.Ticket).where(m.Ticket.building_id == demo.id).order_by(m.Ticket.id))
+    before = len(home_board.closed_today(db, demo.id, local_today()))
+    db.add(m.Ticket(building_id=demo.id, category="cleaning", status=m.TicketStatus.CLOSED, closed_at=utcnow(),
+                    parent_ticket_id=parent.id))
+    db.flush()
+    assert len(home_board.closed_today(db, demo.id, local_today())) == before
+    db.rollback()
+
+
+def test_periodic_tasks_follow_the_same_rule_as_the_tasks_screen(db, demo):
+    today = local_today()
+    late = m.RecurringTask(building_id=demo.id, title="בדיקת גלאי עשן", rrule="FREQ=MONTHLY", next_due=today - timedelta(days=2))
+    edge = m.RecurringTask(building_id=demo.id, title="ניקוי חניון", rrule="FREQ=MONTHLY", next_due=today + timedelta(days=home_board.UPCOMING_DAYS))
+    far = m.RecurringTask(building_id=demo.id, title="בדיקת גג", rrule="FREQ=MONTHLY", next_due=today + timedelta(days=home_board.UPCOMING_DAYS + 1))
+    paused = m.RecurringTask(building_id=demo.id, title="מושהית", rrule="FREQ=MONTHLY", next_due=today, paused=True)
+    busy = m.RecurringTask(building_id=demo.id, title="כבר נפתחה קריאה", rrule="FREQ=MONTHLY", next_due=today)
+    db.add_all([late, edge, far, paused, busy])
+    db.flush()
+    ticket = m.Ticket(building_id=demo.id, category="cleaning", status=m.TicketStatus.ASSIGNED)
+    db.add(ticket)
+    db.flush()
+    db.add(m.TicketEvent(ticket_id=ticket.id, type="opened", data_json={"recurring_task_id": busy.id}))
+    db.flush()
+    open_ids = [t["ticket_id"] for t in sla.overview(db, demo.id)["tickets"]]
+    mine = home_board.upcoming_tasks(db, demo.id, today, open_ids)
+    theirs = [t for t in recurring.schedule(db, demo.id) if t["next_due"] is not None
+              and t["next_due"] <= today + timedelta(days=home_board.UPCOMING_DAYS) and t["open_ticket_id"] is None]
+    assert [t["task_id"] for t in mine] == [t["task_id"] for t in theirs]
+    ids = {t["task_id"] for t in mine}
+    assert late.id in ids and edge.id in ids and not ids & {far.id, paused.id, busy.id}
+    home = board(db, demo)
+    assert next(r for r in home["all_rows"] if r["text"] == "בדיקת גלאי עשן")["state"] == "באיחור"
+    assert {k["id"]: k for k in home["keys"]}["setup"]["level"] == "warn"
+    db.rollback()
+
+
+def test_vendors_key_marks_what_the_vendors_screen_marks(db, demo):
+    today = local_today()
+    vendors = [link.vendor for link in db.scalars(select(m.BuildingVendor).where(m.BuildingVendor.building_id == demo.id))]
+    for vendor in vendors:
+        vendor.license_expiry = vendor.insurance_expiry = today + timedelta(days=home_board.EXPIRY_DAYS + 1)
+    db.flush()
+    key = {k["id"]: k for k in board(db, demo)["keys"]}["vendors"]
+    assert key["level"] == "" and key["state"] == f"{len({v.id for v in vendors})} ספקים"
+    vendors[0].insurance_expiry = today + timedelta(days=home_board.EXPIRY_DAYS)          # exactly on the limit: "יפוג בקרוב"
+    vendors[1].license_expiry = today - timedelta(days=1)                                 # ended
+    vendors[2].insurance_expiry = None                                                    # "לא הוזן"
+    db.flush()
+    figures = home_board.vendor_figures(db, demo.id, today)
+    assert figures["expiring"] == 2 and figures["uninsured"] == 1
+    key = {k["id"]: k for k in board(db, demo)["keys"]}["vendors"]
+    assert key["level"] == "warn" and key["state"] == "2 לחידוש" and any("לא הוזן" in line for line in key["lines"])
+    vendors[0].insurance_expiry = vendors[1].license_expiry = today + timedelta(days=90)
+    db.flush()
+    key = {k["id"]: k for k in board(db, demo)["keys"]}["vendors"]
+    assert key["level"] == "warn" and key["state"] == "1 בלי ביטוח"
+    db.rollback()
+
+
+def test_the_board_does_not_ask_the_database_once_per_task_and_ticket(db, demo):
+    from sqlalchemy import event
+
+    def count() -> int:
+        seen: list[str] = []
+
+        def note(conn, cursor, statement, *rest):
+            seen.append(statement)
+
+        engine = db.get_bind()
+        event.listen(engine, "before_cursor_execute", note)
+        try:
+            home_board.upcoming_tasks(db, demo.id, local_today(), [t["ticket_id"] for t in tickets])
+            home_board.vendor_figures(db, demo.id, local_today())
+        finally:
+            event.remove(engine, "before_cursor_execute", note)
+        return len(seen)
+
+    tickets = sla.overview(db, demo.id)["tickets"]
+    small = count()
+    for n in range(15):
+        db.add(m.RecurringTask(building_id=demo.id, title=f"משימה {n}", rrule="FREQ=WEEKLY", next_due=local_today()))
+        db.add(m.Ticket(building_id=demo.id, category="cleaning", status=m.TicketStatus.ASSIGNED))
+    db.flush()
+    tickets = sla.overview(db, demo.id)["tickets"]
+    assert count() == small <= 3
+    db.rollback()
+
+
+def test_the_self_refresh_does_not_use_up_a_message_meant_for_the_next_page(client, db, demo):
+    from app.dashboard import web
+
+    login(client, CHAIR)
+    base = f"/dashboard/{demo.id}"
+    flash = web._encode_flash("ok", "ההוצאה אושרה.")
+    client.cookies.set(web.FLASH_COOKIE, flash)
+    polled = client.get(base, headers={**HTML, home_board.REFRESH_HEADER: "1"})
+    assert polled.status_code == 200 and 'class="nd-home"' in polled.text
+    assert not any(value.startswith(f"{web.FLASH_COOKIE}=") for value in polled.headers.get_list("set-cookie"))
+    assert client.cookies.get(web.FLASH_COOKIE) == flash
+    shown = client.get(base, headers=HTML)                         # the page the person really opens shows it once
+    assert "ההוצאה אושרה." in shown.text
+    assert any(value.startswith(f"{web.FLASH_COOKIE}=") for value in shown.headers.get_list("set-cookie"))
+
+
+def test_the_page_names_the_approved_expenses_and_keeps_one_readable_text_per_row(client, db, demo):
+    login(client, CHAIR)
+    page = client.get(f"/dashboard/{demo.id}", headers=HTML).text
+    assert "להכנת רשימת תשלומים" in page and "עוד לא נכנסו לרשימת תשלומים" in page
+    rows = re.findall(r'<li><a class="rw.*?</a></li>', page, flags=re.S)
+    assert rows
+    for row in rows:                                               # the flap groups are hidden from a screen reader, one sentence is not
+        assert row.count('aria-hidden="true"') == 3 and row.count('class="sr-only"') == 1
