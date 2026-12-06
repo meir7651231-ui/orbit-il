@@ -7,7 +7,7 @@ import json
 from datetime import date, datetime
 from http import HTTPStatus
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -289,8 +289,17 @@ def setup(app: FastAPI) -> None:
         if exc.status_code == 401:
             from app.dashboard import auth_otp
 
-            return auth_otp.login_page(request, status=401, next_url=request.url.path,
-                                       note="כדי להמשיך יש להיכנס למערכת.")
+            # Where to go after signing in: the page that was asked for. A form that was sent after the
+            # session ended cannot be sent again, and its address answers GET with an error, so there the
+            # person returns to the page the form was on (the same site only), or to their home page.
+            next_url = request.url.path
+            if request.method not in ("GET", "HEAD"):
+                referer = urlsplit(request.headers.get("referer") or "")
+                same_site = referer.netloc == request.headers.get("host", "")
+                next_url = referer.path + (f"?{referer.query}" if referer.query else "") if same_site else None
+            return auth_otp.login_page(request, status=401, next_url=next_url,
+                                       note="כדי להמשיך יש להיכנס למערכת." if request.method in ("GET", "HEAD")
+                                       else "החיבור למערכת הסתיים, והטופס לא נשמר. אחרי הכניסה צריך למלא אותו שוב.")
         title = ERROR_TITLES.get(exc.status_code, "אירעה תקלה")
         response = render(request, "error.html", status=exc.status_code, title=title, code=exc.status_code,
                           detail=error_detail(exc.status_code, title, exc.detail))

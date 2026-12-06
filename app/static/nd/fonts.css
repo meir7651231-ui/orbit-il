@@ -18,3 +18,13 @@
 @font-face{font-family:"Cousine";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/cousine-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Cousine";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/cousine-hebrew-700-normal.woff2") format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
 @font-face{font-family:"Cousine";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/cousine-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* The few symbols the screens use (arrows, a check mark, dots) that none of the faces above holds: eight glyphs
+   cut from DejaVu Sans Bold (Bitstream Vera licence), about 1 kB. Without this a single arrow on the panel made
+   the browser fetch the whole 690 kB DejaVu file that the old stylesheet keeps as its last fallback. */
+@font-face{font-family:"Heebo";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/nd-symbols.woff2") format("woff2");unicode-range:U+2190,U+21C4,U+22EF,U+25B2,U+25BC,U+2713,U+2715,U+2726}
+@font-face{font-family:"Rubik";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/nd-symbols.woff2") format("woff2");unicode-range:U+2190,U+21C4,U+22EF,U+25B2,U+25BC,U+2713,U+2715,U+2726}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/nd-symbols.woff2") format("woff2");unicode-range:U+2190,U+21C4,U+22EF,U+25B2,U+25BC,U+2713,U+2715,U+2726}
+@font-face{font-family:"Cousine";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/nd-symbols.woff2") format("woff2");unicode-range:U+2190,U+21C4,U+22EF,U+25B2,U+25BC,U+2713,U+2715,U+2726}
+@font-face{font-family:"Frank Ruhl Libre";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/nd-symbols.woff2") format("woff2");unicode-range:U+2190,U+21C4,U+22EF,U+25B2,U+25BC,U+2713,U+2715,U+2726}
+@font-face{font-family:"Gveret Levin";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/nd-symbols.woff2") format("woff2");unicode-range:U+2190,U+21C4,U+22EF,U+25B2,U+25BC,U+2713,U+2715,U+2726}

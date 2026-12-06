@@ -212,3 +212,20 @@ def test_admin_deactivates_a_user_and_old_sessions_stay_dead_after_reactivation(
     assert client.get("/auth/me", headers={"Authorization": f"Bearer {current}"}).status_code == 401
     # the admin cannot lock himself out from this screen
     assert client.post(f"/admin/users/{admin.id}/deactivate", headers=admin_headers).status_code == 422
+
+
+def test_a_form_sent_after_the_session_ended_leads_back_to_its_page_not_to_an_error(client, db, demo):
+    """Signing in again after a POST was refused for lack of a session must not land on the POST's
+    own address (GET there is an error page): it returns to the page the form was on."""
+    base = f"/dashboard/{demo.id}"
+    refused = client.post(f"{base}/billing/payments", data={"unit_id": "1", "amount": "50", "method": "cheque"},
+                          headers={**HTML, "referer": f"http://testserver{base}/billing?period=2026-11"}, follow_redirects=False)
+    assert refused.status_code == 401
+    assert f'name="next" value="{base}/billing?period=2026-11"' in refused.text
+    assert "הטופס לא נשמר" in refused.text
+    # a referer of another site is never a place to go back to, and a GET keeps asking for its own page
+    foreign = client.post(f"{base}/billing/payments", data={}, headers={**HTML, "referer": f"http://evil.example{base}/billing"},
+                          follow_redirects=False)
+    assert foreign.status_code == 401 and 'name="next" value=""' in foreign.text
+    asked = client.get(f"{base}/billing", headers=HTML, follow_redirects=False)
+    assert asked.status_code == 401 and f'name="next" value="{base}/billing"' in asked.text

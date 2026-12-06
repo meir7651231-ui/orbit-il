@@ -343,7 +343,7 @@ def unit_detail(request: Request, unit_id: int, building: Building = Depends(bui
     overdue = debt.overdue_total(db, unit.id, today)
     # the corridor and the building section show the lamp of every unit, so this view is recorded
     # like the units list as well
-    floor = units_view.floor_view(db, building.id, unit, today, lambda unit_id: unit_people_rows(db, unit_id))
+    floor = units_view.floor_view(db, building.id, unit, today)
     audit.record(db, action="unit_statement_viewed", entity="units", entity_id=unit.id, building_id=building.id)
     audit.record(db, action="unit_balances_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
     db.commit()

@@ -99,7 +99,28 @@ def test_static_files_are_compressed_and_cached_and_pages_are_not(client, demo):
     assert "content-encoding" not in page.headers and page.headers["cache-control"] == "private, no-store"
     # one Heebo only: the variable font of app.css, not a second set of static weights
     fonts = (REPO / "app" / "static" / "nd" / "fonts.css").read_text(encoding="utf-8")
-    assert '"Heebo"' not in fonts and not list((REPO / "app" / "static" / "nd" / "fonts").glob("heebo-*"))
+    assert not list((REPO / "app" / "static" / "nd" / "fonts").glob("heebo-*"))
+    heebo = re.findall(r'@font-face\{font-family:"Heebo";[^}]*\}', fonts)
+    assert len(heebo) == 1 and "nd-symbols.woff2" in heebo[0], "the only Heebo face here is the symbols face"
+
+
+def test_the_symbols_of_the_screens_come_from_a_tiny_bundled_face_not_from_the_old_fallback_font():
+    """An arrow or a check mark that no bundled face holds made the browser fetch the 690 kB DejaVu
+    file (the last fallback of the old stylesheet) on every first visit."""
+    nd = REPO / "app" / "static" / "nd"
+    fonts = (nd / "fonts.css").read_text(encoding="utf-8")
+    assert (nd / "fonts" / "nd-symbols.woff2").stat().st_size < 3000
+    covered = {int(code, 16) for code in re.findall(r"U\+([0-9A-F]{4})", re.search(
+        r'font-family:"Heebo";[^}]*unicode-range:([^}]*)\}', fonts).group(1))}
+    used = set()
+    for path in [*(REPO / "app" / "templates").rglob("*.html"), *nd.glob("*.js"), *nd.glob("*.css")]:
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".css":
+            text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        used |= {ord(ch) for ch in text if 0x2190 <= ord(ch) <= 0x27BF and ord(ch) != 0x2212}      # the minus sign is in the Latin faces
+    assert used <= covered, [hex(code) for code in sorted(used - covered)]
+    for family in ("Heebo", "Rubik", "IBM Plex Mono", "Cousine", "Frank Ruhl Libre"):
+        assert re.search(f'font-family:"{family}";[^}}]*nd-symbols\\.woff2', fonts), family
 
 
 def test_committee_panel_has_every_destination_of_the_old_menu_and_lights_the_current_one(client, demo):

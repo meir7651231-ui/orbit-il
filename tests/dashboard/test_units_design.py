@@ -474,3 +474,47 @@ def test_the_scene_obeys_the_frame_and_nothing_is_fixed_over_it(client, db, demo
     page = client.get(f"/dashboard/{demo.id}/units/{unit.id}", headers=HTML).text
     assert page.index('class="u-ledgerbox"') < page.index('class="u-level"') < page.index('class="u-desk"')
     assert '<b class="num">700.00 ₪</b>' in page and "data-count" not in page
+
+
+def test_building_lamps_agree_with_the_billing_package_unit_by_unit_and_stay_cheap(db, demo):
+    """The unit page draws every unit of the building: its figures are read in a few statements,
+    and each is what the one-unit functions of the billing package give."""
+    from sqlalchemy import event
+
+    from app.core.db import get_engine
+    from app.dashboard.routes_committee import unit_people_rows
+
+    today = local_today()
+    demo.late_interest_basis = None
+    unit7 = db.scalar(select(m.Unit).where(m.Unit.building_id == demo.id, m.Unit.number == "7"))
+    db.add(m.Charge(building_id=demo.id, unit_id=unit7.id, period="2026-01", type=m.ChargeType.INTEREST,
+                    amount_agorot=1_234, due_date=date(2026, 1, 10), description="ריבית"))
+    db.commit()
+    seen: list[str] = []
+
+    def note(conn, cursor, statement, *rest):
+        seen.append(statement)
+
+    engine = get_engine()
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        lamps = units_view.building_lamps(db, demo.id, today)
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+    assert len(seen) <= 8, len(seen)
+    units = list(db.scalars(select(m.Unit).where(m.Unit.building_id == demo.id)))
+    assert set(lamps) == {u.id for u in units} and len(units) == 24
+    assert any(figures["overdue"] > 0 for figures in lamps.values())
+    for unit in units:
+        figures = lamps[unit.id]
+        assert figures["balance"] == payments.unit_balance(db, unit.id), unit.number
+        assert figures["overdue"] == debt.overdue_total(db, unit.id, today), unit.number
+        assert figures["people"] == unit_people_rows(db, unit.id), unit.number
+    # with a recorded basis for interest the interest charge becomes overdue debt in both
+    demo.late_interest_basis = "החלטת אסיפה"
+    db.commit()
+    assert units_view.building_lamps(db, demo.id, today)[unit7.id]["overdue"] == debt.overdue_total(db, unit7.id, today)
+    # another building's records never enter
+    other = make_building(db)
+    db.commit()
+    assert units_view.building_lamps(db, other.id, today).keys().isdisjoint(lamps)

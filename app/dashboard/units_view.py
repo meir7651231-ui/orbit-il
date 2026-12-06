@@ -10,12 +10,24 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.billing import common, debt, ledger, payments
+from app.billing import common, debt, payments
 from app.core.auth import CurrentUser
-from app.core.models import Charge, ChargeStatus, Conversation, HandoffStatus, Unit, UnitPerson
+from app.core.models import (
+    Building,
+    Charge,
+    ChargeStatus,
+    ChargeType,
+    Conversation,
+    HandoffStatus,
+    Payment,
+    PaymentAllocation,
+    Person,
+    Unit,
+    UnitPerson,
+)
 from app.core.timeutil import local_today
 from app.dashboard.masterdata import unit_sort_key
 
@@ -104,15 +116,65 @@ def waiting_messages(db: Session, building_id: int, user: CurrentUser) -> list[d
     return out
 
 
-def floor_view(db: Session, building_id: int, unit: Unit, today: date, people_of) -> dict:
+def building_lamps(db: Session, building_id: int, today: date) -> dict[int, dict]:
+    """unit id -> {"unit", "balance", "overdue", "people"} for every unit of a building, read with a
+    handful of statements whatever the number of units. The figures are the ones the billing
+    package gives one unit at a time (payments.unit_balance, debt.overdue_total and the people rows
+    of the units screen); tests hold the two to the same answer."""
+    units = list(db.scalars(select(Unit).where(Unit.building_id == building_id).order_by(Unit.id)))
+    out = {unit.id: {"unit": unit, "balance": 0, "overdue": 0, "people": []} for unit in units}
+    if not out:
+        return out
+    building = db.get(Building, building_id)
+    of_building = select(Unit.id).where(Unit.building_id == building_id)       # by unit, as the billing package reads them
+    has_basis = bool((building.late_interest_basis or "").strip())
+    charged = db.execute(select(Charge.unit_id, func.sum(Charge.amount_agorot))
+                         .where(Charge.unit_id.in_(of_building), Charge.status != ChargeStatus.CANCELLED)
+                         .group_by(Charge.unit_id)).all()
+    paid = db.execute(select(Payment.unit_id, func.sum(Payment.amount_agorot))
+                      .where(Payment.unit_id.in_(of_building)).group_by(Payment.unit_id)).all()
+    for unit_id, amount in charged:
+        if unit_id in out:
+            out[unit_id]["balance"] += amount or 0
+    for unit_id, amount in paid:
+        if unit_id in out:
+            out[unit_id]["balance"] -= amount or 0
+    live = list(db.scalars(select(Charge).where(Charge.unit_id.in_(of_building), Charge.status.in_(payments.LIVE))))
+    allocated = dict(db.execute(
+        select(PaymentAllocation.charge_id, func.sum(PaymentAllocation.amount_agorot))
+        .join(Charge, Charge.id == PaymentAllocation.charge_id)
+        .where(Charge.unit_id.in_(of_building), Charge.status.in_(payments.LIVE))
+        .group_by(PaymentAllocation.charge_id)).all())
+    for charge in live:
+        if charge.unit_id not in out or (charge.type == ChargeType.INTEREST and not has_basis):
+            continue
+        if (charge.due_date or debt.anchor_date(charge)) > today:
+            continue
+        rest = charge.amount_agorot - (allocated.get(charge.id) or 0)
+        if rest > 0:
+            out[charge.unit_id]["overdue"] += rest
+    links = db.execute(select(UnitPerson, Person).join(Person, Person.id == UnitPerson.person_id)
+                       .where(UnitPerson.unit_id.in_(of_building)).order_by(UnitPerson.unit_id, UnitPerson.id)).all()
+    for link, person in links:
+        if link.to_date is not None and link.to_date < today:
+            continue
+        out[link.unit_id]["people"].append({"name": person.full_name, "phone": person.phone_e164, "role": link.role.value,
+                                            "is_payer": link.is_payer, "person_id": link.person_id})
+    return out
+
+
+def floor_view(db: Session, building_id: int, unit: Unit, today: date, people_of=None) -> dict:
     """The corridor of the unit's floor and the section of the whole building: every real floor
-    with the units on it, their names and lamps. `people_of(unit_id)` gives the people rows."""
+    with the units on it, their names and lamps (building_lamps: a few statements for the whole
+    building, not several per unit). `people_of(unit_id)`, when given, replaces the people rows."""
     rows = []
-    for other, balance in ledger.unit_balances(db, building_id):
+    for figures in building_lamps(db, building_id, today).values():
+        other = figures["unit"]
         if not other.active and other.id != unit.id:
             continue
-        rows.append({"unit": other, "balance": balance, "state": state_of(balance, debt.overdue_total(db, other.id, today)),
-                     "name": primary_name(people_of(other.id)), "current": other.id == unit.id})
+        people = people_of(other.id) if people_of is not None else figures["people"]
+        rows.append({"unit": other, "balance": figures["balance"], "state": state_of(figures["balance"], figures["overdue"]),
+                     "name": primary_name(people), "current": other.id == unit.id})
     floors = by_floor(rows)
     index = next(i for i, f in enumerate(floors) if f["floor"] == unit.floor)
     numbered = [f for f in floors if f["floor"] is not None]
