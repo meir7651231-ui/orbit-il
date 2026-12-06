@@ -221,11 +221,17 @@ def overview(request: Request, building: Building = Depends(building_of), user: 
     home = home_board.build(db, building, url(building.id), reconciliation=reconciliation, collection=collection,
                             tickets=tickets_overview, waiting=waiting, statement=alerts.statement_status(db, building.id),
                             blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee)
-    return page(request, "committee/overview.html", user, building, db, title="מבט על",
-                period=period, reconciliation=reconciliation, collection=collection, previous=previous,
-                tickets=tickets_overview, waiting=waiting,
-                approver_block=alerts.approver_block(db, user, building.id),
-                blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee, home=home)
+    response = page(request, "committee/overview.html", user, building, db, title="מבט על",
+                    period=period, reconciliation=reconciliation, collection=collection, previous=previous,
+                    tickets=tickets_overview, waiting=waiting,
+                    approver_block=alerts.approver_block(db, user, building.id),
+                    blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee, home=home)
+    if request.headers.get(home_board.REFRESH_HEADER):
+        # The home screen re-reads itself once a minute and shows no flash message, so it must not
+        # use up a message that waits for the page the person is about to see (maybe in another tab).
+        response.raw_headers = [(name, value) for name, value in response.raw_headers
+                                if not (name == b"set-cookie" and value.startswith(web.FLASH_COOKIE.encode() + b"="))]
+    return response
 
 
 _FLOOR_IN_TEXT = re.compile(r"קומה\s*(\d{1,2})")

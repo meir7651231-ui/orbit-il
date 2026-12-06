@@ -39,6 +39,10 @@ container:ndhome/inline-size;display:block;color:var(--fg);font-family:Heebo,Ari
 .nd-home .stats dt{margin-top:5px;color:var(--mut);font-size:.8rem;max-width:11ch;line-height:1.25}
 .nd-home .stats .w dd{color:var(--red)}
 .nd-home .notes{margin:0 0 20px}
+/* The notices and the 3D model block are drawn by the old stylesheet, whose surfaces follow the
+   device's colour scheme only. Their text takes the old ink colour too, so it stays readable when
+   data-theme asks for the opposite scheme (--fg would put light text on a light notice). */
+.nd-home .notes .notice,.nd-home .model .b3d-sheet,.nd-home .model .b3d-sheet h2{color:var(--ink,CanvasText)}
 .nd-home .notes:empty{display:none}
 /* ================= the wall ================= */
 .nd-home .wall{position:relative;padding:62px 46px 104px;border-radius:6px;isolation:isolate;
