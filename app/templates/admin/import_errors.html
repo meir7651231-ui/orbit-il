@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--import">
 <div class="page-head"><div><h1>הקובץ לא נקלט</h1><p>נמצאו {{ errors|length }} שגיאות. דבר לא נשמר. אחרי התיקון אפשר להעלות שוב.</p></div></div>
-<section class="card"><h2>שגיאות לתיקון</h2><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></section>
-{% if warnings %}<section class="card"><h2>הערות</h2><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></section>{% endif %}
+<section class="card ai-bad"><span class="ai-stamp" aria-hidden="true">לא נקלט</span><h2>שגיאות לתיקון</h2><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></section>
+{% if warnings %}<section class="card ai-note"><h2>הערות</h2><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></section>{% endif %}
 <p><a class="btn secondary" href="/admin">חזרה לכל הבניינים</a></p>
+</div>
 {% endblock %}

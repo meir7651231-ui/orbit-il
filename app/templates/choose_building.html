@@ -1,12 +1,23 @@
 {% extends "base.html" %}
 {% set title = "בחירת בניין" %}
 {% block content %}
+{# A key rack: every building the user represents is a key on a hook, with its name and address on the tag. #}
+<div class="nd-other nd-other--choose">
 <div class="page-head"><h1>באיזה בניין?</h1></div>
-<div class="card">
+<div class="kr">
+  <div class="kr-rail" aria-hidden="true"><i class="o-sc s1"></i><i class="o-sc s2"></i></div>
   {% if buildings %}
-  <ul class="items">
-    {% for b in buildings %}<li><a href="/dashboard/{{ b.id }}"><strong>{{ b.name }}</strong></a> <span class="muted">{{ b.address }}, {{ b.city }}</span></li>{% endfor %}
+  <ul class="items kr-hooks">
+    {% for b in buildings %}<li><a class="kr-key" href="/dashboard/{{ b.id }}">
+      <svg class="kr-svg" viewBox="0 0 54 92" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="krg{{ b.id }}" x1="0" x2="1"><stop offset="0" stop-color="#8d929c"/><stop offset=".45" stop-color="#f6f7f8"/><stop offset="1" stop-color="#7d838c"/></linearGradient></defs>
+        <circle cx="27" cy="20" r="15" fill="none" stroke="#c9a548" stroke-width="2.6"/>
+        <path d="M27 30a12 12 0 1 1 0 24a12 12 0 0 1 0-24zm0 6a4 4 0 1 0 0 8a4 4 0 0 0 0-8z" fill="url(#krg{{ b.id }})" fill-rule="evenodd" stroke="#4d5158" stroke-width=".8"/>
+        <path d="M23.5 53h7v36l-3.5 3l-3.5-3zM30.5 62h5v4h-5zM30.5 70h7v4h-7zM30.5 78h4v4h-4z" fill="url(#krg{{ b.id }})" stroke="#4d5158" stroke-width=".8"/>
+      </svg>
+      <span class="kr-tag"><span class="kr-ins"><strong>{{ b.name }}</strong> <span class="muted">{{ b.address }}, {{ b.city }}</span></span></span></a></li>{% endfor %}
   </ul>
   {% else %}<p class="empty">לא רשום בניין שבו את/ה חבר/ת נציגות. אפשר לפנות למנהל החברה.</p>{% endif %}
+</div>
 </div>
 {% endblock %}

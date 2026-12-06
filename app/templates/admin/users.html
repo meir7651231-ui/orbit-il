@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--users">
 <div class="page-head"><div><h1>משתמשים</h1><p>מי שיכול להיכנס ללוח הבקרה. חבר נציגות ובעל דירה נרשמים לבד בכניסה הראשונה שלהם.</p></div></div>
-<section class="card">
+<section class="card o-binder">
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>שם</th><th>תפקיד</th><th>טלפון</th><th>כניסה אחרונה</th><th>מצב</th><th></th></tr></thead>
@@ -27,4 +28,5 @@
   </table>
   </div>
 </section>
+</div>
 {% endblock %}

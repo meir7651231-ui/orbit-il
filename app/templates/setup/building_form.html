@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-building-form">
 {% set v = values %}
 <div class="page-head">
   {% if building %}
@@ -103,4 +104,5 @@
 </section>
 <p><button class="btn" type="submit">{{ 'שמירת פרטי הבניין' if building else 'יצירת הבניין' }}</button></p>
 </form>
+</div>
 {% endblock %}

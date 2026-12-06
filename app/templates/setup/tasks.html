@@ -15,6 +15,7 @@
     </fieldset>
 {% endmacro %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-tasks">
 <div class="page-head"><div><h1>משימות תקופתיות</h1><p><a href="{{ base }}/setup">ניהול הבניין</a> · בבוקר של כל מועד נפתחת קריאת שירות לספק של המשימה. משימה מושהית אינה פותחת קריאות.</p></div></div>
 {% if not active %}<div class="notice info" role="status">הבניין עדיין אינו פעיל: המשימות יתחילו לפתוח קריאות אחרי ההפעלה.</div>{% endif %}
 {% for r in rows %}
@@ -48,4 +49,5 @@
     {{ task_fields('new', none, none) }}
     <button class="btn" type="submit">הוספת המשימה</button>
   </form></div></details>
+</div>
 {% endblock %}

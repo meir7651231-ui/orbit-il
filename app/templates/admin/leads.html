@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--leads">
 <div class="page-head"><div><h1>לידים</h1><p>ועדים שהשאירו פרטים. פנייה יזומה רק בערוצים המותרים: מי שהשאיר פרטים ביקש שנחזור אליו. פרטי ליד נמחקים אוטומטית אחרי התקופה שהובטחה בהודעת הפרטיות של דף הנחיתה.</p></div></div>
-<section class="card">
+<section class="card al-box">
   {% if rows %}
   <ul class="items">
     {% for l in rows %}
@@ -16,7 +17,7 @@
       <span class="muted">{% if l.consent_at %}אישר/ה שנחזור אליו/ה: {{ l.consent_at|d }} (נוסח {{ l.consent_version }}){% else %}אין אישור רשום לפנייה{% endif %}{% if l.email %} · {{ l.email }}{% endif %}{% if l.do_not_contact_at %} · <strong>ביקש/ה שלא נפנה עוד ({{ l.do_not_contact_at|d }})</strong>{% endif %}</span>
       <form class="inline" method="post" action="/admin/leads/{{ l.id }}/notes">{{ ui.csrf() }}
         <div class="field grow"><label for="ln-{{ l.id }}">הערות (שיחות, מקור הפנייה)</label><input id="ln-{{ l.id }}" name="notes" type="text" maxlength="4000" value="{{ l.notes or '' }}"></div>
-        <div class="field"><label for="dnc-{{ l.id }}">לא לפנות עוד</label><input id="dnc-{{ l.id }}" name="do_not_contact" type="checkbox" value="1"{% if l.do_not_contact_at %} checked{% endif %}></div>
+        <div class="field al-dnc"><label for="dnc-{{ l.id }}">לא לפנות עוד</label><input id="dnc-{{ l.id }}" name="do_not_contact" type="checkbox" value="1"{% if l.do_not_contact_at %} checked{% endif %}></div>
         <button class="btn secondary small" type="submit">שמירה</button></form>
       <form class="inline" method="post" action="/admin/leads/{{ l.id }}/delete">{{ ui.csrf() }}
         <button class="btn secondary small" type="submit">מחיקת פרטי הליד (לפי בקשת הפונה)</button></form>
@@ -25,4 +26,5 @@
   </ul>
   {% else %}<p class="empty">אין לידים.</p>{% endif %}
 </section>
+</div>
 {% endblock %}

@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--owner nd-other--owner-home">
 <div class="page-head"><div><h1>שלום {{ user.full_name }}</h1><p>כאן רואים את הכרטסת של הדירה שלך ואת הדוחות של הבניין.</p></div></div>
 <div class="grid">
   {% for u in units %}
-  <section class="card tile">
+  <section class="card tile ow-door">
+    <span class="ow-num num" aria-hidden="true">{{ u.unit.number }}</span>
+    <i class="ow-peep" aria-hidden="true"></i>
     <span class="label">{{ u.building.name }}, דירה {{ u.unit.number }}</span>
-    <span class="value">{{ ui.balance(u.balance) }}</span>
-    <a class="more" href="/owner/units/{{ u.unit.id }}">לכרטסת המלאה</a>
+    <span class="ow-note">
+      <span class="value">{{ ui.balance(u.balance) }}</span>
+      <a class="more" href="/owner/units/{{ u.unit.id }}">לכרטסת המלאה</a>
+    </span>
   </section>
   {% endfor %}
 </div>
-<section class="card" aria-labelledby="r-h">
+<section class="card ow-mail" aria-labelledby="r-h">
   <h2 id="r-h">הדוחות החודשיים של הבניין</h2>
   {% if reports %}
   <ul class="items">{% for r in reports %}<li class="row"><span class="grow">{{ buildings[r.building_id].name }}, {{ r.period|period }}</span><a href="/owner/reports/{{ r.id }}.pdf">הורדת הדוח</a></li>{% endfor %}</ul>
@@ -26,4 +31,5 @@
     <button class="btn secondary" type="submit">הפקה</button></form>
   <p class="muted">לעיון בפנקס, בחשבוניות ובקבלות של הבית אפשר לפנות לנציגות. החשבוניות מקושרות מתוך הדוחות החודשיים.</p>
 </section>
+</div>
 {% endblock %}

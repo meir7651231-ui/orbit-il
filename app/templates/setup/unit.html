@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-unit">
 <div class="page-head">
   <div><h1>עריכת דירה {{ unit.number }}</h1><p><a href="{{ base }}/setup/units">כל הדירות</a> · <a href="{{ base }}/units/{{ unit.id }}">הכרטסת של הדירה</a></p></div>
   <span>{% if unit.active %}{{ ui.chip('good', 'בשימוש') }}{% else %}{{ ui.chip('plain', 'לא בשימוש') }}{% endif %}</span>
@@ -126,4 +127,5 @@
   <p class="muted">הדירה תחויב החל מהחיוב החודשי הבא.</p></section>
 {% endif %}
 {% endif %}
+</div>
 {% endblock %}
