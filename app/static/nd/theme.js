@@ -21,8 +21,8 @@
       window.__ndTrip = trip;
       // the doors were still closing on the page that was left: carry on from where they were
       var gone = Date.now() - trip;
-      if (gone < 180) root.style.setProperty("--nd-door-delay", (-gone) + "ms");
-      root.setAttribute("data-nd-doors", gone < 180 ? "shut" : "held");
+      if (gone < 160) root.style.setProperty("--nd-door-delay", (-gone) + "ms");
+      root.setAttribute("data-nd-doors", gone < 160 ? "shut" : "held");
       // if the frame's script never arrives, the page must not stay covered
       window.setTimeout(function () { if (!window.__ndShell) root.removeAttribute("data-nd-doors"); }, 1500);
     }

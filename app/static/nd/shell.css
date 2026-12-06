@@ -257,11 +257,11 @@ body.nd-shell {
 /* The state lives on <html> so that it survives a swap of the whole body:
    "shut" = closing now, "held" = closed, "open" = opening now, no attribute = out of the way. */
 :root[data-nd-doors] .nd-shell .nd-doors { visibility: visible; }
-:root[data-nd-doors="shut"] .nd-shell .nd-door--l { animation: nd-shut-l .18s ease-in var(--nd-door-delay, 0s) both; }
-:root[data-nd-doors="shut"] .nd-shell .nd-door--r { animation: nd-shut-r .18s ease-in var(--nd-door-delay, 0s) both; }
+:root[data-nd-doors="shut"] .nd-shell .nd-door--l { animation: nd-shut-l .16s ease-in var(--nd-door-delay, 0s) both; }
+:root[data-nd-doors="shut"] .nd-shell .nd-door--r { animation: nd-shut-r .16s ease-in var(--nd-door-delay, 0s) both; }
 :root[data-nd-doors="held"] .nd-shell .nd-door { transform: none; }
-:root[data-nd-doors="open"] .nd-shell .nd-door--l { animation: nd-shut-l .2s ease-in reverse both; }
-:root[data-nd-doors="open"] .nd-shell .nd-door--r { animation: nd-shut-r .2s ease-in reverse both; }
+:root[data-nd-doors="open"] .nd-shell .nd-door--l { animation: nd-shut-l .18s ease-in reverse both; }
+:root[data-nd-doors="open"] .nd-shell .nd-door--r { animation: nd-shut-r .18s ease-in reverse both; }
 :root[data-nd-doors="shut"] .nd-shell .nd-sign, :root[data-nd-doors="held"] .nd-shell .nd-sign { opacity: 1; transform: translate(-50%, -50%); }
 :root[data-nd-doors="shut"] .nd-shell .nd-sign { transition-delay: .08s; }
 :root[data-nd-doors="shut"] .nd-shell .nd-sign i::after, :root[data-nd-doors="held"] .nd-shell .nd-sign i::after { transform: none; transition: transform 1.1s linear; }

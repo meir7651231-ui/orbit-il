@@ -15,8 +15,8 @@
   var THEME_KEY = "nd-theme";
   var TRIP_KEY = "nd-trip";
   var SCROLL_KEY = "nd-scroll";
-  var CLOSE_MS = 180;        // the doors closing, as in shell.css
-  var OPEN_MS = 200;         // the doors opening, as in shell.css
+  var CLOSE_MS = 160;        // the doors closing, as in shell.css
+  var OPEN_MS = 180;         // the doors opening, as in shell.css
   var LINK_RESCUE_MS = 3000; // a plain link that did not leave the page (a download, a failed request)
   var BOOST_RESCUE_MS = 8000;
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -107,7 +107,7 @@
       timers.open = 0;
       resetPanel();
       doors("open");
-      timers.clear = setTimeout(clearDoors, OPEN_MS + 40);
+      timers.clear = setTimeout(clearDoors, OPEN_MS + 20);
     }, Math.max(0, wait || 0));
   }
   function shutDoors(elapsed) {

@@ -85,7 +85,9 @@ def test_the_doors_are_short_and_never_wait_for_show():
     close, open_ = int(re.search(r"var CLOSE_MS = (\d+);", script).group(1)), int(re.search(r"var OPEN_MS = (\d+);", script).group(1))
     assert close + open_ <= 400 and "HOLD_MS" not in script
     css = (REPO / "app" / "static" / "nd" / "shell.css").read_text(encoding="utf-8")
-    assert f"nd-shut-l .{close // 10}s" in css and f"nd-shut-l .{open_ // 100}s" in css, "the stylesheet and the script must agree"
+    assert f"nd-shut-l .{close // 10}s ease-in var" in css and f"nd-shut-l .{open_ // 10}s ease-in reverse" in css, "the stylesheet and the script must agree"
+    theme = (REPO / "app" / "static" / "nd" / "theme.js").read_text(encoding="utf-8")
+    assert f"gone < {close}" in theme
 
 
 def test_static_files_are_compressed_and_cached_and_pages_are_not(client, demo):
