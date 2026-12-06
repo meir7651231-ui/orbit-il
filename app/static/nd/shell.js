@@ -1,7 +1,11 @@
 // New design: shell. Does nothing unless a .nd-shell element is on the page.
-// Loaded from <head> without `defer`: the theme and the state of the doors must be on <html>
-// before the first paint. Everything that needs the page waits for DOMContentLoaded, and all
-// listeners are delegated from `document`, so they survive an HTMX swap of the whole body.
+// Loaded with `defer`: theme.js (tiny, in <head>) has already put the theme and the state of the
+// doors on <html> before the first paint. All listeners are delegated from `document`, so they
+// survive an HTMX swap of the whole body.
+//
+// The doors never hold a page back for show. They close over the old page while the request is
+// on its way (CLOSE_MS) and open over the new one (OPEN_MS, the page is already there underneath
+// and can be used). A server that answers slower than the doors close costs nothing extra.
 (function () {
   "use strict";
   if (window.__ndShell) return;
@@ -11,11 +15,10 @@
   var THEME_KEY = "nd-theme";
   var TRIP_KEY = "nd-trip";
   var SCROLL_KEY = "nd-scroll";
-  var CLOSE_MS = 620;        // the length of the door animation in shell.css
-  var HOLD_MS = 320;         // how long the sign stays readable before the doors open
+  var CLOSE_MS = 180;        // the doors closing, as in shell.css
+  var OPEN_MS = 200;         // the doors opening, as in shell.css
   var LINK_RESCUE_MS = 3000; // a plain link that did not leave the page (a download, a failed request)
   var BOOST_RESCUE_MS = 8000;
-  var ARRIVE_RESCUE_MS = 2500; // a page that arrived behind shut doors and is slow to finish loading
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
@@ -68,7 +71,7 @@
   window.addEventListener("storage", function (e) { if (e.key === THEME_KEY) applyTheme(); });
 
   // ---- the doors ----------------------------------------------------------------------
-  var timers = { held: 0, open: 0, clear: 0, rescue: 0, floors: 0 };
+  var timers = { held: 0, open: 0, clear: 0, rescue: 0, floors: 0, toast: 0 };
   var closedAt = 0;    // when the doors are (or were) fully shut
   var boosted = false; // a boosted navigation is on its way, behind the doors
   var pending = null;  // the request of the boosted navigation that is on its way (with or without doors)
@@ -104,7 +107,7 @@
       timers.open = 0;
       resetPanel();
       doors("open");
-      timers.clear = setTimeout(clearDoors, CLOSE_MS + 40);
+      timers.clear = setTimeout(clearDoors, OPEN_MS + 40);
     }, Math.max(0, wait || 0));
   }
   function shutDoors(elapsed) {
@@ -119,7 +122,7 @@
 
   // The panel item that a link leads to, by the same rule the template uses for aria-current.
   function floorOf(url) {
-    var items = document.querySelectorAll(".nd-shell .nd-floors a.nd-fb"), best = null, bestLength = -1;
+    var items = document.querySelectorAll(".nd-shell .nd-all a.nd-fb"), best = null, bestLength = -1;
     for (var i = 0; i < items.length; i++) {
       var p = items[i].pathname;
       if ((url.pathname === p || url.pathname.indexOf(p + "/") === 0) && p.length > bestLength) { best = items[i]; bestLength = p.length; }
@@ -129,8 +132,8 @@
   function nameOf(item) { var n = item && item.querySelector(".nd-fb-name"); return n ? n.textContent.trim() : ""; }
   // What the sign and the display say while the doors are shut on the page being left.
   function announce(link, url) {
-    var item = link.classList.contains("nd-fb") ? link : floorOf(url);
-    var current = document.querySelector('.nd-shell .nd-floors a.nd-fb[aria-current="page"]');
+    var item = floorOf(url);
+    var current = document.querySelector('.nd-shell .nd-all a.nd-fb[aria-current="page"]');
     var sign = document.querySelector(".nd-shell .nd-sign");
     var text = (link.textContent || "").replace(/\s+/g, " ").trim();
     var name = item ? nameOf(item) : (text && text.length <= 28 ? text : "");
@@ -140,10 +143,13 @@
       if (title) title.textContent = name || "…";
     }
     if (!item) return;
-    if (item !== current) item.classList.add("nd-call");
+    if (item !== current) {
+      item.classList.add("nd-call");
+      if (link !== item && link.classList.contains("nd-fb")) link.classList.add("nd-call");
+    }
     var disp = document.querySelector(".nd-shell .nd-disp");
     if (!disp || item === current) return;
-    var items = Array.prototype.slice.call(document.querySelectorAll(".nd-shell .nd-floors a.nd-fb"));
+    var items = Array.prototype.slice.call(document.querySelectorAll(".nd-shell .nd-all a.nd-fb"));
     var from = Math.max(0, items.indexOf(current)), to = items.indexOf(item);
     var mark = disp.querySelector(".nd-disp-mark"), label = disp.querySelector(".nd-disp-name"), arrow = disp.querySelector("u");
     if (arrow) arrow.textContent = to >= from ? "▲" : "▼";
@@ -155,14 +161,14 @@
       if (at === to) { if (label) label.textContent = nameOf(item); stop("floors"); }
     };
     stop("floors");
-    timers.floors = setInterval(step, Math.max(40, Math.min(150, Math.round(CLOSE_MS / Math.max(1, Math.abs(to - from))))));
+    timers.floors = setInterval(step, Math.max(25, Math.min(90, Math.round(CLOSE_MS / Math.max(1, Math.abs(to - from))))));
   }
 
   // A plain link that takes the whole window to another page of this app.
   function leavingLink(e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
-    if (!a || a.hasAttribute("download") || a.hasAttribute("data-nd-no-doors")) return null;
+    if (!a || a.hasAttribute("download") || a.hasAttribute("data-nd-no-doors") || (a.getAttribute("href") || "").charAt(0) === "#") return null;
     var target = (a.getAttribute("target") || "").toLowerCase();
     if (target && target !== "_self") return null;
     var url;
@@ -184,6 +190,15 @@
       for (var i = 0; i < all.length; i++) all[i].setAttribute("aria-pressed", root.getAttribute("data-theme") === "dark" ? "true" : "false");
       return;
     }
+    // the key that opens the whole panel as a sheet on phones, and whatever closes it
+    var key = e.target && e.target.closest ? e.target.closest(".nd-shell [data-nd-more]") : null;
+    if (key) { e.preventDefault(); sheet(!sheetOpen(), true); return; }
+    if (sheetOpen()) {
+      var inside = e.target && e.target.closest ? e.target.closest(".nd-shell .nd-all") : null;
+      var closer = e.target && e.target.closest ? e.target.closest(".nd-shell [data-nd-close]") : null;
+      if (closer) e.preventDefault();
+      if (closer || !inside) sheet(false, !!closer);
+    }
     if (still() || boosted) return;
     // The navigation itself is never touched or delayed: the doors only close over it.
     var leaving = leavingLink(e);
@@ -197,6 +212,33 @@
     setTimeout(function () { if (e.defaultPrevented && !boosted) { write("sessionStorage", TRIP_KEY, null); clearDoors(); } }, 0);
   });
 
+  // ---- the whole panel as a sheet (phones) ------------------------------------------------
+  function sheetOpen() { return root.hasAttribute("data-nd-sheet"); }
+  function sheet(open, moveFocus) {
+    var key = document.querySelector(".nd-shell [data-nd-more]"), all = document.querySelector(".nd-shell .nd-all");
+    if (!key || !all) return;
+    if (open) root.setAttribute("data-nd-sheet", ""); else root.removeAttribute("data-nd-sheet");
+    key.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!moveFocus) return;
+    var to = open ? (all.querySelector('a.nd-fb[aria-current="page"]') || all.querySelector("a.nd-fb")) : key;
+    if (to) { try { to.focus({ preventScroll: true }); } catch (err) { to.focus(); } }
+  }
+  document.addEventListener("keydown", function (e) { if ((e.key === "Escape" || e.key === "Esc") && sheetOpen()) { e.preventDefault(); sheet(false, true); } });
+  // the keyboard left the sheet: close it, so that nothing behind it is reached blind
+  document.addEventListener("focusin", function (e) {
+    if (sheetOpen() && e.target && e.target.closest && !e.target.closest(".nd-shell .nd-all") && !e.target.closest(".nd-shell [data-nd-more]")) sheet(false, false);
+  });
+
+  // ---- a word from the frame (a navigation that failed) -------------------------------------
+  function say(text) {
+    var toast = document.querySelector(".nd-shell [data-nd-toast]");
+    if (!toast) return;
+    stop("toast");
+    toast.textContent = text;
+    toast.hidden = !text;
+    if (text) timers.toast = setTimeout(function () { timers.toast = 0; toast.hidden = true; toast.textContent = ""; }, 8000);
+  }
+
   // Boosted navigation (HTMX swaps the body in place). Only links: a form is never covered.
   document.addEventListener("htmx:beforeRequest", function (e) {
     var d = e.detail || {}, el = d.elt;
@@ -206,6 +248,8 @@
     pending = d.xhr || null;
     pendingHref = url.href;
     keepScroll();
+    say("");
+    sheet(false, false);
     if (still()) return;
     boosted = true;
     shutDoors(0);
@@ -245,7 +289,6 @@
   }
   function arrived(xhr) {
     applyTheme();
-    showCurrent();
     if (pending && xhr === pending) {
       pending = null;
       // the address bar may still show the page that was left: name the one that arrived
@@ -257,13 +300,15 @@
     stop("held");
     root.style.removeProperty("--nd-door-delay");
     doors("held");
-    openDoors(HOLD_MS);
+    openDoors(0);
   }
   document.addEventListener("htmx:afterSwap", function (e) { if (e.detail && e.detail.target === document.body) arrived(e.detail.xhr); });
   // An HTMX request that failed. When it is the navigation behind the doors, or when we cannot tell, open them.
   function failed(e) {
     var xhr = e.detail && e.detail.xhr;
     if (pending && xhr && xhr !== pending) return;
+    // the server could not be reached at all: the page stays, and the person is told
+    if (pending && (e.type === "htmx:sendError" || e.type === "htmx:timeout")) say("אין חיבור לשרת, הדף לא הוחלף. כדאי לבדוק את החיבור לרשת ולנסות שוב.");
     pending = null;
     openDoors(0);
   }
@@ -271,65 +316,21 @@
     document.addEventListener(name, failed);
   });
   document.addEventListener("htmx:afterRequest", function (e) { if (boosted && e.detail && e.detail.failed) failed(e); });
-  document.addEventListener("htmx:historyRestore", function () { clearDoors(); applyTheme(); showCurrent(); });
-  window.addEventListener("pageshow", function (e) { if (e.persisted) { pending = null; clearDoors(); applyTheme(); } });
+  document.addEventListener("htmx:historyRestore", function () { clearDoors(); sheet(false, false); applyTheme(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { pending = null; clearDoors(); sheet(false, false); applyTheme(); } });
 
-  // On phones the buttons scroll sideways: bring the lit one into view.
-  function showCurrent() {
-    showLit();
-    markEdges();
-  }
-  function showLit() {
-    var current = document.querySelector('.nd-shell .nd-floors a.nd-fb[aria-current="page"]');
-    var strip = current && current.closest("ul");
-    if (!strip || strip.scrollWidth <= strip.clientWidth + 1) return;
-    var a = current.getBoundingClientRect(), b = strip.getBoundingClientRect();
-    strip.scrollLeft += (a.left + a.width / 2) - (b.left + b.width / 2);
-  }
-  // ... and one that the keyboard reached, whole, with a little of its neighbour.
-  document.addEventListener("focusin", function (e) {
-    var item = e.target && e.target.closest ? e.target.closest(".nd-shell .nd-floors a.nd-fb") : null;
-    var strip = item && item.closest("ul");
-    if (!strip || strip.scrollWidth <= strip.clientWidth + 1) return;
-    var a = item.getBoundingClientRect(), b = strip.getBoundingClientRect(), room = 24;
-    if (a.left < b.left + room) strip.scrollLeft -= (b.left + room) - a.left;
-    else if (a.right > b.right - room) strip.scrollLeft += a.right - (b.right - room);
-  });
-  // With the scrollbar hidden, a shade at an edge of the strip says that more buttons lie that way.
-  function markEdges() {
-    var nav = document.querySelector(".nd-shell .nd-floors"), strip = nav && nav.querySelector("ul");
-    if (!strip) return;
-    var a = strip.getBoundingClientRect(), items = strip.querySelectorAll("li"), left = false, right = false;
-    if (strip.scrollWidth > strip.clientWidth + 1 && items.length) {
-      for (var i = 0; i < items.length; i++) {
-        var r = items[i].getBoundingClientRect();
-        if (r.left < a.left - 12) left = true;
-        if (r.right > a.right + 12) right = true;
-      }
-    }
-    var more = (left ? "left " : "") + (right ? "right" : "");
-    if (nav.getAttribute("data-nd-more") !== more) nav.setAttribute("data-nd-more", more);
-  }
-  document.addEventListener("scroll", function (e) { if (e.target && e.target.parentNode && e.target.matches && e.target.matches(".nd-floors ul")) markEdges(); }, true);
-  window.addEventListener("resize", markEdges);
-
-  // Arriving through a plain link: the page that was left closed the doors and noted when.
-  var trip = parseInt(read("sessionStorage", TRIP_KEY) || "", 10);
-  write("sessionStorage", TRIP_KEY, null);
+  // Arriving through a plain link: the page that was left closed the doors and noted when;
+  // theme.js found the note and kept the doors shut from the first paint.
+  var trip = window.__ndTrip || 0;
+  window.__ndTrip = 0;
   var how = "";
   try { how = (window.performance.getEntriesByType("navigation")[0] || {}).type || ""; } catch (err) { /* older browsers */ }
-  // Back, Forward and Reload are not a ride: the doors stay out of the way.
-  var travelling = !still() && how !== "back_forward" && how !== "reload" && trip > 0 && Date.now() - trip >= 0 && Date.now() - trip < 2 * LINK_RESCUE_MS;
-  if (travelling) {
-    shutDoors(Date.now() - trip);
-    // the page is slow to finish loading (DOMContentLoaded waits for every script): do not keep it covered
-    timers.rescue = setTimeout(function () { timers.rescue = 0; travelling = false; openDoors(0); }, ARRIVE_RESCUE_MS);
-  }
+  var travelling = trip > 0 && root.hasAttribute("data-nd-doors");
 
   function ready() {
     if (!shell()) { clearDoors(); return; }
+    if (window.location.hash === "#nd-all") { try { window.history.replaceState(null, "", here()); } catch (err) { /* stays */ } }
     applyTheme();
-    showCurrent();
     var y = takeScroll();
     if (y && (how === "back_forward" || how === "reload")) {
       // now, and again once the browser has finished its own (forgetful) restoring
@@ -337,7 +338,8 @@
       put();
       window.addEventListener("load", function () { put(); setTimeout(put, 0); });
     }
-    if (travelling) { travelling = false; openDoors(Math.max(0, closedAt - Date.now()) + HOLD_MS); }
+    if (travelling) { travelling = false; openDoors(Math.max(0, trip + CLOSE_MS - Date.now())); }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
+  window.__ndShellReady = true;
 })();
