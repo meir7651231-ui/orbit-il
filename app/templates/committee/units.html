@@ -4,6 +4,30 @@
 {# The lobby: the steel wall of mailboxes (one box per unit, grouped by its real floor), the
    residents' register with everything the old table showed, and the intercom when a resident
    really waits for an answer. #}
+{# The intercom is part of the lobby wall: it has its own place in the layout, above the mailboxes,
+   so it never floats over a mailbox, the side panel or the phone bar. #}
+{% macro intercom() %}
+  <aside class="u-icom" aria-label="אינטרקום: דיירים שמחכים לתשובה" data-icom>
+    <div class="u-ic-top" aria-hidden="true"><i class="u-cam"></i><div class="u-spk"></div><i class="u-msgl"></i></div>
+    <ol class="u-scrs" aria-live="polite">
+      {% for msg in messages %}
+      <li class="u-msg" data-key="{{ msg.conversation_id }}:{{ msg.opened_at or '' }}"{% if not loop.first %} hidden{% endif %}>
+        <div class="u-scr">
+          <small>מחכה לתשובה · דירה <span class="num">{{ msg.unit_number }}</span>{% if messages|length > 1 %} · <span class="num">{{ loop.index }}/{{ messages|length }}</span>{% endif %}</small>
+          <b>{{ msg.name }}</b>
+          <span>{% if msg.summary %}״{{ msg.summary|truncate(140) }}״{% else %}{{ msg.topic|handoff_topic }}{% endif %}</span>
+          <span class="u-when">{{ msg.topic|handoff_topic }} · מאז {{ msg.opened_at|dt }}</span>
+        </div>
+        <div class="u-ans">
+          <a class="u-yes" href="{{ base }}/units/{{ msg.unit_id }}">לכרטסת הדירה</a>
+          {% if msg.can_open %}<a href="/admin/handoff/{{ msg.conversation_id }}">לשיחה</a>{% endif %}
+          <button type="button" data-later hidden>אחר כך</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </aside>
+{% endmacro %}
 {% set waiting_units = messages|map(attribute='unit_id')|list %}
 <div class="nd-units" data-nd-units="lobby" data-building="{{ building.id }}">
   <header class="u-head">
@@ -26,6 +50,7 @@
   {% if rows %}
   <p class="u-place">הלובי</p>
   <section class="u-lobby" aria-labelledby="u-wall-h">
+    {% if messages %}{{ intercom() }}{% endif %}
     <div class="u-wallbox">
       <div class="u-wb-head"><h2 id="u-wall-h">תיבות דואר</h2><span>{{ building.address }}</span></div>
       <div class="u-boxes u-cols-{{ lobby.columns }}{% if lobby.columns > 4 %} u-wide{% endif %}">
@@ -83,29 +108,7 @@
   </section>
   {% else %}
   <p class="u-hint">עוד לא רשומות דירות בבניין הזה. מוסיפים אותן ב<a href="{{ base }}/setup/units">עריכת דירות ודיירים</a>, ואז לכל דירה תהיה כאן תיבת דואר.</p>
-  {% endif %}
-
-  {% if messages %}
-  <aside class="u-icom" aria-label="אינטרקום: דיירים שמחכים לתשובה" data-icom>
-    <div class="u-ic-top" aria-hidden="true"><i class="u-cam"></i><div class="u-spk"></div><i class="u-msgl"></i></div>
-    <ol class="u-scrs" aria-live="polite">
-      {% for msg in messages %}
-      <li class="u-msg" data-key="{{ msg.conversation_id }}:{{ msg.opened_at or '' }}"{% if not loop.first %} hidden{% endif %}>
-        <div class="u-scr">
-          <small>מחכה לתשובה · דירה <span class="num">{{ msg.unit_number }}</span>{% if messages|length > 1 %} · <span class="num">{{ loop.index }}/{{ messages|length }}</span>{% endif %}</small>
-          <b>{{ msg.name }}</b>
-          <span>{% if msg.summary %}״{{ msg.summary|truncate(140) }}״{% else %}{{ msg.topic|handoff_topic }}{% endif %}</span>
-          <span class="u-when">{{ msg.topic|handoff_topic }} · מאז {{ msg.opened_at|dt }}</span>
-        </div>
-        <div class="u-ans">
-          <a class="u-yes" href="{{ base }}/units/{{ msg.unit_id }}">לכרטסת הדירה</a>
-          {% if msg.can_open %}<a href="/admin/handoff/{{ msg.conversation_id }}">לשיחה</a>{% endif %}
-          <button type="button" data-later hidden>אחר כך</button>
-        </div>
-      </li>
-      {% endfor %}
-    </ol>
-  </aside>
+  {% if messages %}{{ intercom() }}{% endif %}
   {% endif %}
 </div>
 {% endblock %}
