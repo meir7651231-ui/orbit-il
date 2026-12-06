@@ -19,8 +19,10 @@
         <div class="field grow"><label for="ln-{{ l.id }}">הערות (שיחות, מקור הפנייה)</label><input id="ln-{{ l.id }}" name="notes" type="text" maxlength="4000" value="{{ l.notes or '' }}"></div>
         <div class="field al-dnc"><label for="dnc-{{ l.id }}">לא לפנות עוד</label><input id="dnc-{{ l.id }}" name="do_not_contact" type="checkbox" value="1"{% if l.do_not_contact_at %} checked{% endif %}></div>
         <button class="btn secondary small" type="submit">שמירה</button></form>
-      <form class="inline" method="post" action="/admin/leads/{{ l.id }}/delete">{{ ui.csrf() }}
-        <button class="btn secondary small" type="submit">מחיקת פרטי הליד (לפי בקשת הפונה)</button></form>
+      <details class="o-confirm"><summary class="btn secondary small">מחיקת פרטי הליד (לפי בקשת הפונה)</summary>
+        <form method="post" action="/admin/leads/{{ l.id }}/delete">{{ ui.csrf() }}<input type="hidden" name="confirm" value="1">
+          <p>למחוק את כל הפרטים של {{ l.contact_name }}? אי אפשר לשחזר אותם אחרי המחיקה.</p>
+          <button class="btn danger small" type="submit">כן, למחוק</button></form></details>
     </li>
     {% endfor %}
   </ul>

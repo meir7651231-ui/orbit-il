@@ -18,11 +18,20 @@ AREA_TEMPLATES = (["login.html", "error.html", "choose_building.html"]
                   + [f"owner/{p.name}" for p in sorted((TEMPLATES / "owner").glob("*.html"))]
                   + [f"setup/{p.name}" for p in sorted((TEMPLATES / "setup").glob("*.html"))]
                   + [f"admin/{p.name}" for p in sorted((TEMPLATES / "admin").glob("*.html"))
-                     if p.name not in ("handoff.html", "conversation.html")])
+                     if p.name not in ("handoff.html", "conversation.html", "_chat_desk.html")])  # the chat area
 
 
 def stylesheets(html: str) -> list[str]:
     return re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
+
+
+# The policy is `script-src 'self'`: a script FILE of the app is allowed, a script written into the page
+# is not. The two standalone pages load the day/night script in <head> (it sets <html data-theme>).
+EXTERNAL_SCRIPT = re.compile(r'<script src="/static/[\w./-]+\.js"(?: defer)?></script>')
+
+
+def without_external_scripts(html: str) -> str:
+    return EXTERNAL_SCRIPT.sub("", html)
 
 
 # ---- sign-in is the gate: it must stay light and complete ---------------------------------------
@@ -30,7 +39,9 @@ def test_sign_in_loads_only_the_small_sheet_and_keeps_every_field(client):
     page = client.get("/login?next=/dashboard/7/setup", headers=HTML)
     assert page.status_code == 200
     assert stylesheets(page.text) == ["/static/app.css", "/static/nd/other-gate.css"], "no full other.css, no fonts.css"
-    assert "<script" not in page.text and "style=" not in page.text
+    assert EXTERNAL_SCRIPT.findall(page.text) == ['<script src="/static/nd/theme.js"></script>'], "only the day/night script"
+    assert "<script" not in without_external_scripts(page.text) and "style=" not in page.text
+    assert page.text.index("/static/nd/theme.js") < page.text.index("</head>"), "before the first paint"
     assert (ND / "other-gate.css").stat().st_size < 30_000, "the sign-in sheet is render-blocking: keep it small"
     assert re.search(r'<input class="ltr" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"[^>]* required autofocus>', page.text)
     assert hidden(page.text, "next") == "/dashboard/7/setup" and hidden(page.text, "login_token")
@@ -81,15 +92,47 @@ def test_every_rule_of_the_area_is_scoped_under_nd_other():
         assert not outside, f"{name}: only data: images and the bundled fonts, got {outside[:3]}"
         rules = selectors(css)
         assert len(rules) > 50
-        loose = [s for s in rules if not re.match(r'^(:root(:not\(\[data-theme="light"\]\)|\[data-theme="dark"\]) |body)?\.nd-other', s)]
+        # a rule either starts at .nd-other (optionally under the day/night attribute of <html>), or it is the
+        # day/night colour scheme of a page whose <body> is the area (sign-in and error: they have no frame)
+        loose = [s for s in rules if not re.match(r'^(:root(:not\(\[data-theme="light"\]\)|\[data-theme="(dark|light)"\]) |body)?\.nd-other', s)
+                 and s not in (':root[data-theme="light"]:has(>body.nd-other)', ':root[data-theme="dark"]:has(>body.nd-other)')]
         assert not loose, f"{name}: {loose[:5]}"
+
+
+def test_the_day_night_choice_wins_over_the_os_scheme_in_both_directions():
+    """<html data-theme> is always set by theme.js. A dark rule may sit under the OS media query only when it
+    steps aside for data-theme="light", and every such rule has a twin for data-theme="dark"."""
+    for name in ("other.css", "other-gate.css"):
+        css = re.sub(r"/\*.*?\*/", "", (ND / name).read_text(encoding="utf-8"), flags=re.S)
+        blocks = re.findall(r"@media \(prefers-color-scheme:\s*dark\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}", css)
+        assert blocks and "prefers-color-scheme:light" not in css.replace(" ", "")
+        assert len(blocks) == len(re.findall(r"prefers-color-scheme", css)), "every scheme block was read"
+        for block in blocks:
+            for selector, body in re.findall(r"([^{}]+)\{([^}]*)\}", block):
+                selector = selector.strip()
+                assert selector.startswith(':root:not([data-theme="light"]) '), f"{name}: {selector[:60]}"
+                twin = selector.replace(':root:not([data-theme="light"])', ':root[data-theme="dark"]') + "{" + body + "}"
+                assert twin in css, f"{name}: no data-theme=dark twin for {selector[:60]}"
+    gate = (ND / "other-gate.css").read_text(encoding="utf-8")
+    for needed in (':root[data-theme="light"]:has(>body.nd-other){color-scheme:light}', ':root[data-theme="dark"]:has(>body.nd-other){color-scheme:dark}'):
+        assert needed in gate
 
 
 def test_the_templates_of_the_area_have_no_inline_style_script_or_handler():
     for name in AREA_TEMPLATES:
         text = (TEMPLATES / name).read_text(encoding="utf-8")
-        assert not re.search(r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|https?://", text), name
+        assert not re.search(r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|https?://", without_external_scripts(text)), name
         assert "nd-other" in text, name
+    for name in ("login.html", "error.html"):
+        text = (TEMPLATES / name).read_text(encoding="utf-8")
+        assert EXTERNAL_SCRIPT.findall(text) == ['<script src="/static/nd/theme.js"></script>'], name
+
+
+def test_an_inline_script_is_still_caught():
+    assert "<script" in without_external_scripts('<script>alert(1)</script>')
+    assert "<script" in without_external_scripts('<script src="/static/nd/theme.js">alert(1)</script>')
+    assert "<script" in without_external_scripts('<script src="//elsewhere.example/x.js"></script>')
+    assert "<script" not in without_external_scripts('<script src="/static/nd/theme.js"></script>')
 
 
 # ---- the error page ------------------------------------------------------------------------------
@@ -148,3 +191,45 @@ def test_unexpected_failure_shows_the_error_page_and_nothing_about_the_failure()
             assert large.status_code == 413 and "הקובץ גדול מדי" in large.text and "Request Entity Too Large" not in large.text
     finally:
         app.router.routes[:] = [r for r in app.router.routes if getattr(r, "path", "") not in ("/login/__boom", "/login/__large")]
+
+
+# ---- the frame rule, print, and the form memory --------------------------------------------------
+def test_the_scene_fills_the_frame_and_the_clipboard_is_an_object_on_its_wall():
+    css = (ND / "other.css").read_text(encoding="utf-8")
+    root = re.search(r"\n\.nd-other\{(.*?)\n\}", css, flags=re.S).group(1)
+    for needed in ("margin:0", "max-width:none", "border:0", "border-radius:0", "box-shadow:none",
+                   "padding:var(--nd-top,16px) var(--o-side) var(--nd-foot,40px)", "var(--nd-gutter,14px)", "--o-wall1"):
+        assert needed in root, needed
+    board = re.search(r"\n\.nd-other--setup::before\{(.*?)\}", css, flags=re.S).group(1)
+    assert "background:var(--o-board)" in board and "inset:var(--o-btop) var(--o-side) var(--nd-foot,40px)" in board
+    setup_root = re.search(r"\n\.nd-other--setup\{(.*?)\}", css, flags=re.S).group(1)
+    assert "background:" not in setup_root.replace("--o-board:", ""), "the root keeps the wall; only the board is wood"
+    assert "position:fixed" not in css and "position:sticky" not in css, "nothing of the area is fixed to the window"
+
+
+def test_print_rules_drop_the_scenery_in_both_sheets():
+    for name in ("other.css", "other-gate.css"):
+        css = (ND / name).read_text(encoding="utf-8")
+        printed = css[css.index("@media print{"):]
+        assert "background:none" in printed and "color:#000" in printed and "display:none" in printed, name
+    printed = (ND / "other.css").read_text(encoding="utf-8")
+    printed = printed[printed.index("@media print{"):]
+    for scenery in (".nd-other--setup::before", ".nd-other--setup::after", ".nd-other .btn", ".ow-peep", ".kr-rail", ".aj-lamp"):
+        assert scenery in printed, scenery
+
+
+def test_no_text_of_the_area_is_set_under_12px():
+    for name in ("other.css", "other-gate.css"):
+        css = re.sub(r"url\([^)]*\)", "", (ND / name).read_text(encoding="utf-8"))
+        sizes = [float(v) for v in re.findall(r"font-size:(\d*\.?\d+)rem", css)]
+        sizes += [float(v) for v in re.findall(r"font:(?:[\w-]+ )*?(\d*\.?\d+)rem", css)]
+        assert sizes and min(sizes) >= 0.75, f"{name}: {min(sizes)}rem"
+        assert not re.findall(r"font(?:-size)?:[^;}]*?\b(?:[0-9]|1[01])px", css), name
+
+
+def test_the_form_memory_never_keeps_secrets_and_only_acts_in_the_area():
+    js = (ND / "other.js").read_text(encoding="utf-8")
+    for needed in ('"hidden"', '"password"', '"file"', 'el.name !== "confirm"', "sessionStorage.removeItem(KEY)", '.closest(".nd-other")',
+                   ".notice.bad", "htmx:afterSwap", "DOMContentLoaded"):
+        assert needed in js, needed
+    assert "localStorage" not in js and "innerHTML" not in js and "eval(" not in js

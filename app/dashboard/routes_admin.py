@@ -336,10 +336,16 @@ def lead_notes(lead_id: int, notes: str = Form(""), do_not_contact: str = Form("
 
 
 @router.post("/leads/{lead_id}/delete")
-def lead_delete(lead_id: int, user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)) -> Response:
-    """ADDITION (package 8): a lead asked that his details be deleted (landing/privacy.html)."""
+def lead_delete(lead_id: int, confirm: str = Form(""), user: CurrentUser = Depends(require_admin),
+                db: Session = Depends(get_db)) -> Response:
+    """ADDITION (package 8): a lead asked that his details be deleted (landing/privacy.html).
+    The deletion cannot be undone, so the form sends `confirm=1` from its second step; without it nothing happens."""
     from app.dashboard import lifecycle
 
+    if confirm != "1":
+        if db.get(Lead, lead_id) is None:
+            raise HTTPException(status_code=404, detail="הליד לא נמצא")
+        return redirect("/admin/leads", err="הפרטים לא נמחקו: צריך לאשר את המחיקה.")
     if not lifecycle.delete_lead(db, lead_id, by=f"person:{user.person_id}"):
         raise HTTPException(status_code=404, detail="הליד לא נמצא")
     db.commit()
@@ -486,8 +492,12 @@ def _other_user(db: Session, user_id: int, me: CurrentUser) -> User:
 
 
 @router.post("/users/{user_id}/deactivate")
-def user_deactivate(user_id: int, user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)) -> Response:
+def user_deactivate(user_id: int, confirm: str = Form(""), user: CurrentUser = Depends(require_admin),
+                    db: Session = Depends(get_db)) -> Response:
+    """The form sends `confirm=1` from its second step; without it nothing happens."""
     _other_user(db, user_id, user)
+    if confirm != "1":
+        return redirect("/admin/users", err="המשתמש לא הושבת: צריך לאשר את ההשבתה.")
     auth.set_user_active(db, user_id, False)
     db.commit()
     return redirect("/admin/users", ok="המשתמש הושבת, וכל הכניסות הפתוחות שלו נותקו.")
