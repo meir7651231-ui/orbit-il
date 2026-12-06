@@ -30,6 +30,7 @@
       var fill = all[i].firstElementChild;
       if (!fill || isNaN(value)) continue;
       fill.style.width = Math.max(0, Math.min(5, value)) * 20 + "%";
+      all[i].classList.add("on");
     }
   }
 
