@@ -1,63 +1,83 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
-<div class="page-head"><div><h1>דוחות</h1><p>דוח חודשי אחרי סגירת כל חודש, דין וחשבון כספי כל חצי שנה, וחומר לאסיפה השנתית.</p></div></div>
-<section class="card" aria-labelledby="m-h">
+<div class="nd-rest nd-rest--reports">
+<header class="nr-head">
+  <div class="nr-title"><h1>דוחות</h1><p>דוח חודשי אחרי סגירת כל חודש, דין וחשבון כספי כל חצי שנה, וחומר לאסיפה השנתית.</p></div>
+  {% if rows %}<div class="nr-sum">
+    <div class="g"><b class="num">{{ rows|selectattr('status.value', 'equalto', 'sent')|list|length }}</b><span>דוחות שנשלחו</span></div>
+    {% set nblocked = rows|selectattr('status.value', 'equalto', 'blocked')|list|length %}
+    {% if nblocked %}<div class="r"><b class="num">{{ nblocked }}</b><span>חודשים חסומים</span></div>{% endif %}
+  </div>{% endif %}
+</header>
+<section class="nr-scene nr-rack" aria-labelledby="m-h">
   <h2 id="m-h">דוחות חודשיים</h2>
   {% if rows %}
-  <ul class="items">
+  <ul class="nr-covers">
     {% for r in rows %}
-    <li>
-      <div class="row"><strong class="grow">{{ r.period|period }}</strong>
-        <span>{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}{% if r.sent_at %} <span class="muted">{{ r.sent_at|d }}</span>{% endif %}</span></div>
+    <li class="nr-cover {{ r.status.value }}">
+      <div class="nr-cover-win"><span class="nr-cover-kicker">דוח חודשי · {{ building.name }}</span><strong>{{ r.period|period }}</strong></div>
+      <p class="nr-cover-status">{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}{% if r.sent_at %} <span class="muted num">{{ r.sent_at|d }}</span>{% endif %}</p>
       {% if r.status.value == 'blocked' %}
+        <div class="nr-memo">
         <p>אי אפשר לסגור את החודש עד שהפערים האלה ייסגרו:</p>
         <ul>{% for gap in (r.totals_json or {}).get('gaps', []) %}<li>{{ gap.text }}</li>{% endfor %}</ul>
         <p><a href="{{ base }}/bank">לדף הבנק: העלאה וזיהוי תנועות</a></p>
+        </div>
       {% elif r.committee_pdf_path %}
-        <p class="actions"><a href="{{ base }}/reports/{{ r.id }}/committee.pdf">גרסת הנציגות (חסוי)</a><a href="{{ base }}/reports/{{ r.id }}/residents.pdf">גרסת בעלי הדירות</a></p>
-        {% if r.totals_json %}<span class="muted">הכנסות <span class="num">{{ r.totals_json.income_agorot|ils }} ₪</span> · הוצאות <span class="num">{{ r.totals_json.expenses_agorot|ils }} ₪</span> · יתרת בנק בסוף החודש <span class="num">{{ r.totals_json.bank_closing_agorot|ils }} ₪</span></span>{% endif %}
+        {% if r.totals_json %}<dl class="nr-totals">
+          <div><dt>הכנסות</dt><dd><span class="num">{{ r.totals_json.income_agorot|ils }} ₪</span></dd></div>
+          <div><dt>הוצאות</dt><dd><span class="num">{{ r.totals_json.expenses_agorot|ils }} ₪</span></dd></div>
+          <div><dt>יתרת בנק בסוף החודש</dt><dd><span class="num">{{ r.totals_json.bank_closing_agorot|ils }} ₪</span></dd></div>
+        </dl>{% endif %}
+        <p class="nr-copies"><a class="nr-doc conf" href="{{ base }}/reports/{{ r.id }}/committee.pdf">גרסת הנציגות (חסוי)</a><a class="nr-doc" href="{{ base }}/reports/{{ r.id }}/residents.pdf">גרסת בעלי הדירות</a></p>
       {% endif %}
     </li>
     {% endfor %}
   </ul>
-  {% else %}<p class="empty">עוד לא נסגר חודש.</p>{% endif %}
+  {% else %}<p class="nr-empty nr-note">עוד לא נסגר חודש.</p>{% endif %}
 </section>
-<section class="card" aria-labelledby="c-h">
+<section class="nr-scene nr-close" aria-labelledby="c-h">
+  <span class="nr-dater" aria-hidden="true"><i></i></span>
+  <div class="nr-close-body">
   <h2 id="c-h">סגירת חודש והפקת הדוח</h2>
   <p class="muted">הסגירה רצה אוטומטית ב-3 בכל חודש. אפשר להריץ אותה גם מכאן, למשל אחרי שהפערים נסגרו. חודש נסגר רק כשדף הבנק מכסה את כולו וכל התנועות זוהו.</p>
   {% if closable %}
-  <form class="inline" method="post" action="{{ base }}/reports/close">{{ ui.csrf() }}
-    <div class="field"><label for="close-period">חודש</label><select id="close-period" name="period">{% for p in closable %}<option value="{{ p }}">{{ p|period }}</option>{% endfor %}</select></div>
+  <form class="nr-inline" method="post" action="{{ base }}/reports/close">{{ ui.csrf() }}
+    <div class="nr-field"><label for="close-period">חודש</label><select id="close-period" name="period">{% for p in closable %}<option value="{{ p }}">{{ p|period }}</option>{% endfor %}</select></div>
     <button class="btn" type="submit">סגירת החודש</button></form>
-  {% else %}<p class="empty">אין עדיין חודש שהסתיים.</p>{% endif %}
+  {% else %}<p class="nr-empty">אין עדיין חודש שהסתיים.</p>{% endif %}
+  </div>
 </section>
-<div class="cols">
-<section class="card" aria-labelledby="h-h">
+<div class="nr-volumes">
+<section class="nr-scene nr-volume v1" aria-labelledby="h-h">
   <h2 id="h-h">דין וחשבון כספי חצי שנתי</h2>
   <p class="muted">לפי סעיף 16(ב) לתקנון המצוי. הדוח אינו כולל שמות או מספרי דירות, ומתאים להצגה לכל בעלי הדירות.</p>
-  <form class="inline" method="get" action="{{ base }}/reports/half-year.pdf">
-    <div class="field"><label for="hy-year">שנה</label><select id="hy-year" name="year">{% for y in years %}<option value="{{ y }}"{% if y == default_half_year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="hy-half">חציון</label><select id="hy-half" name="half"><option value="1"{% if default_half == 1 %} selected{% endif %}>ינואר עד יוני</option><option value="2"{% if default_half == 2 %} selected{% endif %}>יולי עד דצמבר</option></select></div>
+  <form class="nr-inline" method="get" action="{{ base }}/reports/half-year.pdf">
+    <div class="nr-field"><label for="hy-year">שנה</label><select id="hy-year" name="year">{% for y in years %}<option value="{{ y }}"{% if y == default_half_year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+    <div class="nr-field"><label for="hy-half">חציון</label><select id="hy-half" name="half"><option value="1"{% if default_half == 1 %} selected{% endif %}>ינואר עד יוני</option><option value="2"{% if default_half == 2 %} selected{% endif %}>יולי עד דצמבר</option></select></div>
     <button class="btn secondary" type="submit">הפקה</button></form>
 </section>
-<section class="card" aria-labelledby="a-h">
+<section class="nr-scene nr-volume v2" aria-labelledby="a-h">
   <h2 id="a-h">חבילת אסיפה שנתית</h2>
   <p class="muted">דוח כספי שנתי, הצעת תקציב לשנה הבאה והזמנה לאסיפה, בקובץ ZIP.</p>
-  <form class="inline" method="get" action="{{ base }}/reports/annual-pack.zip">
-    <div class="field"><label for="ap-year">שנת הדוח</label><select id="ap-year" name="year">{% for y in years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></div>
+  <form class="nr-inline" method="get" action="{{ base }}/reports/annual-pack.zip">
+    <div class="nr-field"><label for="ap-year">שנת הדוח</label><select id="ap-year" name="year">{% for y in years %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select></div>
     <button class="btn secondary" type="submit">הפקה</button></form>
 </section>
 </div>
-<section class="card" aria-labelledby="l-h">
+<section class="nr-scene nr-pinkas" aria-labelledby="l-h">
+  <div class="nr-pinkas-label">
   <h2 id="l-h">פנקס הכנסות והוצאות</h2>
   <p class="muted">הפנקס המלא, שורה אחר שורה. חסוי: כולל תשלומים לפי דירה.</p>
-  <p class="actions"><a class="btn secondary small" href="{{ base }}/reports/ledger.pdf?year={{ this_year }}">{{ this_year }} ב-PDF</a>
+  </div>
+  <p class="nr-ribbons"><a class="btn secondary small" href="{{ base }}/reports/ledger.pdf?year={{ this_year }}">{{ this_year }} ב-PDF</a>
     <a class="btn secondary small" href="{{ base }}/reports/ledger.csv?year={{ this_year }}">{{ this_year }} ב-CSV</a>
     <a class="btn secondary small" href="{{ base }}/reports/ledger.csv">הכול ב-CSV</a></p>
 </section>
 {% if generated %}
-<section class="card" aria-labelledby="g-h"><h2 id="g-h">דוחות תקופתיים שהופקו</h2>
-  <ul class="items">{% for d in generated %}<li class="row"><span class="grow">{{ d.title }} <span class="muted">{{ d.uploaded_at|d }}</span></span><a href="{{ base }}/documents/{{ d.id }}/file">הורדה</a></li>{% endfor %}</ul></section>
+<section class="nr-scene nr-sheet nr-generated" aria-labelledby="g-h"><h2 id="g-h">דוחות תקופתיים שהופקו</h2>
+  <ul class="nr-lines">{% for d in generated %}<li><span class="grow">{{ d.title }} <span class="muted num">{{ d.uploaded_at|d }}</span></span><a class="nr-doc" href="{{ base }}/documents/{{ d.id }}/file">הורדה</a></li>{% endfor %}</ul></section>
 {% endif %}
+</div>
 {% endblock %}

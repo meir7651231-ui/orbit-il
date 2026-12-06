@@ -1,25 +1,41 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
-<div class="page-head"><div><h1>ספקים</h1><p>בעלי המקצוע שעובדים עם הבניין. הספקים מתקשרים ישירות עם הנציגות; החברה אינה מקבלת מהם עמלות.</p></div>
-  {% if user.is_admin %}<a class="btn secondary small" href="/admin/buildings/{{ building.id }}/vendors">עריכת ספקים וכוננים</a>{% endif %}</div>
-{% for r in rows %}
-<section class="card" aria-labelledby="v-{{ r.vendor_id }}">
-  <div class="card-head"><h2 id="v-{{ r.vendor_id }}">{{ r.name }}</h2>
-    <span>{{ ui.chip('plain', r.building_trade|category) }}
-      {% if r.eligible %}{{ ui.chip('good', 'כשיר לעבודה') }}{% else %}{{ ui.chip('bad', r.ineligible_reason|vendor_reason) }}{% endif %}
-      {% if r.is_on_call %}{{ ui.chip('info', 'כונן חירום') }}{% endif %}</span></div>
-  <dl class="facts">
-    <dt>טלפון</dt><dd class="num">{{ phones.get(r.vendor_id)|phone }}</dd>
-    <dt>רישיון</dt><dd>{% if r.license_expiry %}עד {{ r.license_expiry|d }}{% if r.license_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif r.license_expiry <= soon %} {{ ui.chip('warn', 'יפוג בקרוב') }}{% endif %}{% else %}לא נדרש או לא הוזן{% endif %}</dd>
-    <dt>ביטוח</dt><dd>{% if r.insurance_expiry %}עד {{ r.insurance_expiry|d }}{% if r.insurance_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif r.insurance_expiry <= soon %} {{ ui.chip('warn', 'יפוג בקרוב') }}{% endif %}{% else %}{{ ui.chip('warn', 'לא הוזן') }}{% endif %}</dd>
-    <dt>חוזה שירות</dt><dd>{% if r.has_contract %}<span class="num">{{ r.contract_monthly_agorot|ils }} ₪</span> לחודש{% if r.contract_end_date %}, עד {{ r.contract_end_date|d }}{% endif %}{% else %}אין; עבודה לפי קריאה{% endif %}</dd>
-    <dt>דירוג</dt><dd>{% if r.rating %}{{ '%.1f'|format(r.rating) }} מתוך 5{% else %}—{% endif %}</dd>
-    <dt>קריאות בבניין</dt><dd>{{ r.tickets_closed }} נסגרו · {{ r.tickets_open }} פתוחות{% if r.reopened %} · {{ r.reopened }} נפתחו מחדש{% endif %}{% if r.late %} · {{ r.late }} באיחור{% endif %}</dd>
-    {% if r.quotes_requested %}<dt>הצעות מחיר</dt><dd>{{ r.quotes_answered }} מתוך {{ r.quotes_requested }} נענו</dd>{% endif %}
-    {% if r.emergency_calls %}<dt>קריאות חירום</dt><dd>{{ r.emergency_accepted }} מתוך {{ r.emergency_calls }} נענו</dd>{% endif %}
-    <dt>חשבוניות מקריאות</dt><dd>{{ ui.money(r.total_invoiced_agorot) }}</dd>
-  </dl>
-</section>
-{% else %}<div class="card"><p class="empty">עוד לא הוגדרו ספקים לבניין.</p></div>{% endfor %}
+<div class="nd-rest nd-rest--vendors">
+<header class="nr-head">
+  <div class="nr-title"><h1>ספקים</h1><p>בעלי המקצוע שעובדים עם הבניין. הספקים מתקשרים ישירות עם הנציגות; החברה אינה מקבלת מהם עמלות.</p>
+    {% if user.is_admin %}<p class="nr-head-act"><a class="btn secondary small" href="/admin/buildings/{{ building.id }}/vendors">עריכת ספקים וכוננים</a></p>{% endif %}</div>
+  {% if rows %}<div class="nr-sum">
+    <div><b class="num">{{ rows|length }}</b><span>ספקים באלפון</span></div>
+    <div class="g"><b class="num">{{ rows|selectattr('eligible')|list|length }}</b><span>כשירים לעבודה</span></div>
+    <div><b class="num">{{ rows|selectattr('is_on_call')|list|length }}</b><span>כונני חירום</span></div>
+  </div>{% endif %}
+</header>
+<div class="nr-scene nr-album">
+  <p class="nr-foil" aria-hidden="true"><span>אלפון ספקים</span><span>{{ building.name }}</span></p>
+  <div class="nr-pockets">
+  {% for r in rows %}
+  <section class="nr-pocket" aria-labelledby="v-{{ r.vendor_id }}">
+    <div class="nr-bcard">
+      <span class="nr-trade">{{ r.building_trade|category }}</span>
+      <h2 id="v-{{ r.vendor_id }}">{{ r.name }}</h2>
+      <p class="nr-tel"><span>טלפון</span> <b class="num">{{ phones.get(r.vendor_id)|phone }}</b></p>
+      <p class="nr-marks">{% if r.eligible %}{{ ui.chip('good', 'כשיר לעבודה') }}{% else %}{{ ui.chip('bad', r.ineligible_reason|vendor_reason) }}{% endif %}
+        {% if r.is_on_call %}{{ ui.chip('info', 'כונן חירום') }}{% endif %}</p>
+    </div>
+    <dl class="nr-slip">
+      <div><dt>רישיון</dt><dd>{% if r.license_expiry %}עד <span class="num">{{ r.license_expiry|d }}</span>{% if r.license_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif r.license_expiry <= soon %} {{ ui.chip('warn', 'יפוג בקרוב') }}{% endif %}{% else %}לא נדרש או לא הוזן{% endif %}</dd></div>
+      <div><dt>ביטוח</dt><dd>{% if r.insurance_expiry %}עד <span class="num">{{ r.insurance_expiry|d }}</span>{% if r.insurance_expiry < today %} {{ ui.chip('bad', 'פג') }}{% elif r.insurance_expiry <= soon %} {{ ui.chip('warn', 'יפוג בקרוב') }}{% endif %}{% else %}{{ ui.chip('warn', 'לא הוזן') }}{% endif %}</dd></div>
+      <div><dt>חוזה שירות</dt><dd>{% if r.has_contract %}<span class="num">{{ r.contract_monthly_agorot|ils }} ₪</span> לחודש{% if r.contract_end_date %}, עד <span class="num">{{ r.contract_end_date|d }}</span>{% endif %}{% else %}אין; עבודה לפי קריאה{% endif %}</dd></div>
+      <div><dt>דירוג</dt><dd>{% if r.rating %}<span class="nr-stars" data-rating="{{ '%.1f'|format(r.rating) }}" aria-hidden="true"><i></i></span> {{ '%.1f'|format(r.rating) }} מתוך 5{% else %}—{% endif %}</dd></div>
+      <div><dt>קריאות בבניין</dt><dd>{{ r.tickets_closed }} נסגרו · {{ r.tickets_open }} פתוחות{% if r.reopened %} · {{ r.reopened }} נפתחו מחדש{% endif %}{% if r.late %} · {{ r.late }} באיחור{% endif %}</dd></div>
+      {% if r.quotes_requested %}<div><dt>הצעות מחיר</dt><dd>{{ r.quotes_answered }} מתוך {{ r.quotes_requested }} נענו</dd></div>{% endif %}
+      {% if r.emergency_calls %}<div><dt>קריאות חירום</dt><dd>{{ r.emergency_accepted }} מתוך {{ r.emergency_calls }} נענו</dd></div>{% endif %}
+      <div><dt>חשבוניות מקריאות</dt><dd>{{ ui.money(r.total_invoiced_agorot) }}</dd></div>
+    </dl>
+  </section>
+  {% else %}<p class="nr-empty nr-note">עוד לא הוגדרו ספקים לבניין.</p>{% endfor %}
+  </div>
+</div>
+</div>
 {% endblock %}

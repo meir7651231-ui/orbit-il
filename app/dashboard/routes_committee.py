@@ -721,8 +721,12 @@ def expenses_list(request: Request, page_no: int | None = Query(None, alias="pag
         vendor_quality.BuildingVendor.building_id == building.id))]
     # an expense that waits for approval is never hidden on a later page
     rows.sort(key=lambda r: r["expense"].status != ExpenseStatus.PENDING_APPROVAL)
+    # the figures beside the page title: what waits for a signature, and what has no invoice yet
+    waiting = [r["expense"] for r in rows if r["expense"].status == ExpenseStatus.PENDING_APPROVAL]
+    summary = {"pending": len(waiting), "pending_agorot": sum(e.amount_agorot for e in waiting),
+               "no_invoice": sum(1 for r in rows if not r["has_invoice"])}
     return page(request, "committee/expenses.html", user, building, db, title="הוצאות וחשבוניות",
-                pager=paginate(rows, page_no, LIST_PAGE), vendors=vendors, today=local_today())
+                pager=paginate(rows, page_no, LIST_PAGE), vendors=vendors, today=local_today(), summary=summary)
 
 
 @router.post("/expenses")

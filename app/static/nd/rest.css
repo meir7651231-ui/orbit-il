@@ -1,1 +1,562 @@
-/* New design: rest. Every rule is scoped under .nd-rest. */
+.nd-rest{
+  --nr-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .05 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .9' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .04 0 0 0 0 .01 0 0 0 .8 0'/%3E%3C/filter%3E%3Crect width='600' height='300' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-fiber:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .5' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .24 -.09'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-inkmask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-leather:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='21'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 -.42'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-cloth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4 .25' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 -.28'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-marble:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4' seed='14'/%3E%3CfeColorMatrix values='0 0 0 0 .96 0 0 0 0 .95 0 0 0 0 .9 0 0 0 9 -4.4'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
+  --nr-star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 15l-5.2 2.8 1-5.9L1.5 7.8l5.9-.8z'/%3E%3C/svg%3E");
+  --nr-lock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='3.5' y='9' width='13' height='9' rx='1.6' fill='%235b5548'/%3E%3Cpath d='M6.5 9V6.5a3.5 3.5 0 017 0V9' fill='none' stroke='%235b5548' stroke-width='2'/%3E%3Ccircle cx='10' cy='13.4' r='1.5' fill='%23f3ecd6'/%3E%3C/svg%3E");
+}
+/* New design: rest. Every rule is scoped under .nd-rest.
+   Seven committee pages, each built from the objects of its own trade:
+   vendors   - a leather business-card album, one clear pocket per contractor
+   expenses  - the cloth-bound expense book, with a receipt spike for what waits for a signature
+   billing   - the treasurer's till: a coin tube, the billing run on tractor-feed paper, the receipt book
+   batches   - a wooden in-tray of approved invoices and the bank payment orders signed from it
+   documents - a shelf of lever-arch binders and the index page of each
+   reports   - bound report covers on the desk, the month-end dater, the half-year and annual volumes
+   export    - an archive box on the storeroom shelf, being packed
+   Light comes from the top right. At night one multiply layer per object (--nr-shade) turns the
+   same materials into a lamp-lit scene, so paper stays paper in both themes. */
+.nd-rest{
+  --nr-ink:#191a1f;--nr-mut:#5f616c;--nr-line:rgba(25,26,31,.18);--nr-red:#b51226;--nr-green:#1f7a47;--nr-amber:#a8650a;
+  --nr-shade:linear-gradient(#fff,#fff);--nr-hole:#b7b1a3;--nr-pg1:#fbf8ec;--nr-pg2:#d6ceb4;
+  --nr-drop:0 34px 44px -30px rgba(46,28,10,.6),0 12px 20px -14px rgba(46,28,10,.4);
+  --nr-e:cubic-bezier(.2,.9,.25,1);
+  /* fixed colours of the materials themselves */
+  --p-ink:#26221a;--p-mut:#6a6048;--p-paper:#fbf8ec;--p-rule:rgba(70,50,20,.22);--p-link:#1d3f9c;--p-red:#b5202a;
+  container-type:inline-size;container-name:nr;
+  color:var(--nr-ink);font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;margin-top:6px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-rest{
+  --nr-ink:#f3e9d8;--nr-mut:#b3a593;--nr-line:rgba(243,233,216,.2);--nr-red:#ff7468;--nr-green:#5fd08b;--nr-amber:#f0b24a;--nr-hole:#3b3229;--nr-pg1:#b99d74;--nr-pg2:#8a7350;
+  --nr-shade:radial-gradient(ellipse 95% 110% at 62% 0,#fff3d6 0,#f6dcae 30%,#c9a172 68%,#a37f58 100%);
+  --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6)}}
+:root[data-theme="dark"] .nd-rest{
+  --nr-ink:#f3e9d8;--nr-mut:#b3a593;--nr-line:rgba(243,233,216,.2);--nr-red:#ff7468;--nr-green:#5fd08b;--nr-amber:#f0b24a;--nr-hole:#3b3229;--nr-pg1:#b99d74;--nr-pg2:#8a7350;
+  --nr-shade:radial-gradient(ellipse 95% 110% at 62% 0,#fff3d6 0,#f6dcae 30%,#c9a172 68%,#a37f58 100%);
+  --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6)}
+.nd-rest *,.nd-rest *::before,.nd-rest *::after{box-sizing:border-box}
+.nd-rest .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.nd-rest :focus-visible{outline:3px solid #6d5cff;outline-offset:3px;box-shadow:none;border-radius:4px}
+.nd-rest a{color:inherit}
+.nd-rest .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- heading: big serif title, the figures of the page beside it ---------- */
+.nd-rest .nr-head{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-end;justify-content:space-between;margin:0 0 26px}
+.nd-rest .nr-title{flex:1 1 320px;min-width:0}
+.nd-rest .nr-head h1{margin:0;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:clamp(2.1rem,7cqi,3.7rem);line-height:.98;letter-spacing:-.015em;color:var(--nr-ink);text-wrap:balance}
+.nd-rest .nr-head p{margin:10px 0 0;color:var(--nr-mut);max-width:54ch;font-size:1.02rem;line-height:1.55;text-wrap:pretty}
+.nd-rest .nr-head p a{color:var(--nr-ink);text-decoration:underline;text-underline-offset:3px}
+.nd-rest .nr-head .nr-head-act{margin-top:14px}
+.nd-rest .nr-sum{display:flex;align-items:flex-end;flex-wrap:wrap;row-gap:12px}
+.nd-rest .nr-sum>div:not(.nr-spike){padding:2px 20px;border-inline-start:1px solid var(--nr-line)}
+.nd-rest .nr-sum>div:last-child{padding-inline-end:0}
+.nd-rest .nr-sum b{display:block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.3rem;line-height:1;white-space:nowrap;color:var(--nr-ink)}
+.nd-rest .nr-sum b small{font-size:.55em;font-weight:500;opacity:.8}
+.nd-rest .nr-sum .r b{color:var(--nr-red)}.nd-rest .nr-sum .g b{color:var(--nr-green)}.nd-rest .nr-sum .a b{color:var(--nr-amber)}
+.nd-rest .nr-sum span{display:block;margin-top:6px;font-size:.78rem;font-weight:500;letter-spacing:.06em;color:var(--nr-mut)}
+
+/* ---------- a scene: one real object, with its own light ---------- */
+.nd-rest .nr-scene{position:relative;isolation:isolate;color:var(--p-ink);color-scheme:light;margin:0 0 26px}
+.nd-rest .nr-scene::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--nr-shade);mix-blend-mode:multiply;pointer-events:none;z-index:9}
+.nd-rest .nr-scene h2{margin:0 0 10px;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:1.45rem;line-height:1.15;letter-spacing:0;color:inherit}
+.nd-rest .nr-scene p{margin:0 0 10px}
+.nd-rest .nr-scene .muted,.nd-rest .nr-pull .muted{color:var(--p-mut)}
+.nd-rest .nr-scene a{color:var(--p-link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.nd-rest .nr-scene a:hover{text-decoration-thickness:2px}
+.nd-rest .nr-empty{color:var(--p-mut);font-style:normal;padding:14px 0;margin:0}
+.nd-rest .nr-note{display:block;max-width:420px;margin:10px auto;padding:22px 24px;background:var(--nr-fiber),linear-gradient(#fffdf2,#f3ecd4);color:var(--p-ink);
+  box-shadow:0 1px 0 #fff inset,0 2px 3px rgba(0,0,0,.35),0 14px 18px -12px rgba(0,0,0,.5);transform:rotate(-.6deg);text-align:center;font-size:1.05rem}
+
+/* ---------- rubber stamps (the status chips) ---------- */
+.nd-rest .chip{display:inline-block;vertical-align:middle;padding:1px 8px 0;border:1.5px solid currentColor;border-radius:3px;background:none;
+  font:700 .76rem/1.5 Heebo,sans-serif;letter-spacing:.05em;white-space:nowrap;transform:rotate(-2deg);
+  -webkit-mask-image:var(--nr-inkmask);mask-image:var(--nr-inkmask);color:#5b5548}
+.nd-rest .chip::before{content:none}
+.nd-rest .chip.good{color:#1b7340}.nd-rest .chip.warn{color:#a05a00}.nd-rest .chip.bad{color:#b5202a}.nd-rest .chip.info{color:#2a52b8}.nd-rest .chip.plain{color:#5b5548}
+
+/* ---------- keys: every button is a moulded key with travel ---------- */
+.nd-rest .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 22px 11px;border:0;border-radius:7px;cursor:pointer;
+  font:700 1rem/1.2 Heebo,sans-serif;text-decoration:none;color:#f3fff6;text-shadow:0 -1px 0 rgba(0,0,0,.35);
+  background:linear-gradient(#35a565,#1f7a47 55%,#186a3c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.22),0 3px 0 #0f4627,0 6px 8px -2px rgba(0,0,0,.45);
+  transition:transform .09s var(--nr-e),box-shadow .09s var(--nr-e),filter .15s}
+.nd-rest .btn:hover{filter:brightness(1.07);text-decoration:none;background:linear-gradient(#35a565,#1f7a47 55%,#186a3c)}
+.nd-rest .btn:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 #0f4627,0 1px 2px rgba(0,0,0,.5)}
+.nd-rest .btn:focus-visible{border-radius:7px}
+.nd-rest .btn.secondary,.nd-rest .nr-scene a.btn.secondary{color:#2a2418;text-shadow:0 1px 0 rgba(255,255,255,.7);background:linear-gradient(#fffdf4,#efe6cf 60%,#e4d9bc);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(120,90,30,.18),0 3px 0 #a3966f,0 6px 8px -2px rgba(0,0,0,.4)}
+.nd-rest .btn.secondary:active{box-shadow:inset 0 1px 0 #fff,0 0 0 #a3966f,0 1px 2px rgba(0,0,0,.5)}
+.nd-rest .btn.danger{color:#fff5f3;background:linear-gradient(#d8463f,#b5202a 55%,#9a1822);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.22),0 3px 0 #5e0d14,0 6px 8px -2px rgba(0,0,0,.45)}
+.nd-rest .btn.danger:hover{color:#fff5f3;background:linear-gradient(#d8463f,#b5202a 55%,#9a1822)}
+.nd-rest .nr-scene a.btn,.nd-rest a.btn{text-decoration:none}
+.nd-rest .nr-scene a.btn:not(.secondary):not(.danger){color:#f3fff6}
+.nd-rest .btn.small{min-height:38px;padding:6px 15px 7px;font-size:.9rem}
+.nd-rest .btn.off{opacity:.45;cursor:default;filter:saturate(.4)}
+.nd-rest .nr-head .btn{box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(120,90,30,.18),0 3px 0 #a3966f,0 5px 6px -2px rgba(0,0,0,.3)}
+
+/* ---------- form fields: boxes printed on the form, filled in ink ---------- */
+.nd-rest form{margin:0}
+.nd-rest label{display:block;margin:0 0 5px;font:500 .84rem/1.3 Heebo,sans-serif;letter-spacing:.02em;color:var(--p-mut)}
+.nd-rest .hint{display:inline;font-weight:400;font-size:.78rem;color:var(--p-mut);opacity:.85}
+.nd-rest .hint::before{content:"("}.nd-rest .hint::after{content:")"}
+.nd-rest input[type="text"],.nd-rest input[type="date"],.nd-rest input[type="file"],.nd-rest select{width:100%;min-height:46px;padding:9px 12px;
+  font:500 1rem/1.3 Heebo,sans-serif;color:#1c1912;background:#fffef8;border:1px solid #a89c7c;border-radius:3px;
+  box-shadow:inset 0 2px 3px rgba(70,50,10,.16),0 1px 0 rgba(255,255,255,.7)}
+.nd-rest input.ltr{direction:ltr;text-align:start;font-family:"IBM Plex Mono",monospace}
+.nd-rest input[type="file"]{padding:8px;font-size:.88rem}
+.nd-rest input:focus-visible,.nd-rest select:focus-visible{outline:3px solid #6d5cff;outline-offset:2px;border-color:#6d5cff;box-shadow:inset 0 2px 3px rgba(70,50,10,.16);border-radius:3px}
+.nd-rest .nr-fields{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.nd-rest .nr-field{margin:0 0 14px;min-width:0}
+.nd-rest .nr-inline{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.nd-rest .nr-inline .nr-field{margin:0;flex:1 1 150px}
+.nd-rest .nr-check{display:flex;gap:10px;align-items:flex-start;font-size:.95rem;font-weight:400;color:var(--p-ink);letter-spacing:0}
+.nd-rest .nr-check input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:#1f7a47}
+
+/* why an approval is missing: a small tag with a padlock */
+.nd-rest .unavailable{display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px 12px;border-radius:3px;font-size:.88rem;line-height:1.4;color:var(--p-ink);
+  background:linear-gradient(#efe8d2,#e6dcc0);box-shadow:inset 0 0 0 1px rgba(90,70,30,.28)}
+.nd-rest .unavailable::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;background:var(--nr-lock) center/contain no-repeat}
+
+/* ---------- tables ---------- */
+.nd-rest .nr-scroll{overflow-x:auto}
+.nd-rest .nr-table{width:100%;border-collapse:collapse;font-size:.95rem;color:var(--p-ink)}
+.nd-rest .nr-table th,.nd-rest .nr-table td{text-align:start;vertical-align:top;padding:11px 12px;border:0;border-bottom:1px solid var(--p-rule)}
+.nd-rest .nr-table th{padding:8px 12px;font:500 .74rem/1.3 Heebo,sans-serif;letter-spacing:.08em;white-space:nowrap;color:var(--p-mut);border-bottom:1.5px solid rgba(70,50,20,.5)}
+.nd-rest .nr-table td.num,.nd-rest .nr-table th.num{text-align:end}
+.nd-rest .nr-table .nr-amt{font-family:"IBM Plex Mono",monospace;font-weight:600}
+.nd-rest .nr-table td.lead{font-weight:700}
+.nd-rest .nr-table td.nr-empty{padding:26px 12px;text-align:center;font-size:1rem}
+.nd-rest .nr-table form{display:inline-block}
+@container nr (max-width:719px){
+  .nd-rest .nr-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .nd-rest .nr-table,.nd-rest .nr-table tbody,.nd-rest .nr-table tr,.nd-rest .nr-table td{display:block;width:100%}
+  .nd-rest .nr-table tr{padding:10px 0;border-bottom:1px solid var(--p-rule)}
+  .nd-rest .nr-table td{position:relative;border:0;padding:3px 14px;padding-inline-start:42%;min-height:1.7em;overflow-wrap:anywhere;text-align:start}
+  .nd-rest .nr-table td.num{text-align:right;padding-left:14px;padding-right:42%}
+  .nd-rest .nr-table td::before{content:attr(data-label);position:absolute;inset-inline-start:14px;top:5px;width:38%;font:500 .78rem/1.4 Heebo,sans-serif;letter-spacing:.04em;color:var(--p-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nd-rest .nr-table td.num::before{right:14px;left:auto;direction:rtl;text-align:right}
+  .nd-rest .nr-table td.lead{padding-inline-start:14px;font-size:1.05rem}
+  .nd-rest .nr-table td.full{padding-inline-start:14px}
+  .nd-rest .nr-table td.lead::before,.nd-rest .nr-table td.full::before{content:none}
+  .nd-rest .nr-table td.full:empty,.nd-rest .nr-table td:empty{display:none}
+  .nd-rest .nr-table td.nr-empty{padding:22px 14px}
+}
+/* on a phone the long money tables keep to a few lines a row */
+@container nr (max-width:719px){
+  .nd-rest .nr-compact tr{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;padding:9px 12px}
+  .nd-rest .nr-compact td,.nd-rest .nr-compact td.num{width:auto;min-height:0;padding:2px 0;text-align:start}
+  .nd-rest .nr-compact td.num{direction:rtl}
+  .nd-rest .nr-compact td::before,.nd-rest .nr-compact td.num::before{position:static;display:inline;width:auto;margin-inline-end:7px}
+  .nd-rest .nr-compact td.lead,.nd-rest .nr-compact td.full{padding-inline-start:0}
+  .nd-rest .nr-compact td.full,.nd-rest .nr-compact td.nr-empty{grid-column:1/-1}
+  .nd-rest .nr-compact td.nolabel::before{content:none}
+  .nd-rest .nr-compact td.end,.nd-rest .nr-compact td.num.end{text-align:end}
+  .nd-rest .nr-compact td.lead{order:-2}.nd-rest .nr-compact td.st{order:-1}
+  .nd-rest .nr-compact td{font-size:.86rem;overflow-wrap:normal}.nd-rest .nr-compact td.lead{font-size:1.02rem}
+}
+.nd-rest .pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0;padding:14px 16px 4px}
+.nd-rest .pager .muted{font-size:.86rem;color:var(--p-mut)}
+
+/* ---------- lists of lines on a sheet ---------- */
+.nd-rest .nr-lines{list-style:none;margin:0;padding:0}
+.nd-rest .nr-lines>li{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--p-rule)}
+.nd-rest .nr-lines>li:last-child{border-bottom:0}
+.nd-rest .nr-lines .grow{flex:1 1 220px;min-width:0}
+.nd-rest .nr-lines>li.nr-empty{display:block}
+/* a link that opens a file: a small sheet with a folded corner before the words */
+.nd-rest .nr-scene a.nr-doc{display:inline-flex;align-items:baseline;gap:7px;font-weight:500;white-space:nowrap}
+.nd-rest a.nr-doc::before{content:"";flex:none;align-self:center;width:12px;height:15px;background:linear-gradient(225deg,transparent 4px,#fff 4px);border-radius:1px;
+  box-shadow:0 0 0 1px rgba(40,50,90,.55),1px 2px 2px rgba(0,0,0,.25);transition:transform .2s var(--nr-e)}
+.nd-rest a.nr-doc:hover::before{transform:translateY(-2px) rotate(-4deg)}
+
+/* ---------- a form you pull out: the tab is the summary ---------- */
+.nd-rest .nr-pull{position:relative;margin:0 0 22px;color:var(--p-ink);color-scheme:light}
+.nd-rest .nr-pull>summary{position:relative;z-index:1;display:inline-flex;align-items:center;gap:12px;min-height:48px;padding:10px 20px 10px 22px;cursor:pointer;list-style:none;
+  font:700 1rem/1.25 Heebo,sans-serif;color:#2a2418;border-radius:6px 6px 0 0;
+  background:var(--nr-fiber),linear-gradient(#f7e5b8,#ecd59d);
+  box-shadow:inset 0 1.5px 0 #fff6da,inset 0 0 0 1px rgba(120,80,20,.3),0 -1px 0 #a98a4b,0 6px 10px -6px rgba(0,0,0,.45);transition:transform .25s var(--nr-e)}
+.nd-rest .nr-pull>summary::-webkit-details-marker{display:none}
+.nd-rest .nr-pull>summary::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--nr-shade);mix-blend-mode:multiply;pointer-events:none}
+.nd-rest .nr-pull>summary::before{content:"+";flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font:700 1.1rem/1 "IBM Plex Mono",monospace;color:#fff8e1;background:#6b4a1c;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.nd-rest .nr-pull[open]>summary::before{content:"\2212"}
+.nd-rest .nr-pull:not([open])>summary{border-radius:6px}
+.nd-rest .nr-pull:not([open])>summary:hover{transform:translateY(-3px)}
+.nd-rest .nr-pull-body{position:relative;padding:24px 24px 22px;background:var(--nr-fiber),linear-gradient(#fffdf3,#f6f0dc);border-radius:0 3px 3px 3px;
+  box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,0,0,.3),var(--nr-drop);animation:nr-pull .5s var(--nr-e) both}
+.nd-rest .nr-pull-body::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--nr-shade);mix-blend-mode:multiply;pointer-events:none}
+.nd-rest .nr-pull-body>*{position:relative;z-index:1}
+.nd-rest .nr-form-title{margin:0 0 12px;padding-bottom:8px;border-bottom:3px double rgba(120,40,30,.55);font:900 1.3rem/1.1 "Frank Ruhl Libre",serif;letter-spacing:.2em;color:#8a2a24}
+@keyframes nr-pull{from{opacity:0;transform:translateY(-14px)}}
+@keyframes nr-drop{from{opacity:0;transform:translateY(-22px) rotate(var(--rot0,0deg))}60%{transform:translateY(2px) rotate(var(--rot,0deg))}}
+@keyframes nr-stamp{from{opacity:0;transform:scale(1.7) rotate(-9deg)}70%{opacity:1;transform:scale(.96) rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.nd-rest *,.nd-rest *::before,.nd-rest *::after{animation:none!important;transition:none!important}}
+
+/* =====================================================================================
+   VENDORS: a leather business-card album. One clear pocket per contractor: the card on
+   top, and under it the committee's own typed slip about that contractor.
+   ===================================================================================== */
+.nd-rest .nr-album{padding:58px 24px 28px;border-radius:14px 14px 12px 12px;
+  background:var(--nr-leather),radial-gradient(120% 90% at 80% 0,#7a3a2c,#55251d 55%,#3d1913);
+  box-shadow:inset 0 1px 0 rgba(255,220,190,.3),inset 0 0 0 1px rgba(0,0,0,.55),inset 0 0 70px rgba(0,0,0,.4),var(--nr-drop)}
+/* saddle stitching all round */
+.nd-rest .nr-album::before{content:"";position:absolute;inset:10px;border:1.5px dashed rgba(240,208,150,.6);border-radius:8px;pointer-events:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+/* the title, blocked in gold foil */
+.nd-rest .nr-album .nr-foil{position:absolute;top:24px;inset-inline:34px;display:flex;justify-content:space-between;gap:12px;margin:0;
+  font:900 .82rem/1 "Frank Ruhl Libre",serif;letter-spacing:.32em;white-space:nowrap;overflow:hidden;
+  color:#e9c97a;background:linear-gradient(100deg,#b88a2c,#fbe9a8 30%,#c79a3a 55%,#f6dc8e 80%,#a97c22);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.nd-rest .nr-pockets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+/* the black album page behind each pocket, and the plastic over it */
+.nd-rest .nr-pocket{position:relative;padding:16px 13px 13px;border-radius:5px;background:var(--nr-noise),linear-gradient(#191614,#211d1a);
+  box-shadow:inset 0 2px 7px rgba(0,0,0,.9),inset 0 0 0 1px rgba(0,0,0,.7),0 1px 0 rgba(255,210,180,.16)}
+.nd-rest .nr-pocket::after{content:"";position:absolute;inset:5px;border-radius:4px;pointer-events:none;z-index:3;
+  background:linear-gradient(112deg,rgba(255,255,255,.2) 0,rgba(255,255,255,.05) 14%,transparent 34%,transparent 72%,rgba(255,255,255,.08) 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 -8px 10px -8px rgba(255,255,255,.2)}
+/* thumb cut at the mouth of the pocket */
+.nd-rest .nr-pocket::before{content:"";position:absolute;top:5px;left:50%;width:46px;height:14px;margin-left:-23px;border-radius:0 0 23px 23px;z-index:4;pointer-events:none;
+  background:rgba(0,0,0,.28);box-shadow:inset 0 -1.5px 0 rgba(255,255,255,.4)}
+.nd-rest .nr-bcard{position:relative;z-index:1;min-height:150px;padding:16px 20px 14px;border-radius:2px;display:flex;flex-direction:column;
+  background:var(--nr-fiber),linear-gradient(#fffdf6,#f5efdf);
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgba(0,0,0,.2),0 2px 3px rgba(0,0,0,.55);transform:rotate(var(--rot,-.5deg));--rot0:-3deg;
+  animation:nr-drop .6s var(--nr-e) both;animation-delay:calc(var(--i,0)*60ms)}
+.nd-rest .nr-pocket:nth-child(2n) .nr-bcard{--rot:.45deg;--rot0:3deg}
+.nd-rest .nr-pocket:nth-child(3n) .nr-bcard{--rot:-.15deg}
+/* three card stocks, as real cards differ */
+.nd-rest .nr-pocket:nth-child(3n+1) .nr-bcard{border-inline-start:7px solid #23468f}
+.nd-rest .nr-pocket:nth-child(3n+2) .nr-bcard{background:var(--nr-fiber),linear-gradient(#f4f1e8,#e9e4d6);border-top:7px solid #1e6a52}
+.nd-rest .nr-pocket:nth-child(3n) .nr-bcard{background:var(--nr-noise),linear-gradient(#fff,#f3f3f1);border-bottom:7px solid #8a2a24}
+.nd-rest .nr-trade{font:700 .72rem/1.3 Heebo,sans-serif;letter-spacing:.18em;color:#23468f}
+.nd-rest .nr-pocket:nth-child(3n+2) .nr-trade{color:#1e6a52}.nd-rest .nr-pocket:nth-child(3n) .nr-trade{color:#8a2a24}
+.nd-rest .nr-bcard h2{margin:4px 0 2px;font-size:1.5rem;line-height:1.12;overflow-wrap:anywhere}
+.nd-rest .nr-bcard .nr-tel{margin:6px 0 0;font-size:.74rem;letter-spacing:.1em;color:var(--p-mut)}
+.nd-rest .nr-tel b{font:600 1.12rem/1.2 "IBM Plex Mono",monospace;letter-spacing:.02em;color:var(--p-ink);margin-inline-start:4px}
+.nd-rest .nr-bcard .nr-marks{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:auto 0 0;padding-top:12px}
+.nd-rest .nr-marks .chip{font-size:.8rem;padding:2px 9px 1px;border-width:2px;transform:rotate(-4deg);white-space:normal}
+/* the emergency duty sticker: fluorescent, stuck on by hand */
+.nd-rest .nr-marks .chip.info{border:0;color:#fff;background:linear-gradient(#ff6a3c,#ee4a1c);-webkit-mask-image:none;mask-image:none;border-radius:2px;transform:rotate(2.5deg);
+  box-shadow:0 1px 1.5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);text-shadow:0 1px 0 rgba(120,30,0,.5)}
+/* the typed slip */
+.nd-rest .nr-slip{position:relative;z-index:1;margin:9px 3px 0;padding:8px 13px 6px;font-size:.86rem;line-height:1.45;
+  background:var(--nr-fiber),repeating-linear-gradient(#f6efd9 0 27px,#d9cfb0 27px 28px);background-color:#f6efd9;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.nd-rest .nr-slip>div{display:flex;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;padding:3.5px 0}
+.nd-rest .nr-slip dt{flex:none;font:500 .74rem/1.9 Heebo,sans-serif;letter-spacing:.06em;color:var(--p-mut)}
+.nd-rest .nr-slip dd{margin:0;margin-inline-start:auto;text-align:end;font-family:Cousine,"IBM Plex Mono",monospace;font-size:.84rem;color:var(--p-ink)}
+.nd-rest .nr-slip .chip{font-size:.7rem}
+.nd-rest .nr-stars{position:relative;display:inline-block;vertical-align:-2px;width:80px;height:16px;background:#c9bf9f;-webkit-mask:var(--nr-star) 0 0/16px 16px repeat-x;mask:var(--nr-star) 0 0/16px 16px repeat-x}
+.nd-rest .nr-stars i{position:absolute;inset-block:0;inset-inline-start:0;width:0;background:#d99a12}
+@container nr (max-width:560px){.nd-rest .nr-album{padding:50px 13px 16px}.nd-rest .nr-album .nr-foil{inset-inline:22px;font-size:.7rem;letter-spacing:.2em}}
+
+/* =====================================================================================
+   EXPENSES: the cloth-bound expense book lies open. Blue feint rules, a red double rule
+   before the money column, a highlighter over whatever still waits for a signature.
+   Beside the title: the receipt spike, one slip for each expense that waits.
+   ===================================================================================== */
+.nd-rest .nr-spike{position:relative;flex:none;width:74px;height:88px;margin-inline-end:6px}
+.nd-rest .nr-spike::before{content:"";position:absolute;left:50%;bottom:8px;width:3px;height:78px;margin-left:-1.5px;border-radius:2px 2px 0 0;
+  background:linear-gradient(90deg,#6d727a,#f4f5f6 45%,#8d929b);clip-path:polygon(50% 0,100% 14%,100% 100%,0 100%,0 14%)}
+.nd-rest .nr-spike::after{content:"";position:absolute;left:50%;bottom:0;width:60px;height:15px;margin-left:-30px;border-radius:50%;
+  background:radial-gradient(ellipse at 60% 30%,#b98a52,#7a5226 70%,#4f3214);box-shadow:0 3px 4px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,230,190,.5)}
+.nd-rest .nr-spike i{position:absolute;left:50%;width:64px;height:34px;margin-left:-32px;bottom:calc(4px + var(--n)*8px);z-index:1;
+  background:radial-gradient(circle at 50% 50%,#55432c 0 1.6px,transparent 2px),repeating-linear-gradient(transparent 0 5px,rgba(60,60,90,.25) 5px 6px),linear-gradient(#fffef6,#efe9d6);
+  box-shadow:0 1px 1.5px rgba(0,0,0,.4);transform:perspective(200px) rotateX(62deg) rotate(var(--r));
+  animation:nr-drop .5s var(--nr-e) both;animation-delay:calc(var(--n)*90ms)}
+.nd-rest .nr-spike i:nth-child(1){--n:0;--r:-8deg}.nd-rest .nr-spike i:nth-child(2){--n:1;--r:11deg}.nd-rest .nr-spike i:nth-child(3){--n:2;--r:-3deg}
+.nd-rest .nr-spike i:nth-child(4){--n:3;--r:16deg;background-color:#f6d9d2}.nd-rest .nr-spike i:nth-child(5){--n:4;--r:-12deg}
+.nd-rest .nr-ledger{padding:13px 13px 22px;padding-inline-start:40px;border-radius:5px 9px 9px 5px;
+  background:var(--nr-cloth),linear-gradient(#24523f,#19382b);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(0,0,0,.5),var(--nr-drop)}
+/* the red cloth spine and its gold lines */
+.nd-rest .nr-ledger::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:28px;border-radius:0 5px 5px 0;
+  background:linear-gradient(transparent 0 20px,#e5c16f 20px 22px,transparent 22px 27px,#e5c16f 27px 28px,transparent 28px calc(100% - 28px),#e5c16f calc(100% - 28px) calc(100% - 27px),transparent calc(100% - 27px) calc(100% - 22px),#e5c16f calc(100% - 22px) calc(100% - 20px),transparent calc(100% - 20px)),
+    var(--nr-cloth),linear-gradient(270deg,#7d1f1c,#a52a26 40%,#7d1f1c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4),-2px 0 3px rgba(0,0,0,.35)}
+.nd-rest .nr-ledger-page{position:relative;border-radius:1px 2px 2px 1px;background:var(--nr-fiber),linear-gradient(90deg,#f2ecd5,#fbf7e6 5%,#fbf7e6);
+  box-shadow:0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 4px 0 var(--nr-pg1),0 5px 0 var(--nr-pg2),0 6px 0 var(--nr-pg1),0 7px 0 var(--nr-pg2),0 12px 12px -4px rgba(0,0,0,.55);padding-bottom:10px}
+.nd-rest .nr-ledger .nr-ledger-cap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0;padding:15px 20px 9px;border-bottom:3px double #b5362e;
+  font:900 .8rem/1.2 "Frank Ruhl Libre",serif;letter-spacing:.2em;color:#8a2a24}
+.nd-rest .nr-ledger .nr-table th{border-bottom:1.5px solid #b5362e;color:#8a2a24}
+.nd-rest .nr-ledger .nr-table td{border-bottom:1px solid #a9c8dc}
+.nd-rest .nr-ledger .nr-no{font-family:"IBM Plex Mono",monospace;color:var(--p-mut)}
+.nd-rest .nr-ledger .nr-wait td{background:linear-gradient(rgba(255,228,92,.5),rgba(255,221,70,.42))}
+.nd-rest .nr-ledger td .muted{font-size:.84rem}
+.nd-rest .nr-table .chip{white-space:normal}
+.nd-rest .nr-ledger .nr-wait .nr-no{box-shadow:inset -6px 0 0 #f4b400}
+@container nr (min-width:720px){
+  .nd-rest .nr-ledger .nr-table td.nr-amt,.nd-rest .nr-ledger .nr-table th:nth-child(4){border-inline:3px double rgba(181,54,46,.75)}
+}
+@container nr (max-width:719px){
+  .nd-rest .nr-ledger{padding:9px 9px 16px;padding-inline-start:22px}.nd-rest .nr-ledger::before{width:14px}
+  .nd-rest .nr-ledger .nr-table tr{border-bottom:1px solid #a9c8dc}.nd-rest .nr-ledger .nr-table td{border-bottom:0}
+  .nd-rest .nr-ledger .nr-table tr.nr-wait{background:linear-gradient(rgba(255,228,92,.5),rgba(255,221,70,.42));box-shadow:inset 6px 0 0 #f4b400}
+  .nd-rest .nr-ledger .nr-wait td{background:none}
+}
+/* the blank voucher under the book */
+.nd-rest .nr-voucher .nr-pull-body{background:var(--nr-fiber),linear-gradient(#fdeef0,#f8e1e4)}
+
+/* =====================================================================================
+   EXPORT: an archive box on the storeroom shelf, being packed. The file tabs standing in
+   it are the folders of the ZIP; the label on the front is the manifest.
+   ===================================================================================== */
+.nd-rest .nr-pack{padding:34px 26px 0;border-radius:10px;border-bottom:16px solid #8b9198;
+  background:var(--nr-noise),linear-gradient(#d9dad6,#c4c6c2 70%,#9c9f9c);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 0 -1px 0 rgba(0,0,0,.5),0 2px 0 #5b6066,var(--nr-drop)}
+.nd-rest .nr-box{position:relative;max-width:760px;margin:0 auto;filter:drop-shadow(0 10px 6px rgba(0,0,0,.35))}
+.nd-rest .nr-tabs{list-style:none;display:flex;flex-wrap:wrap-reverse;gap:0 3px;margin:0 22px -6px;padding:0;align-items:flex-end;justify-content:center}
+.nd-rest .nr-tabs li{position:relative;padding:6px 10px 14px;border-radius:5px 5px 0 0;font:700 .72rem/1.2 Cousine,monospace;color:#3a2c10;
+  background:var(--nr-fiber),linear-gradient(#f3dfae,#e2c888);box-shadow:inset 0 1.5px 0 #fff3cf,inset 0 0 0 .5px rgba(110,80,20,.5),0 -2px 3px rgba(0,0,0,.25);
+  transform:translateY(calc(var(--up,0)*1px)) rotate(var(--tr,0deg));animation:nr-file .7s var(--nr-e) both;animation-delay:calc(var(--i,0)*70ms)}
+.nd-rest .nr-tabs li:nth-child(3n+1){--up:3;--tr:-.8deg}.nd-rest .nr-tabs li:nth-child(3n+2){--up:-2;--tr:.6deg;background:var(--nr-fiber),linear-gradient(#ecd59d,#d9bc77)}.nd-rest .nr-tabs li:nth-child(4n){--up:5}
+@keyframes nr-file{from{opacity:0;transform:translateY(-34px) rotate(var(--tr,0deg))}}
+.nd-rest .nr-box-front{position:relative;z-index:1;padding:26px 26px 26px;border-radius:3px 3px 0 0;
+  background:repeating-linear-gradient(90deg,rgba(90,55,15,.07) 0 2px,transparent 2px 7px),var(--nr-fiber),linear-gradient(#c9a16a,#b98d55 60%,#a57a45);
+  box-shadow:inset 0 2px 0 rgba(255,235,200,.55),inset 0 0 0 1px rgba(80,50,15,.5),inset 0 -30px 40px -30px rgba(60,35,5,.5)}
+/* the corrugated edge of the open top */
+.nd-rest .nr-box-front::before{content:"";position:absolute;inset-inline:0;top:0;height:7px;border-radius:3px 3px 0 0;
+  background:repeating-linear-gradient(90deg,#8a6234 0 2px,#d9b47e 2px 5px,#8a6234 5px 6px),#b98d55;box-shadow:0 1px 0 rgba(60,35,5,.5)}
+/* red security tape with the confidentiality warning printed on it */
+.nd-rest .nr-pack .nr-tape{position:relative;margin:0 -34px 20px;padding:9px 30px;border-radius:0;font:700 .9rem/1.45 Heebo,sans-serif;color:#fff6f2;text-align:center;
+  background:repeating-linear-gradient(135deg,transparent 0 14px,rgba(255,255,255,.1) 14px 28px),linear-gradient(#c72a32,#a81d26);
+  box-shadow:0 2px 3px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.3);transform:rotate(-.7deg)}
+.nd-rest .nr-box-label{position:relative;padding:18px 22px 14px;background:var(--nr-fiber),linear-gradient(#fffef6,#f4eedb);border-radius:2px;
+  box-shadow:0 1px 2px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.08);transform:rotate(.3deg)}
+.nd-rest .nr-box-label .nr-box-kicker{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding-bottom:7px;border-bottom:2px solid #26221a;font:700 .74rem/1.3 Cousine,monospace;letter-spacing:.12em}
+.nd-rest .nr-manifest{list-style:none;margin:0;padding:0;counter-reset:m}
+.nd-rest .nr-manifest li{display:flex;justify-content:space-between;align-items:baseline;gap:4px 14px;flex-wrap:wrap;padding:7px 0;border-bottom:1px dotted rgba(60,40,10,.4);counter-increment:m}
+.nd-rest .nr-manifest li:last-child{border-bottom:0}
+.nd-rest .nr-manifest .t{flex:1 1 240px}
+.nd-rest .nr-manifest .t::before{content:counter(m,decimal-leading-zero);margin-inline-end:10px;font:400 .78rem Cousine,monospace;color:var(--p-mut)}
+.nd-rest .nr-manifest .num{font:400 .8rem Cousine,monospace}
+/* the hand hole */
+.nd-rest .nr-box-hole{display:block;width:112px;height:34px;margin:22px auto 20px;border-radius:17px;background:linear-gradient(#1b130a,#3a2913);
+  box-shadow:inset 0 5px 7px rgba(0,0,0,.85),0 1px 0 rgba(255,235,200,.55),0 0 0 1px rgba(80,50,15,.6)}
+.nd-rest .nr-box-go{text-align:center}
+.nd-rest .nr-box-go .btn{min-height:52px;font-size:1.08rem;padding-inline:28px}
+.nd-rest .nr-box-go p{margin:14px 0 0;color:#3d2b10;font-size:.9rem}
+@container nr (max-width:560px){.nd-rest .nr-pack{padding:22px 10px 0}.nd-rest .nr-box-front{padding:22px 14px}.nd-rest .nr-pack .nr-tape{margin-inline:-18px;padding-inline:18px;font-size:.84rem}
+  .nd-rest .nr-tabs{margin-inline:8px}.nd-rest .nr-tabs li{font-size:.64rem;padding:5px 6px 12px}.nd-rest .nr-box-label{padding:14px 14px 10px}}
+
+/* =====================================================================================
+   PAYMENT LISTS: a wooden in-tray holds the approved invoices that wait; each list is a
+   bank payment order, signed by a signatory of the committee.
+   ===================================================================================== */
+.nd-rest .nr-tray{padding:18px 18px 26px;border-radius:7px;background:var(--nr-grain),linear-gradient(#b78348,#96673a 55%,#7f552c);background-size:600px 300px,auto;
+  box-shadow:inset 0 1px 0 rgba(255,225,180,.5),inset 0 0 0 1px rgba(0,0,0,.4),var(--nr-drop)}
+/* the well of the tray, and the thumb notch in its front wall */
+.nd-rest .nr-tray::before{content:"";position:absolute;inset:11px 11px 15px;border-radius:3px;z-index:-1;background:var(--nr-grain),linear-gradient(#5a3c1d,#6f4b26);
+  box-shadow:inset 0 8px 14px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.5),0 1px 0 rgba(255,225,180,.35)}
+.nd-rest .nr-tray-sheet{position:relative;padding:20px 24px 20px;background:var(--nr-fiber),linear-gradient(#fffef6,#f5efdc);transform:rotate(-.25deg);
+  box-shadow:0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 4px 0 var(--nr-pg1),0 8px 9px -2px rgba(0,0,0,.55)}
+.nd-rest .nr-tray-sheet::after{content:"";position:absolute;left:50%;bottom:-20px;width:70px;height:20px;margin-left:-35px;border-radius:0 0 35px 35px;background:linear-gradient(#4a3015,#6f4b26);box-shadow:inset 0 4px 5px rgba(0,0,0,.6)}
+.nd-rest .nr-tray .nr-lines{margin-bottom:16px;border-top:2px solid #26221a;border-bottom:2px solid #26221a}
+.nd-rest .nr-tray .nr-lines .num{font-family:"IBM Plex Mono",monospace;font-weight:600}
+.nd-rest .nr-tray .nr-flag{margin:16px 0 0;padding:10px 14px;border:0;border-radius:2px;border-inline-start:6px solid #f4b400;background:linear-gradient(#fff3bf,#ffe98f);color:#3a2c10;box-shadow:0 1px 2px rgba(0,0,0,.3);transform:rotate(.3deg)}
+.nd-rest .nr-order{padding:0 0 4px;border-radius:2px;background:var(--nr-fiber),linear-gradient(#f3f8f4,#e6efe9);
+  box-shadow:inset 0 0 0 1px rgba(40,90,70,.25),0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
+.nd-rest .nr-order.done{background:var(--nr-fiber),linear-gradient(#f4f3ec,#e9e7dc)}
+/* the engraved band across the head of the form */
+.nd-rest .nr-order-head{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:end;padding:18px 24px 14px;border-bottom:2px solid #1e5a48;
+  background:repeating-radial-gradient(circle at 0 100%,transparent 0 5px,rgba(30,110,85,.13) 5px 6px),repeating-radial-gradient(circle at 100% 0,transparent 0 5px,rgba(30,110,85,.13) 5px 6px)}
+.nd-rest .nr-order.done .nr-order-head{border-bottom-color:#5b5548;background:repeating-radial-gradient(circle at 0 100%,transparent 0 5px,rgba(90,85,70,.12) 5px 6px),repeating-radial-gradient(circle at 100% 0,transparent 0 5px,rgba(90,85,70,.12) 5px 6px)}
+.nd-rest .nr-order-kicker{grid-column:1/-1;margin:0 0 4px;font:700 .74rem/1.3 Heebo,sans-serif;letter-spacing:.16em;color:#1e5a48}
+.nd-rest .nr-order.done .nr-order-kicker{color:#5b5548}
+.nd-rest .nr-order h2{margin:0;font-size:1.7rem}
+.nd-rest .nr-order h2 .num{font-family:"Frank Ruhl Libre",serif}
+.nd-rest .nr-order-meta{margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.nd-rest .nr-order-meta .chip{font-size:.92rem;padding:3px 12px 2px;border-width:2.5px;transform:rotate(-5deg);animation:nr-stamp .45s var(--nr-e) both .2s}
+.nd-rest .nr-order .nr-scroll{padding:0 12px}
+.nd-rest .nr-order .nr-table tbody tr:last-child td{border-bottom:1.5px solid rgba(70,50,20,.5)}
+.nd-rest .nr-sign{padding:16px 24px 18px;display:flex;justify-content:flex-end;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.nd-rest .nr-sign .nr-signed{margin:0;padding:0 6px 3px;border-bottom:1px solid #26221a;min-width:min(100%,280px)}
+/* the signatory's own hand, in blue ballpoint */
+.nd-rest .nr-hand{font:400 1.7rem/1 "Gveret Levin",Heebo,sans-serif;color:#1d3f9c;margin-inline-start:8px;display:inline-block;transform:rotate(-2deg)}
+@container nr (max-width:560px){.nd-rest .nr-tray{padding:12px 12px 22px}.nd-rest .nr-tray::before{inset:7px 7px 12px}.nd-rest .nr-tray-sheet{padding:16px 16px}
+  .nd-rest .nr-order-head{grid-template-columns:1fr;padding:16px 16px 12px}.nd-rest .nr-order h2{font-size:1.4rem}.nd-rest .nr-order .nr-scroll{padding:0 2px}.nd-rest .nr-sign{padding:14px 16px 16px}}
+
+/* =====================================================================================
+   BILLING: the treasurer's till. A desk calendar picks the month; the till drawer holds a
+   coin tube that fills with what was collected; the month's charges are the billing run on
+   green-bar tractor-feed paper; the payments are the stubs of the receipt book.
+   ===================================================================================== */
+.nd-rest--billing .nr-title p{font:900 1.5rem/1.2 "Frank Ruhl Libre",serif;color:var(--nr-ink)}
+/* desk calendar: card block on two wire rings */
+.nd-rest .nr-cal{position:relative;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;width:min(100%,330px);padding:26px 16px 14px;color:var(--p-ink);color-scheme:light;
+  background:linear-gradient(#c5262f 0 12px,transparent 12px),var(--nr-fiber),linear-gradient(#fffef6,#f1ebd8);border-radius:3px 3px 5px 5px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 4px 0 var(--nr-pg1),0 5px 0 var(--nr-pg2),0 14px 16px -8px rgba(0,0,0,.45)}
+.nd-rest .nr-cal-rings{position:absolute;top:-9px;inset-inline:18%;height:24px;pointer-events:none;
+  background:radial-gradient(circle at 50% 19px,#2b2118 0 3.5px,transparent 4px) 0 0/50% 100%,linear-gradient(90deg,#6d727a,#f4f5f6 45%,#8d929b) 25% 0/5px 20px no-repeat,linear-gradient(90deg,#6d727a,#f4f5f6 45%,#8d929b) 75% 0/5px 20px no-repeat;border-radius:3px}
+.nd-rest .nr-cal::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--nr-shade);mix-blend-mode:multiply;pointer-events:none}
+.nd-rest .nr-cal .nr-field{flex:1 1 150px;margin:0}
+.nd-rest .nr-cal select{font:900 1.15rem/1.2 "Frank Ruhl Libre",serif}
+.nd-rest .nr-counter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px;margin:0 0 26px;padding:12px;border-radius:9px;
+  background:linear-gradient(#3b3e44,#24262b);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px #000,var(--nr-drop)}
+.nd-rest .nr-counter .nr-scene{display:flex;flex-direction:column;gap:3px;margin:0;padding:16px 18px 16px;border-radius:5px;color:#f4ecd4;
+  background:var(--nr-cloth),radial-gradient(120% 120% at 70% 0,#2b6a55,#1c4a3b 60%,#143629);box-shadow:inset 0 5px 10px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.14)}
+.nd-rest .nr-counter .label{font:500 .78rem/1.3 Heebo,sans-serif;letter-spacing:.1em;color:#bfd6c8}
+.nd-rest .nr-counter .value{font:900 2.7rem/1 "Frank Ruhl Libre",serif;color:#fff6dc;text-shadow:0 2px 3px rgba(0,0,0,.5)}
+.nd-rest .nr-counter .value small{font:500 1rem Heebo,sans-serif;color:#d7e4d6;text-shadow:none}
+.nd-rest .nr-counter .note{font-size:.9rem;color:#cfe0d2}
+/* three counters: paid in full, paid part, not yet */
+.nd-rest .nr-tally-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.nd-rest .nr-tally-row>span{display:flex;flex-direction:column;gap:6px;padding:10px 10px 9px;border-radius:4px;background:rgba(0,0,0,.28);box-shadow:inset 0 2px 5px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.12)}
+.nd-rest .nr-tally-row b{font:900 2.3rem/1 "Frank Ruhl Libre",serif;color:#8fe3ae;text-shadow:0 2px 3px rgba(0,0,0,.5)}
+.nd-rest .nr-tally-row .a b{color:#ffd071}.nd-rest .nr-tally-row .r b{color:#ff9a8c}
+.nd-rest .nr-tally-row small{font:500 .8rem/1.25 Heebo,sans-serif;color:#d7e4d6}
+/* the clear tube, coins standing on edge inside it */
+.nd-rest .nr-tube-glass{position:relative;display:block;margin:10px 0 8px;padding:5px 7px;height:40px;border-radius:20px;
+  background:linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.05) 34%,rgba(0,0,0,.3) 74%,rgba(255,255,255,.16));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),inset 0 -2px 3px rgba(255,255,255,.2),0 4px 6px rgba(0,0,0,.55)}
+.nd-rest .nr-tube-glass::after{content:"";position:absolute;inset:4px 14px auto;height:7px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.1));pointer-events:none}
+.nd-rest .nr-tube-glass progress{display:block;-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:0;border:0;border-radius:3px;background:transparent;overflow:hidden}
+.nd-rest .nr-tube-glass progress::-webkit-progress-bar{background:transparent}
+.nd-rest .nr-tube-glass progress::-webkit-progress-value{border-radius:2px;background:linear-gradient(rgba(255,255,255,.55),transparent 30%,rgba(0,0,0,.4)),repeating-linear-gradient(90deg,#8a6410 0,#f6d77a 1px,#fff2b8 2px,#d9a93a 4px,#a87818 5px,#5c3f08 6px)}
+.nd-rest .nr-tube-glass progress::-moz-progress-bar{border-radius:2px;background:linear-gradient(rgba(255,255,255,.55),transparent 30%,rgba(0,0,0,.4)),repeating-linear-gradient(90deg,#8a6410 0,#f6d77a 1px,#fff2b8 2px,#d9a93a 4px,#a87818 5px,#5c3f08 6px)}
+/* tractor-feed paper: sprocket holes down both edges, green bars, a tear line across */
+.nd-rest .nr-printout{padding:0 30px;background:
+  radial-gradient(circle at 15px 12px,var(--nr-hole) 0 4.4px,rgba(0,0,0,.25) 4.6px 5px,transparent 5.4px) 0 0/30px 24px repeat-y,
+  radial-gradient(circle at 15px 12px,var(--nr-hole) 0 4.4px,rgba(0,0,0,.25) 4.6px 5px,transparent 5.4px) 100% 0/30px 24px repeat-y,
+  linear-gradient(90deg,transparent 29px,rgba(0,0,0,.16) 29px 30px,transparent 30px calc(100% - 30px),rgba(0,0,0,.16) calc(100% - 30px) calc(100% - 29px),transparent calc(100% - 29px)),
+  var(--nr-noise),linear-gradient(#fdfdf8,#f4f4ec);
+  box-shadow:0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
+.nd-rest .nr-printout-page{padding:18px 0 12px;border-top:1px dashed rgba(0,0,0,.28);margin-top:14px}
+.nd-rest .nr-printout h2{margin:0 0 12px;padding:0 12px;font:700 1.15rem/1.3 Cousine,"IBM Plex Mono",monospace;letter-spacing:.04em}
+.nd-rest .nr-printout h2::before{content:"*** "}.nd-rest .nr-printout h2::after{content:" ***"}
+.nd-rest .nr-printout .nr-table{font-family:Cousine,"IBM Plex Mono",monospace;font-size:.9rem}
+.nd-rest .nr-printout .nr-table th{font-family:Cousine,monospace;font-weight:700;color:var(--p-ink);border-bottom:1px dashed #26221a;letter-spacing:.02em}
+.nd-rest .nr-printout .nr-table td{border-bottom:0}
+.nd-rest .nr-printout .nr-table tbody tr:nth-child(odd){background:#dcefd9}
+.nd-rest .nr-printout .nr-table .chip{font-family:Heebo,sans-serif}
+/* the receipt book: bound at the top, perforated, canary copy on top of the pink one */
+.nd-rest .nr-receipts{padding:34px 0 0;border-radius:3px;background:linear-gradient(#17181b 0 30px,transparent 30px),#f6c9cf;
+  box-shadow:0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
+.nd-rest .nr-receipts::before{content:"";position:absolute;top:9px;inset-inline:16%;height:12px;pointer-events:none;
+  background:linear-gradient(#f1f2f4,#8d929b) 0 0/34px 4px no-repeat,linear-gradient(#f1f2f4,#8d929b) 100% 0/34px 4px no-repeat;top:13px}
+.nd-rest .nr-receipts-page{position:relative;padding:18px 14px 12px;margin-bottom:7px;background:var(--nr-fiber),linear-gradient(#fdf3b4,#f8e98f);border-top:2px dotted rgba(60,40,10,.5);
+  box-shadow:0 2px 3px rgba(0,0,0,.25)}
+.nd-rest .nr-receipts h2{padding:0 10px}
+.nd-rest .nr-scene a.nr-rcpt{font:700 .95rem Cousine,monospace;color:var(--p-red);white-space:nowrap}
+.nd-rest .nr-undo>summary{cursor:pointer;font-size:.86rem;color:var(--p-mut);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;min-height:28px}
+.nd-rest .nr-undo[open]>summary{margin-bottom:8px;color:var(--p-red)}
+.nd-rest .nr-undo .nr-inline{min-width:220px;padding:10px;background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px rgba(181,32,42,.45);border-radius:3px}
+.nd-rest .nr-newrcpt .nr-pull-body{background:var(--nr-fiber),linear-gradient(#fdf3b4,#f8e98f)}
+.nd-rest .nr-newrcpt>summary{background:var(--nr-fiber),linear-gradient(#fdf3b4,#f3e07c)}
+.nd-rest .nr-special .nr-pull-body{background:var(--nr-fiber),linear-gradient(#eef4fb,#dfe9f5)}
+.nd-rest .nr-special>summary{background:var(--nr-fiber),linear-gradient(#e6eef8,#cfdcec);box-shadow:inset 0 1.5px 0 #fff,inset 0 0 0 1px rgba(40,70,120,.35),0 -1px 0 #7c8ea8,0 6px 10px -6px rgba(0,0,0,.45)}
+@container nr (max-width:719px){.nd-rest .nr-printout{padding:0 18px;background-size:18px 24px,18px 24px,auto,auto,auto;background-position:-6px 0,calc(100% + 6px) 0,0 0,0 0,0 0}
+  .nd-rest .nr-printout{background:radial-gradient(circle at 9px 12px,var(--nr-hole) 0 3.4px,rgba(0,0,0,.25) 3.6px 4px,transparent 4.4px) 0 0/18px 24px repeat-y,radial-gradient(circle at 9px 12px,var(--nr-hole) 0 3.4px,rgba(0,0,0,.25) 3.6px 4px,transparent 4.4px) 100% 0/18px 24px repeat-y,var(--nr-noise),linear-gradient(#fdfdf8,#f4f4ec)}
+  .nd-rest .nr-receipts-page{padding-inline:4px}.nd-rest .nr-undo .nr-inline{min-width:0}}
+
+/* =====================================================================================
+   DOCUMENTS: three lever-arch binders stand in the bookcase; under it, the index page of
+   each binder, punched and filed.
+   ===================================================================================== */
+.nd-rest .nr-shelf{max-width:520px;display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;padding:26px 30px 0;border-radius:6px;border:12px solid transparent;border-bottom-width:20px;
+  background:var(--nr-grain) padding-box,linear-gradient(#4a321b,#5f4225 70%,#3a2612) padding-box,var(--nr-grain) border-box,linear-gradient(#a5723e,#8a5c30) border-box;
+  box-shadow:inset 0 14px 22px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.35),var(--nr-drop)}
+.nd-rest .nr-scene a.nr-spine{position:relative;flex:1 1 128px;min-width:0;height:250px;border-radius:5px 5px 1px 1px;text-decoration:none;color:var(--p-ink);
+  background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.1) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-marble),#17171a;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 -1px 0 rgba(0,0,0,.6),4px 0 6px -2px rgba(0,0,0,.6);transform-origin:50% 100%;transition:transform .35s var(--nr-e)}
+.nd-rest a.nr-spine.s2{background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.16) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-cloth),#2b4f9c}
+.nd-rest a.nr-spine.s3{background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.16) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-cloth),#9a2f2a;transform:rotate(-2.2deg) translateX(4px)}
+.nd-rest a.nr-spine:hover,.nd-rest a.nr-spine:focus-visible{transform:translateY(-12px)}
+.nd-rest a.nr-spine.s3:hover,.nd-rest a.nr-spine.s3:focus-visible{transform:rotate(0) translateY(-12px)}
+.nd-rest .nr-spine-label{position:absolute;top:26px;inset-inline:11px;min-height:112px;padding:12px 5px 8px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;
+  background:linear-gradient(#fffef6,#f1ecd9);border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 2px 3px rgba(0,0,0,.18)}
+.nd-rest .nr-spine-label b{font:400 1.45rem/1.05 "Gveret Levin",Heebo,sans-serif;color:#1d3f9c;overflow-wrap:anywhere}
+.nd-rest .nr-spine-label small{font:400 .72rem/1.3 Cousine,monospace;color:var(--p-mut)}
+/* the steel-rimmed finger hole */
+.nd-rest .nr-spine i{position:absolute;bottom:30px;left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;
+  background:radial-gradient(circle,#0c0a08 0 9px,#3a3d42 10px,#eef0f2 12px,#9aa0a9 14px,#5a5e66 16px,transparent 17px);box-shadow:0 1px 2px rgba(0,0,0,.6)}
+.nd-rest .nr-binders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:22px;margin:0 0 26px}
+.nd-rest .nr-binders .nr-sheet{margin:0}
+.nd-rest .nr-binders .nr-sheet.s3{grid-column:1/-1}
+.nd-rest .nr-sheet{padding:22px 24px 14px;padding-inline-start:58px;border-top:7px solid #17171a;border-radius:2px;scroll-margin-top:90px;
+  background:radial-gradient(circle at 12px 12px,var(--nr-hole) 0 7px,rgba(0,0,0,.3) 7.3px 8px,transparent 8.5px) no-repeat,radial-gradient(circle at 12px 12px,var(--nr-hole) 0 7px,rgba(0,0,0,.3) 7.3px 8px,transparent 8.5px) no-repeat,var(--nr-fiber),linear-gradient(#fffef6,#f5f0df);
+  background-position:calc(100% - 16px) 34px,calc(100% - 16px) calc(100% - 34px),0 0,0 0;background-size:24px 24px,24px 24px,auto,auto;
+  box-shadow:0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
+.nd-rest .nr-sheet.s2{border-top-color:#2b4f9c}.nd-rest .nr-sheet.s3{border-top-color:#9a2f2a}
+.nd-rest .nr-sheet h2{scroll-margin-top:90px}
+.nd-rest .nr-sheet .chip{margin-inline-start:6px}
+.nd-rest .nr-sheet.nr-pulled{animation:nr-pulled .7s var(--nr-e)}
+@keyframes nr-pulled{0%{transform:translateY(-16px) rotate(-.8deg)}55%{transform:translateY(3px)}}
+.nd-rest .nr-filing .nr-pull-body{background:var(--nr-fiber),linear-gradient(#f3dfae,#e6cc8e)}
+@container nr (max-width:560px){.nd-rest .nr-shelf{padding:18px 8px 0;border-width:8px;border-bottom-width:14px;justify-content:center}.nd-rest .nr-scene a.nr-spine{height:220px}
+  .nd-rest .nr-spine-label{inset-inline:6px}.nd-rest .nr-spine-label b{font-size:1.2rem}.nd-rest .nr-sheet{padding:18px 16px 12px;padding-inline-start:44px;background-position:calc(100% - 10px) 30px,calc(100% - 10px) calc(100% - 30px),0 0,0 0}}
+
+/* =====================================================================================
+   REPORTS: every monthly report is a bound booklet lying on the desk, its title in the
+   window of the cover. Beside them the month-end dater, the half-year and annual volumes,
+   and the black-and-red ledger itself.
+   ===================================================================================== */
+.nd-rest .nr-rack{padding:22px 24px 28px;border-radius:9px;background:var(--nr-grain),linear-gradient(#8c6238,#75502c 60%,#684525);background-size:600px 300px,auto;
+  box-shadow:inset 0 1px 0 rgba(255,225,180,.4),inset 0 0 0 1px rgba(0,0,0,.45),var(--nr-drop)}
+.nd-rest .nr-rack>h2{display:inline-block;margin:0 0 18px;padding:6px 16px 5px;border-radius:2px;font:700 .86rem/1.3 Heebo,sans-serif;letter-spacing:.16em;color:#3a2a08;
+  background:linear-gradient(#f3dc9a,#c9a348 45%,#e8cc7c 60%,#b08a34);box-shadow:inset 0 1px 0 #fff3c9,0 1px 2px rgba(0,0,0,.6),0 0 0 1px #6b4f16}
+.nd-rest .nr-covers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,268px),1fr));gap:24px 22px;align-items:start}
+.nd-rest .nr-cover{position:relative;display:flex;flex-direction:column;min-height:340px;padding:22px 20px 18px;padding-inline-start:34px;border-radius:2px 4px 4px 2px;color:#f1ecdd;
+  background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 30%,transparent 75%,rgba(255,255,255,.06)),var(--nr-cloth),linear-gradient(#27406e,#1c3058);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(0,0,0,.4),0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 4px 0 var(--nr-pg1),0 5px 0 var(--nr-pg2),0 16px 16px -8px rgba(0,0,0,.6);
+  transform:rotate(var(--rot,-.5deg));--rot0:-2deg;animation:nr-drop .6s var(--nr-e) both;animation-delay:calc(var(--i,0)*80ms)}
+.nd-rest .nr-cover:nth-child(2n){--rot:.5deg;--rot0:2deg}.nd-rest .nr-cover:nth-child(3n){--rot:-.15deg}
+.nd-rest .nr-cover.draft{background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 30%,transparent 75%,rgba(255,255,255,.06)),var(--nr-cloth),linear-gradient(#5d6770,#48525b)}
+.nd-rest .nr-cover.blocked{background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 30%,transparent 75%,rgba(255,255,255,.06)),var(--nr-cloth),linear-gradient(#8a2a24,#6d1d19)}
+/* the slide binder that grips the spine */
+.nd-rest .nr-cover::before{content:"";position:absolute;inset-block:-3px;inset-inline-start:-2px;width:19px;border-radius:3px;
+  background:linear-gradient(270deg,#0b0b0c,#3a3b3f 30%,#77797f 45%,#1b1b1d 70%,#050505);box-shadow:-2px 0 3px rgba(0,0,0,.5)}
+.nd-rest .nr-cover-win{padding:12px 14px 14px;margin:0 0 14px;background:var(--nr-fiber),linear-gradient(#fffef6,#f2ecd8);color:var(--p-ink);border-radius:1px;
+  box-shadow:inset 0 3px 5px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.2)}
+.nd-rest .nr-cover-kicker{display:block;font:500 .7rem/1.4 Heebo,sans-serif;letter-spacing:.14em;color:var(--p-mut)}
+.nd-rest .nr-cover-win strong{display:block;margin-top:4px;font:900 1.75rem/1.1 "Frank Ruhl Libre",serif}
+.nd-rest .nr-cover .nr-cover-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.nd-rest .nr-cover .nr-cover-status .chip{white-space:normal;padding:3px 10px 2px;font-size:.8rem;background:#fbf8ec;-webkit-mask-image:none;mask-image:none;border-width:2px;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.nd-rest .nr-cover .nr-cover-status .muted{color:#d4d0c2;font-size:.86rem}
+.nd-rest .nr-totals{margin:0 0 14px;font-size:.88rem}
+.nd-rest .nr-totals>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dotted rgba(255,255,255,.35)}
+.nd-rest .nr-totals dt{color:#d4d0c2}
+.nd-rest .nr-totals dd{margin:0;font:600 .95rem "IBM Plex Mono",monospace;color:#fff8e3}
+.nd-rest .nr-cover .nr-copies{display:flex;flex-direction:column;gap:8px;margin:auto 0 0}
+.nd-rest .nr-cover .nr-copies a.nr-doc{padding:9px 12px;background:var(--nr-fiber),linear-gradient(#fffef6,#f2ecd8);border-radius:2px;color:var(--p-ink);text-decoration:none;font-weight:700;white-space:normal;
+  box-shadow:0 2px 3px rgba(0,0,0,.45);transition:transform .2s var(--nr-e)}
+.nd-rest .nr-cover .nr-copies a.nr-doc:hover{transform:translateY(-2px) rotate(-.4deg)}
+.nd-rest .nr-cover .nr-copies a.nr-doc.conf{box-shadow:inset -5px 0 0 var(--p-red),0 2px 3px rgba(0,0,0,.45)}
+/* the memo clipped to a report that cannot be closed */
+.nd-rest .nr-memo{position:relative;margin:6px 0 0;padding:20px 14px 10px;background:linear-gradient(#fff3a8,#ffe873);color:var(--p-ink);font-size:.92rem;box-shadow:0 3px 5px rgba(0,0,0,.45);transform:rotate(.8deg)}
+.nd-rest .nr-memo::before{content:"";position:absolute;top:-10px;inset-inline-end:22px;width:13px;height:36px;border:2px solid #a9aeb6;border-radius:7px;box-shadow:inset 0 0 0 2px transparent,1px 1px 1px rgba(0,0,0,.35);background:linear-gradient(transparent 0 8px,rgba(255,255,255,0) 8px)}
+.nd-rest .nr-memo p{margin:0 0 6px}.nd-rest .nr-memo ul{margin:0 0 8px;padding-inline-start:18px}.nd-rest .nr-memo li{margin-bottom:4px}
+.nd-rest .nr-memo a{font-weight:700}
+/* month-end: the dater and its pad */
+.nd-rest .nr-close{display:flex;gap:22px;align-items:center;padding:22px 26px;border-radius:3px;background:var(--nr-fiber),linear-gradient(#fffef6,#f4eedb);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
+.nd-rest .nr-close-body{flex:1 1 0;min-width:0}
+.nd-rest .nr-close .nr-inline{margin-top:14px}
+.nd-rest .nr-close .nr-inline .nr-field{flex:0 1 260px}
+.nd-rest .nr-dater{position:relative;flex:none;width:86px;height:128px;transform:rotate(-6deg);filter:drop-shadow(5px 8px 5px rgba(0,0,0,.35))}
+.nd-rest .nr-dater::before{content:"";position:absolute;top:0;left:50%;width:44px;height:44px;margin-left:-22px;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 62% 28%,#6a6d73,#1f2023 60%,#0b0b0c)}
+.nd-rest .nr-dater::after{content:"";position:absolute;top:38px;left:50%;width:14px;height:34px;margin-left:-7px;background:linear-gradient(90deg,#6d727a,#f4f5f6 45%,#8d929b)}
+.nd-rest .nr-dater i{position:absolute;bottom:0;inset-inline:0;height:60px;border-radius:5px 5px 2px 2px;
+  background:linear-gradient(transparent 0 46px,#7d1f1c 46px 52px,#2a0b0a 52px),repeating-linear-gradient(90deg,#1b1b1d 0 14px,#34353a 14px 15px),#1b1b1d;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 0 0 1px #000}
+.nd-rest .nr-volumes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px;margin:0 0 26px}
+.nd-rest .nr-volumes .nr-volume{margin:0}
+/* cloth boards, gold frame and title */
+.nd-rest .nr-volume{padding:30px 28px 26px;padding-inline-start:44px;border-radius:3px 7px 7px 3px;color:#f1ecdd;
+  background:linear-gradient(270deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.15) 14px,rgba(255,255,255,.12) 17px,transparent 26px),var(--nr-cloth),linear-gradient(#1f4c3d,#17382d);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(0,0,0,.5),0 2px 0 var(--nr-pg2),0 4px 0 var(--nr-pg2),0 6px 0 #1a1a1a,var(--nr-drop)}
+.nd-rest .nr-volume.v2{background:linear-gradient(270deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.15) 14px,rgba(255,255,255,.12) 17px,transparent 26px),var(--nr-cloth),linear-gradient(#5b2230,#421722)}
+.nd-rest .nr-volume::before{content:"";position:absolute;inset:12px 12px 12px 30px;border:1.5px solid #d9b866;border-radius:2px;pointer-events:none;box-shadow:inset 0 0 0 3px transparent,inset 0 0 0 4px rgba(217,184,102,.5)}
+[dir="rtl"] .nd-rest .nr-volume::before{inset:12px 30px 12px 12px}
+.nd-rest .nr-volume h2{font-size:1.6rem;color:#e9c97a;background:linear-gradient(100deg,#b88a2c,#fbe9a8 30%,#c79a3a 55%,#f6dc8e 80%,#a97c22);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.nd-rest .nr-volume .muted{color:#d9d4c4}
+.nd-rest .nr-volume label{color:#d9d4c4}
+.nd-rest .nr-volume .nr-inline{margin-top:16px}
+/* the classic ledger: black boards, red cloth corners, a paper label in the middle */
+.nd-rest .nr-pinkas{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:center;justify-content:space-between;padding:30px 44px;border-radius:3px 7px 7px 3px;
+  background:linear-gradient(135deg,#9a2420 0 34px,transparent 35px),linear-gradient(225deg,#9a2420 0 34px,transparent 35px),linear-gradient(45deg,#9a2420 0 34px,transparent 35px),linear-gradient(315deg,#9a2420 0 34px,transparent 35px),var(--nr-leather),linear-gradient(#232326,#151517);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px #000,0 2px 0 var(--nr-pg2),0 4px 0 var(--nr-pg2),0 6px 0 #1a1a1a,var(--nr-drop)}
+.nd-rest .nr-pinkas-label{flex:1 1 300px;max-width:520px;padding:16px 20px 12px;background:var(--nr-fiber),linear-gradient(#fffef6,#f2ecd8);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),inset 0 0 0 4px #fffef6,inset 0 0 0 5px rgba(138,42,36,.7),0 1px 2px rgba(0,0,0,.6)}
+.nd-rest .nr-pinkas-label p{margin:0}
+.nd-rest .nr-pinkas .nr-ribbons{display:flex;gap:10px;flex-wrap:wrap;margin:0}
+.nd-rest .nr-generated{border-top-color:#5b5548}
+@container nr (max-width:560px){.nd-rest .nr-rack{padding:16px 14px 22px}.nd-rest .nr-close{flex-direction:column;align-items:stretch;padding:18px 16px}.nd-rest .nr-dater{display:none}
+  .nd-rest .nr-volume{padding:26px 22px 22px;padding-inline-start:38px}.nd-rest .nr-pinkas{padding:30px 22px}.nd-rest .nr-cover{min-height:0}}

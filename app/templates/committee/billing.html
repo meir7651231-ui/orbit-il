@@ -1,91 +1,106 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
-<div class="page-head">
-  <div><h1>חיובים ותשלומים</h1><p>{{ period|period }}</p></div>
-  <form class="inline" method="get" action="{{ base }}/billing">
-    <div class="field"><label for="period">חודש</label>
+<div class="nd-rest nd-rest--billing">
+<header class="nr-head">
+  <div class="nr-title"><h1>חיובים ותשלומים</h1><p>{{ period|period }}</p></div>
+  <form class="nr-cal" method="get" action="{{ base }}/billing">
+    <span class="nr-cal-rings" aria-hidden="true"></span>
+    <div class="nr-field"><label for="period">חודש</label>
       <select id="period" name="period">{% for p in periods %}<option value="{{ p }}"{% if p == period %} selected{% endif %}>{{ p|period }}</option>{% endfor %}</select></div>
     <button class="btn secondary" type="submit">הצגה</button>
   </form>
-</div>
-<div class="grid">
-  <section class="card tile"><span class="label">נגבה מחיובי החודש</span><span class="value">{{ collection.rate_text }}</span>
-    <progress max="10000" value="{{ collection.rate_bp }}" aria-label="אחוז הגבייה">{{ collection.rate_text }}</progress>
+</header>
+<div class="nr-counter">
+  <section class="nr-scene nr-tube" aria-label="גבייה">
+    <span class="label">נגבה מחיובי החודש</span><span class="value num">{{ collection.rate_text }}</span>
+    <span class="nr-tube-glass"><progress max="10000" value="{{ collection.rate_bp }}" aria-label="אחוז הגבייה">{{ collection.rate_text }}</progress></span>
     <span class="note"><span class="num">{{ collection.collected_agorot|ils }}</span> מתוך <span class="num">{{ collection.charged_agorot|ils }} ₪</span></span></section>
-  <section class="card tile"><span class="label">דירות</span><span class="value">{{ collection.units_paid }} <small>שילמו במלואו</small></span>
-    <span class="note">{{ collection.units_partial }} שילמו חלק · {{ collection.units_open }} טרם שילמו</span></section>
+  <section class="nr-scene nr-tally" aria-label="דירות">
+    <span class="label">דירות</span>
+    <span class="nr-tally-row">
+      <span class="g"><b class="num">{{ collection.units_paid }}</b><small>שילמו במלואו</small></span>
+      <span class="a"><b class="num">{{ collection.units_partial }}</b><small>שילמו חלק</small></span>
+      <span class="r"><b class="num">{{ collection.units_open }}</b><small>טרם שילמו</small></span>
+    </span></section>
 </div>
-<section class="card" aria-labelledby="ch-h">
-  <div class="card-head"><h2 id="ch-h">חיובי {{ period|period }}</h2></div>
-  <div class="table-wrap">
-  <table class="stack">
+<section class="nr-scene nr-printout" aria-labelledby="ch-h">
+  <div class="nr-printout-page">
+  <h2 id="ch-h">חיובי {{ period|period }}</h2>
+  <div class="nr-scroll">
+  <table class="nr-table nr-compact">
     <thead><tr><th>דירה</th><th>סוג</th><th>תיאור</th><th class="num">סכום</th><th class="num">שולם</th><th>מצב</th><th></th></tr></thead>
     <tbody>
     {% for r in charges_pager['items'] %}
     <tr>
       <td class="lead" data-label="דירה"><a href="{{ base }}/units/{{ r.charge.unit_id }}">דירה {{ r.unit.number if r.unit else '?' }}</a></td>
-      <td data-label="סוג">{{ r.charge.type|charge_type }}</td>
-      <td data-label="תיאור">{{ r.charge.description or '' }}</td>
-      <td class="num" data-label="סכום">{{ r.charge.amount_agorot|ils }}</td>
-      <td class="num" data-label="שולם">{{ r.paid|ils }}</td>
-      <td data-label="מצב">{% set s = r.charge.status.value %}{{ ui.chip('good' if s == 'paid' else ('plain' if s == 'cancelled' else ('warn' if s == 'partial' else 'bad')), s|charge_status) }}</td>
+      <td class="nolabel" data-label="סוג">{{ r.charge.type|charge_type }}</td>
+      <td class="nolabel end" data-label="תיאור">{{ r.charge.description or '' }}</td>
+      <td class="num nr-amt" data-label="סכום">{{ r.charge.amount_agorot|ils }}</td>
+      <td class="num nr-amt end" data-label="שולם">{{ r.paid|ils }}</td>
+      <td class="nolabel end st" data-label="מצב">{% set s = r.charge.status.value %}{{ ui.chip('good' if s == 'paid' else ('plain' if s == 'cancelled' else ('warn' if s == 'partial' else 'bad')), s|charge_status) }}</td>
       <td class="full">{% if r.charge.status.value in ('open', 'partial') %}
-        <details><summary>ביטול חיוב</summary>
-          <form class="inline" method="post" action="{{ base }}/billing/charges/{{ r.charge.id }}/cancel">{{ ui.csrf() }}
-            <div class="field"><label for="cr{{ r.charge.id }}">סיבת הביטול</label><input id="cr{{ r.charge.id }}" name="reason" type="text" required></div>
+        <details class="nr-undo"><summary>ביטול חיוב</summary>
+          <form class="nr-inline" method="post" action="{{ base }}/billing/charges/{{ r.charge.id }}/cancel">{{ ui.csrf() }}
+            <div class="nr-field"><label for="cr{{ r.charge.id }}">סיבת הביטול</label><input id="cr{{ r.charge.id }}" name="reason" type="text" required></div>
             <button class="btn danger small" type="submit">ביטול החיוב</button></form></details>{% endif %}</td>
     </tr>
-    {% else %}<tr><td class="full empty" colspan="7">אין חיובים בחודש הזה.</td></tr>{% endfor %}
+    {% else %}<tr><td class="full nr-empty" colspan="7">אין חיובים בחודש הזה.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>
   {{ ui.pager(charges_pager, base ~ '/billing?period=' ~ period ~ '&ppage=' ~ payments_pager.page ~ '&cpage=', 'חיובים') }}
+  </div>
 </section>
-<section class="card" aria-labelledby="pm-h">
-  <div class="card-head"><h2 id="pm-h">תשלומים שהתקבלו ב{{ period|period }}</h2></div>
-  <div class="table-wrap">
-  <table class="stack">
+<section class="nr-scene nr-receipts" aria-labelledby="pm-h">
+  <div class="nr-receipts-page">
+  <h2 id="pm-h">תשלומים שהתקבלו ב{{ period|period }}</h2>
+  <div class="nr-scroll">
+  <table class="nr-table nr-compact">
     <thead><tr><th>תאריך</th><th>דירה</th><th class="num">סכום</th><th>אמצעי</th><th>קבלה</th><th></th></tr></thead>
     <tbody>
     {% for r in payments_pager['items'] %}
     <tr>
-      <td data-label="תאריך">{{ r.payment.received_at|d }}</td>
-      <td class="lead" data-label="דירה">{% if r.unit %}<a href="{{ base }}/units/{{ r.unit.id }}">דירה {{ r.unit.number }}</a>{% else %}—{% endif %}</td>
-      <td class="num" data-label="סכום">{{ r.payment.amount_agorot|ils }}</td>
-      <td data-label="אמצעי">{{ r.payment.method|method }}{% if r.payment.amount_agorot < 0 %} {{ ui.chip('plain', 'ביטול') }}{% elif r.reversed %} {{ ui.chip('plain', 'בוטל') }}{% endif %}</td>
-      <td data-label="קבלה">{% if r.receipt %}<a href="{{ base }}/receipts/{{ r.receipt.id }}.pdf">קבלה {{ r.receipt.number }}</a>{% endif %}</td>
+      <td class="nolabel" data-label="תאריך"><span class="num">{{ r.payment.received_at|d }}</span></td>
+      <td class="lead end" data-label="דירה">{% if r.unit %}<a href="{{ base }}/units/{{ r.unit.id }}">דירה {{ r.unit.number }}</a>{% else %}—{% endif %}</td>
+      <td class="num nr-amt" data-label="סכום">{{ r.payment.amount_agorot|ils }}</td>
+      <td class="nolabel end" data-label="אמצעי">{{ r.payment.method|method }}{% if r.payment.amount_agorot < 0 %} {{ ui.chip('plain', 'ביטול') }}{% elif r.reversed %} {{ ui.chip('plain', 'בוטל') }}{% endif %}</td>
+      <td class="nolabel" data-label="קבלה">{% if r.receipt %}<a class="nr-rcpt" href="{{ base }}/receipts/{{ r.receipt.id }}.pdf">קבלה {{ r.receipt.number }}</a>{% endif %}</td>
       <td class="full">{% if r.payment.amount_agorot > 0 and not r.reversed %}
-        <details><summary>ביטול תשלום</summary>
-          <form class="inline" method="post" action="{{ base }}/billing/payments/{{ r.payment.id }}/reverse">{{ ui.csrf() }}
-            <div class="field"><label for="pr{{ r.payment.id }}">סיבה (למשל: צ'ק חזר)</label><input id="pr{{ r.payment.id }}" name="reason" type="text" required></div>
+        <details class="nr-undo"><summary>ביטול תשלום</summary>
+          <form class="nr-inline" method="post" action="{{ base }}/billing/payments/{{ r.payment.id }}/reverse">{{ ui.csrf() }}
+            <div class="nr-field"><label for="pr{{ r.payment.id }}">סיבה (למשל: צ'ק חזר)</label><input id="pr{{ r.payment.id }}" name="reason" type="text" required></div>
             <button class="btn danger small" type="submit">ביטול התשלום</button></form></details>{% endif %}</td>
     </tr>
-    {% else %}<tr><td class="full empty" colspan="6">לא התקבלו תשלומים בחודש הזה.</td></tr>{% endfor %}
+    {% else %}<tr><td class="full nr-empty" colspan="6">לא התקבלו תשלומים בחודש הזה.</td></tr>{% endfor %}
     </tbody>
   </table>
   </div>
   {{ ui.pager(payments_pager, base ~ '/billing?period=' ~ period ~ '&cpage=' ~ charges_pager.page ~ '&ppage=', 'תשלומים') }}
+  </div>
 </section>
-<details class="more"><summary>רישום תשלום שהתקבל (מזומן, צ'ק, העברה)</summary><div class="body">
+<details class="nr-pull nr-newrcpt"><summary><span>רישום תשלום שהתקבל (מזומן, צ'ק, העברה)</span></summary><div class="nr-pull-body">
+  <p class="nr-form-title" aria-hidden="true">קבלה</p>
   <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
-    <div class="fields">
-      <div class="field"><label for="mp-unit">דירה</label><select id="mp-unit" name="unit_id" required>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="mp-amount">סכום בשקלים</label><input class="ltr" id="mp-amount" name="amount" type="text" inputmode="decimal" required></div>
-      <div class="field"><label for="mp-method">אמצעי התשלום</label><select id="mp-method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
-      <div class="field"><label for="mp-date">תאריך קבלת התשלום</label><input id="mp-date" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+    <div class="nr-fields">
+      <div class="nr-field"><label for="mp-unit">דירה</label><select id="mp-unit" name="unit_id" required>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
+      <div class="nr-field"><label for="mp-amount">סכום בשקלים</label><input class="ltr" id="mp-amount" name="amount" type="text" inputmode="decimal" required></div>
+      <div class="nr-field"><label for="mp-method">אמצעי התשלום</label><select id="mp-method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
+      <div class="nr-field"><label for="mp-date">תאריך קבלת התשלום</label><input id="mp-date" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
     </div>
     <button class="btn" type="submit">רישום התשלום</button>
   </form></div></details>
-<details class="more"><summary>חיוב מיוחד לכל הדירות</summary><div class="body">
+<details class="nr-pull nr-special"><summary><span>חיוב מיוחד לכל הדירות</span></summary><div class="nr-pull-body">
+  <p class="nr-form-title" aria-hidden="true">חיוב מיוחד</p>
   <p class="muted">חיוב מיוחד (למשל תיקון גג) מחייב החלטה של האסיפה הכללית. הסכום זהה לכל דירה.</p>
   <form method="post" action="{{ base }}/billing/special-charge">{{ ui.csrf() }}
-    <div class="fields">
-      <div class="field"><label for="sc-desc">תיאור החיוב</label><input id="sc-desc" name="description" type="text" maxlength="200" required></div>
-      <div class="field"><label for="sc-amount">סכום לדירה בשקלים</label><input class="ltr" id="sc-amount" name="per_unit" type="text" inputmode="decimal" required></div>
-      <div class="field"><label for="sc-period">חודש החיוב</label><select id="sc-period" name="period"><option value="{{ current_period }}">{{ current_period|period }}</option><option value="{{ next_period }}">{{ next_period|period }}</option></select></div>
+    <div class="nr-fields">
+      <div class="nr-field"><label for="sc-desc">תיאור החיוב</label><input id="sc-desc" name="description" type="text" maxlength="200" required></div>
+      <div class="nr-field"><label for="sc-amount">סכום לדירה בשקלים</label><input class="ltr" id="sc-amount" name="per_unit" type="text" inputmode="decimal" required></div>
+      <div class="nr-field"><label for="sc-period">חודש החיוב</label><select id="sc-period" name="period"><option value="{{ current_period }}">{{ current_period|period }}</option><option value="{{ next_period }}">{{ next_period|period }}</option></select></div>
     </div>
-    <div class="field"><label class="check" for="sc-confirm"><input id="sc-confirm" name="confirm" type="checkbox" value="yes" required> האסיפה הכללית החליטה על החיוב הזה, וההחלטה רשומה בספר ההחלטות.</label></div>
+    <div class="nr-field"><label class="nr-check" for="sc-confirm"><input id="sc-confirm" name="confirm" type="checkbox" value="yes" required> האסיפה הכללית החליטה על החיוב הזה, וההחלטה רשומה בספר ההחלטות.</label></div>
     <button class="btn" type="submit">יצירת החיוב</button>
   </form></div></details>
+</div>
 {% endblock %}
