@@ -12,6 +12,7 @@ not know who is asking) and then calls the existing function.
 from __future__ import annotations
 
 import re
+import threading
 from datetime import date, timedelta
 
 from fastapi import Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -1518,9 +1519,38 @@ def export_page(request: Request, building: Building = Depends(building_of), use
     return page(request, "committee/export.html", user, building, db, title="ייצוא מלא", items=reports.EXPORT_ITEMS)
 
 
+_exporting: set[int] = set()                    # buildings whose export is being built in this process
+_exporting_guard = threading.Lock()
+
+
 @router.post("/export")
 def export_download(building_id: int, user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
-    lock(db)                                      # receipts without a PDF get one here
-    built = reports.build_export(db, building_id)
-    db.commit()
+    """Builds the hand-over zip. Rendering every PDF of a building takes from seconds to minutes, so
+    the database write lock is NOT held while it runs (it used to be: every other write of every
+    building waited, and failed after the lock timeout). Receipts that have no file yet get one
+    first, each in a short transaction of its own; the zip is then built by reading only; the audit
+    row is written at the end. One export per building at a time: a second request is told to wait."""
+    with _exporting_guard:
+        if building_id in _exporting:
+            return redirect(url(building_id, "/export"), err="הקובץ של הבניין כבר בהכנה. ההכנה נמשכת עד כמה דקות; "
+                                                             "אפשר לנסות שוב כשההורדה הקודמת מסתיימת.")
+        _exporting.add(building_id)
+    try:
+        storage = files.get_storage()
+        for receipt_id, key in db.execute(select(Receipt.id, Receipt.file_path).where(Receipt.building_id == building_id)
+                                          .order_by(Receipt.number)).all():
+            if key and storage.exists(key):
+                continue
+            lock(db)                              # a short write: this one receipt's file
+            receipts.ensure_pdf(db, db.get(Receipt, receipt_id))
+            db.commit()
+        db.rollback()
+        built = reports.build_export(db, building_id, record=False)
+        db.rollback()                             # the long read is over; the audit row gets a fresh, short transaction
+        audit.record(db, action="full_export_built", entity="buildings", entity_id=building_id, building_id=building_id,
+                     after={"files": len(built.filenames)})
+        db.commit()
+    finally:
+        with _exporting_guard:
+            _exporting.discard(building_id)
     return web.bytes_response(built.zip_bytes, f"export-building-{building_id}-{local_today().isoformat()}.zip")

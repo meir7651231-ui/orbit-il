@@ -784,8 +784,10 @@ def closing_report_html(db: Session, building_id: int) -> str:
     return "".join(parts)
 
 
-def build_export(db: Session, building_id: int) -> Export:
-    """The hand-over package: every item of plan 4.8 step 4, in open formats (CSV, PDF)."""
+def build_export(db: Session, building_id: int, *, record: bool = True) -> Export:
+    """The hand-over package: every item of plan 4.8 step 4, in open formats (CSV, PDF).
+    record=False leaves the audit row to the caller (the export screen writes it in a short
+    transaction of its own, after the long read is over)."""
     building = common.get_building(db, building_id)
     storage = files.get_storage()
     buffer = io.BytesIO()
@@ -877,6 +879,7 @@ def build_export(db: Session, building_id: int) -> Export:
         readme = [f"חבילת מסירה: {building.name}, {building.address}, {building.city}", f"הופקה ביום {format_date(local_today())}", ""]
         readme += [f"{folder}  {title}" for folder, title in EXPORT_ITEMS]
         add("README.txt", "\n".join(readme).encode("utf-8"))
-    audit.record(db, action="full_export_built", entity="buildings", entity_id=building_id, building_id=building_id,
-                 after={"files": len(names)})
+    if record:
+        audit.record(db, action="full_export_built", entity="buildings", entity_id=building_id, building_id=building_id,
+                     after={"files": len(names)})
     return Export(zip_bytes=buffer.getvalue(), filenames=names)

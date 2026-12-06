@@ -311,7 +311,7 @@ def setup(app: FastAPI) -> None:
         """An unexpected failure: the error page instead of a bare line of text, with nothing about the
         failure itself on it. Starlette still raises the exception afterwards, so it reaches the log."""
         if not wants_html(request):
-            return PlainTextResponse("Internal Server Error", status_code=500)
+            return secure_headers(PlainTextResponse("Internal Server Error", status_code=500))
         # this answer does not pass through the middleware below, so it sets the headers itself
         return secure_headers(render(request, "error.html", status=500, title="אירעה תקלה", code=500,
                                      detail=ERROR_HELP[500]))
