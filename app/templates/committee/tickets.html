@@ -29,7 +29,8 @@
             <i class="cl-pin" aria-hidden="true"></i>{% if loop.index % 3 == 2 %}<i class="cl-tape" aria-hidden="true"></i>{% endif %}
             <small>קריאה <span class="num">{{ t.ticket_id }}</span> · {{ t.category|category }}</small>
             <b>{{ t.summary }}</b>
-            <span class="cl-line">{% if t.vendor_name %}{{ t.vendor_name }}{% else %}עוד לא שובץ בעל מקצוע{% endif %}{% if t.scheduled_for %} · ביקור <span class="num">{{ t.scheduled_for|dt }}</span>{% else %} · יעד <span class="num">{{ t.deadline|d }}</span>{% endif %}</span>
+            <span class="cl-line">{% if t.vendor_name %}{{ t.vendor_name }}{% else %}עוד לא שובץ בעל מקצוע{% endif %}</span>
+            <dl class="cl-when"><dt>נפתחה</dt><dd class="num">{{ t.opened_at|d }}</dd>{% if t.scheduled_for %}<dt>ביקור</dt><dd class="num">{{ t.scheduled_for|dt }}</dd>{% endif %}<dt>יעד הטיפול</dt><dd class="num{% if t.overdue %} late{% endif %}">{{ t.deadline|d }}</dd></dl>
             <span class="cl-stamps"><em class="cl-stamp">{{ t.status|ticket_status }}</em>{% if t.urgency == 'emergency' %}<em class="cl-stamp red">חירום</em>{% elif t.urgency == 'urgent' %}<em class="cl-stamp red">דחופה</em>{% endif %}{% if t.overdue %}<em class="cl-stamp red">חריגה מיעד הטיפול</em>{% endif %}</span>
           </a></li>
           {% endfor %}
@@ -112,14 +113,17 @@
         <div class="cl-fh"><span class="cl-ft">טופס קריאה<small>חדשה</small></span><span class="cl-num">ועד הבית</span></div>
         <h3>פתיחת קריאה חדשה</h3>
         <p class="cl-small">גם בשם דייר שאין לו וואטסאפ. מקרה חירום (הצפה, מעלית תקועה עם אנשים, ריח גז) מדווחים בוואטסאפ או בטלפון, לא כאן.</p>
+        {# a submit that failed comes back here with what was typed (form) and why (form_error) #}
+        {% set f = form or {} %}
+        {% if form_error %}<p class="cl-err" role="alert" tabindex="-1" data-cl-error>{{ form_error }}</p>{% endif %}
         <form method="post" action="{{ base }}/tickets">{{ ui.csrf() }}
           <div class="cl-fields">
-            <div class="cl-field"><label for="t-cat">תחום</label><select id="t-cat" name="category">{% for t in trades %}<option value="{{ t }}">{{ t|category }}</option>{% endfor %}</select></div>
-            <div class="cl-field"><label for="t-urg">דחיפות</label><select id="t-urg" name="urgency"><option value="normal">רגילה</option><option value="urgent">דחופה</option></select></div>
-            <div class="cl-field wide"><label for="t-loc">מיקום</label><input id="t-loc" name="location" type="text" maxlength="300" placeholder="לובי, חדר מדרגות קומה 2"></div>
-            <div class="cl-field"><label for="t-unit">נוגעת לדירה אחת? <span class="hint">רשות</span></label><select id="t-unit" name="unit_id"><option value="">לא, רכוש משותף</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
-            <div class="cl-field"><label for="t-est">אומדן עלות בשקלים <span class="hint">רשות</span></label><input class="ltr" id="t-est" name="estimate" type="text" inputmode="decimal"></div>
-            <div class="cl-field wide"><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5" rows="3"></textarea></div>
+            <div class="cl-field"><label for="t-cat">תחום</label><select id="t-cat" name="category">{% for t in trades %}<option value="{{ t }}"{% if f.category == t %} selected{% endif %}>{{ t|category }}</option>{% endfor %}</select></div>
+            <div class="cl-field"><label for="t-urg">דחיפות</label><select id="t-urg" name="urgency"><option value="normal">רגילה</option><option value="urgent"{% if f.urgency == 'urgent' %} selected{% endif %}>דחופה</option></select></div>
+            <div class="cl-field wide"><label for="t-loc">מיקום</label><input id="t-loc" name="location" type="text" maxlength="300" placeholder="לובי, חדר מדרגות קומה 2" value="{{ f.location or '' }}"></div>
+            <div class="cl-field"><label for="t-unit">נוגעת לדירה אחת? <span class="hint">רשות</span></label><select id="t-unit" name="unit_id"><option value="">לא, רכוש משותף</option>{% for u in units %}<option value="{{ u.id }}"{% if f.unit_id == u.id|string %} selected{% endif %}>דירה {{ u.number }}</option>{% endfor %}</select></div>
+            <div class="cl-field"><label for="t-est">אומדן עלות בשקלים <span class="hint">רשות</span></label><input class="ltr" id="t-est" name="estimate" type="text" inputmode="decimal" value="{{ f.estimate or '' }}"></div>
+            <div class="cl-field wide"><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5" rows="3">{{ f.description or '' }}</textarea></div>
           </div>
           <button class="cl-btn go" type="submit">פתיחת הקריאה</button>
         </form>
