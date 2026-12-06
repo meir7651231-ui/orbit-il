@@ -29,6 +29,7 @@ from app.core.models import (
     Agreement,
     AgreementType,
     AssemblyResolution,
+    BankMatchStatus,
     BankTransaction,
     Building,
     Charge,
@@ -842,12 +843,78 @@ def batch_executed(building_id: int, batch_id: int, user: CurrentUser = Depends(
 # =============================================================================================
 # Bank statement: upload and manual identification (plan 4.2 step 5, obstacle 3)
 # =============================================================================================
+BANK_VIEW_MONTHS = 3            # the bank screen shows the month of the last line and the two before it
+BANK_SPENDING_GROUPS = 5        # "where the money went": the largest payees, the rest as one group
+_MONTHS_HE = ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר")
+
+
+def bank_view(db: Session, building_id: int) -> dict:
+    """What the bank screen draws, all of it from the bank lines the building holds: the lines of the
+    last months (newest first, grouped by month) with the computed balance after each one, what came
+    in and what went out in that time, and who the money that went out was paid to."""
+    lines = list(db.scalars(select(BankTransaction).where(BankTransaction.building_id == building_id)
+                            .order_by(BankTransaction.value_date, BankTransaction.id)))
+    view: dict = {"months": [], "rows": 0, "start": None, "end": None, "in_agorot": 0, "out_agorot": 0, "in_count": 0,
+                  "out_count": 0, "net_agorot": 0, "identified": 0, "spending": [], "last_month": None}
+    if not lines:
+        return view
+    last = lines[-1].value_date
+    first_month = last.month - (BANK_VIEW_MONTHS - 1)
+    start = date(last.year - (1 if first_month < 1 else 0), first_month + (12 if first_month < 1 else 0), 1)
+    running = ledger.bank_opening_balance(db, building_id)
+    shown: list[tuple[BankTransaction, int]] = []
+    for line in lines:
+        running += line.amount_agorot
+        if line.value_date >= start:
+            shown.append((line, running))
+
+    expense_ids = {line.matched_expense_id for line, _ in shown if line.matched_expense_id is not None}
+    expense_by_id = ({e.id: e for e in db.scalars(select(Expense).where(Expense.id.in_(expense_ids)))}
+                     if expense_ids else {})
+    vendors = alerts.vendor_names(db, {e.vendor_id for e in expense_by_id.values()})
+
+    def paid_to(line: BankTransaction) -> str:
+        expense = expense_by_id.get(line.matched_expense_id)
+        if expense is not None:
+            return vendors.get(expense.vendor_id) or web.CATEGORY_HE.get(expense.category, expense.category)
+        return (line.description or "").strip() or "בלי תיאור"
+
+    months: dict[str, dict] = {}
+    spent: dict[str, int] = {}
+    for line, balance in reversed(shown):
+        key = f"{line.value_date.year:04d}-{line.value_date.month:02d}"
+        month = months.setdefault(key, {"key": key, "name": f"{_MONTHS_HE[line.value_date.month - 1]} {line.value_date.year}",
+                                        "in_agorot": 0, "out_agorot": 0, "rows": []})
+        day = f"{line.value_date.day} ב{_MONTHS_HE[line.value_date.month - 1]}"
+        month["rows"].append({"tx": line, "balance_agorot": balance, "day": day})
+        if line.amount_agorot > 0:
+            month["in_agorot"] += line.amount_agorot
+            view["in_agorot"] += line.amount_agorot
+            view["in_count"] += 1
+        elif line.amount_agorot < 0:
+            month["out_agorot"] -= line.amount_agorot
+            view["out_agorot"] -= line.amount_agorot
+            view["out_count"] += 1
+            spent[paid_to(line)] = spent.get(paid_to(line), 0) - line.amount_agorot
+        if line.match_status != BankMatchStatus.UNMATCHED:
+            view["identified"] += 1
+
+    groups = sorted(spent.items(), key=lambda item: (-item[1], item[0]))
+    if len(groups) > BANK_SPENDING_GROUPS + 1:
+        groups = groups[:BANK_SPENDING_GROUPS] + [("כל השאר", sum(amount for _, amount in groups[BANK_SPENDING_GROUPS:]))]
+    newest = next(iter(months.values()))
+    view.update(months=list(months.values()), rows=len(shown), start=start, end=last,
+                net_agorot=view["in_agorot"] - view["out_agorot"],
+                spending=[{"label": label, "agorot": amount, "percent": round(amount * 100 / view["out_agorot"])}
+                          for label, amount in groups],
+                last_month={"name": _MONTHS_HE[last.month - 1], "net_agorot": newest["in_agorot"] - newest["out_agorot"]})
+    return view
+
+
 @router.get("/bank", response_class=HTMLResponse)
 def bank(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
          db: Session = Depends(get_db)) -> HTMLResponse:
     queue = bank_import.unmatched_queue(db, building.id)
-    recent = list(db.scalars(select(BankTransaction).where(BankTransaction.building_id == building.id)
-                             .order_by(BankTransaction.value_date.desc(), BankTransaction.id.desc()).limit(20)))
     open_expenses = list(db.scalars(select(Expense).where(
         Expense.building_id == building.id,
         Expense.status.in_([ExpenseStatus.APPROVED, ExpenseStatus.IN_PAYMENT_BATCH, ExpenseStatus.PAID]),
@@ -855,7 +922,8 @@ def bank(request: Request, building: Building = Depends(building_of), user: Curr
     matched_expense_ids = set(db.scalars(select(BankTransaction.matched_expense_id).where(
         BankTransaction.building_id == building.id, BankTransaction.matched_expense_id.is_not(None))))
     open_expenses = [e for e in open_expenses if e.id not in matched_expense_ids]
-    return page(request, "committee/bank.html", user, building, db, title="דף בנק", queue=queue, recent=recent,
+    return page(request, "committee/bank.html", user, building, db, title="דף בנק", queue=queue,
+                view=bank_view(db, building.id),
                 reconciliation=ledger.reconcile(db, building.id), units=charges.building_units(db, building.id),
                 open_expenses=open_expenses, vendors=alerts.vendor_names(db, {e.vendor_id for e in open_expenses}))
 
