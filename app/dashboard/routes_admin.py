@@ -123,21 +123,34 @@ def _clock(value: datetime | str | None) -> str:
     return f"{local:%H:%M}" if local.date() == local_today() else f"{local.day}.{local.month} {local:%H:%M}"
 
 
-def _human_replies(db: Session, conversation_ids: set[int]) -> set[tuple[int, str]]:
-    """(conversation id, text) of every answer a human wrote (audit action `handoff_reply`). `messages`
+HUMAN_REPLY_SLACK = timedelta(minutes=2)   # the audit row and the message are written in the same request
+
+
+def _human_replies(db: Session, conversation_ids: set[int]) -> dict[tuple[int, str], list[datetime]]:
+    """(conversation id, text) -> when a human wrote that answer (audit action `handoff_reply`). `messages`
     has no sender column, so this is how an outgoing message is told apart from the assistant's."""
+    out: dict[tuple[int, str], list[datetime]] = {}
     if not conversation_ids:
-        return set()
-    rows = db.execute(select(AuditLog.entity_id, AuditLog.after_json).where(
+        return out
+    rows = db.execute(select(AuditLog.entity_id, AuditLog.after_json, AuditLog.at).where(
         AuditLog.action == "handoff_reply", AuditLog.entity == "conversations", AuditLog.entity_id.in_(conversation_ids)))
-    return {(entity_id, (after or {}).get("text") or "") for entity_id, after in rows}
+    for entity_id, after, at in rows:
+        out.setdefault((entity_id, (after or {}).get("text") or ""), []).append(at)
+    return out
 
 
-def _speaker(message: Message, human: set[tuple[int, str]]) -> str:
-    """Who wrote a message: 'in' (the person), 'human' (an answer from this screen) or 'ai' (the assistant)."""
+def _speaker(message: Message, human: dict[tuple[int, str], list[datetime]]) -> str:
+    """Who wrote a message: 'in' (the person), 'human' (an answer from this screen) or 'ai' (the assistant).
+    A human answer is an outgoing message with the text AND the time of a `handoff_reply` audit row, so the
+    assistant repeating a sentence a human once wrote in the same conversation is still the assistant."""
     if message.direction.value == "in":
         return "in"
-    return "human" if (message.conversation_id, (message.body or "")[:1000]) in human else "ai"
+    times = human.get((message.conversation_id, (message.body or "")[:1000]))
+    if not times or not message.body:
+        return "ai"
+    if message.sent_at is None:
+        return "human"
+    return "human" if any(at is None or abs(at - message.sent_at) <= HUMAN_REPLY_SLACK for at in times) else "ai"
 
 
 def _unit_labels(db: Session, person_ids: set[int]) -> dict[int, str]:

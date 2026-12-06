@@ -14,7 +14,7 @@
 </a></li>
 {% endmacro %}
 {% block content %}
-<div class="nd-chat" data-nd-chat="list"><div class="wrap">
+<div class="nd-chat" data-nd-chat="list" hx-history="false"><div class="wrap">
   {% call desk_ui.head(desk) %}<h1>שיחות</h1>
     <p>הסרט מדפיס את ההודעות האחרונות בכל השיחות. העוזר האוטומטי עונה לבד; שיחה שהוא העביר לאדם (מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן) מסומנת בצהוב, ואפשר לקחת אותה לטלפון.</p>{% endcall %}
   <div class="desk"><div class="blot">

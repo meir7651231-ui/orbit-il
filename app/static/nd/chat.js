@@ -218,23 +218,38 @@
       if (mode === "list") { mirror(".top", fresh); mirror("[data-rows]", fresh); } else syncChat(fresh);
       if (!wasRed && flamp && flamp.classList.contains("red")) chain.then(buzz);
     }
+    /* One timer and one request at a time. A failed request backs off (up to 5 minutes); a 401/403 (signed
+       out, role removed) or a different page under the same address stops the refresh for good. */
+    var timer = null, busy = false, stopped = false, wait = POLL, lastOk = Date.now();
+    function later(ms) { clearTimeout(timer); if (!stopped && root.isConnected) timer = setTimeout(poll, ms); }
+    function failed() { wait = Math.min(wait * 2, 300000); later(wait); }
     function poll() {
-      if (!root.isConnected) return;
-      if (document.hidden) { setTimeout(poll, POLL); return; }
+      if (stopped || busy || !root.isConnected) return;
+      if (document.hidden) { later(POLL); return; }
+      busy = true;
       fetch(window.location.href, { credentials: "same-origin", headers: { "Accept": "text/html" } })
-        .then(function (r) { return r.ok ? r.text() : null; })
-        .then(function (html) {
-          if (!root.isConnected) return;
-          var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector(".nd-chat");
-          if (html && (!fresh || fresh.getAttribute("data-nd-chat") !== mode)) return;   /* signed out or moved: stop */
-          if (fresh) sync(fresh);
-          setTimeout(poll, POLL);
+        .then(function (r) {
+          if (r.status === 401 || r.status === 403) { stopped = true; return null; }
+          return r.ok ? r.text() : null;
         })
-        .catch(function () { if (root.isConnected) setTimeout(poll, POLL); });
+        .then(function (html) {
+          busy = false;
+          if (stopped || !root.isConnected) return;
+          if (!html) { failed(); return; }
+          var fresh = new DOMParser().parseFromString(html, "text/html").querySelector(".nd-chat");
+          if (!fresh || fresh.getAttribute("data-nd-chat") !== mode) { stopped = true; return; }   /* signed out or moved */
+          wait = POLL; lastOk = Date.now(); sync(fresh); later(POLL);
+        })
+        .catch(function () { busy = false; failed(); });
     }
-    setTimeout(poll, POLL);
+    later(POLL);
     park();
-    window.addEventListener("resize", function () { if (root.isConnected && !roll.hasAttribute("aria-busy")) park(); });
+    function onResize() { if (!root.isConnected) { off(); return; } if (!roll.hasAttribute("aria-busy")) park(); }
+    /* back on a tab that was hidden: do not leave the operator in front of an old queue for another 20 seconds */
+    function onShow() { if (!root.isConnected) { off(); return; } if (!document.hidden && Date.now() - lastOk >= POLL && wait === POLL) later(0); }
+    function off() { clearTimeout(timer); window.removeEventListener("resize", onResize); document.removeEventListener("visibilitychange", onShow); }
+    window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", onShow);
   }
 
   function init() {

@@ -139,3 +139,45 @@ def test_closed_whatsapp_window_and_empty_desk(client, db, desk_world):
     queue = client.get("/admin/handoff", headers=headers).text
     assert "עוד לא נכתבה אף הודעה" in queue and "אין פניות שממתינות." in queue and lines(queue) == []
     assert 'data-count="0"' in queue and '<button class="take" type="button" disabled>' in queue
+
+
+def test_the_assistant_repeating_a_human_sentence_is_still_the_assistant(client, db, desk_world):
+    """A human answer is told apart by the text AND the time of its `handoff_reply` audit row."""
+    waiting, headers = desk_world["waiting"], desk_world["headers"]
+    assert client.post(f"/admin/handoff/{waiting.id}/reply", data={"text": "תודה, בטיפול"}, headers=headers,
+                       follow_redirects=False).status_code == 303
+    fresh(db)
+    db.add(m.Message(conversation_id=waiting.id, direction="out", body="תודה, בטיפול", sent_at=NOW + timedelta(hours=3)))
+    db.add(m.Message(conversation_id=waiting.id, direction="out", body=None, template_name="owner_alert", sent_at=NOW))
+    db.commit()
+    timeutil.set_clock(lambda: NOW + timedelta(hours=4))
+    headers = {**auth_headers(desk_world["admin"]), **HTML}
+    page = client.get(f"/admin/handoff/{waiting.id}", headers=headers).text
+    bubbles = re.findall(r'<div class="bb([^"]*)" data-mid="\d+">.*?<span class="tx">(.*?)</span>', page, flags=re.S)
+    assert [kind.strip() for kind, text in bubbles if text == "תודה, בטיפול"] == ["me", "ai"]
+    assert bubbles[-1][0].strip() == "ai" and "owner_alert" in bubbles[-1][1]
+    from app.agent import handoff
+    assert [line["speaker"] for line in routes_admin._desk(db, handoff.pending(db))["tape"]][-3:] == ["human", "ai", "ai"]
+
+
+def test_message_text_is_escaped_and_the_desk_stays_out_of_the_browser_history_cache(client, db, desk_world):
+    waiting, headers = desk_world["waiting"], desk_world["headers"]
+    nasty = '<script>alert(1)</script><img src=x onerror=alert(2)>'
+    waiting.state_json = {"handoff": {**waiting.state_json["handoff"], "summary": nasty}}
+    db.add(m.Message(conversation_id=waiting.id, direction="in", body=nasty, sent_at=NOW))
+    db.commit()
+    for path in ("/admin/handoff", f"/admin/handoff/{waiting.id}"):
+        html = client.get(path, headers=headers).text
+        assert "<script>alert" not in html and "<img src=x" not in html and "&lt;script&gt;alert(1)" in html, path
+        # htmx keeps visited pages in localStorage; these pages hold other people's messages and phone numbers
+        assert re.search(r'<div class="nd-chat" data-nd-chat="(list|chat)" hx-history="false">', html), path
+
+
+def test_the_desk_is_for_the_admin_only(client, db, desk_world):
+    waiting = desk_world["waiting"]
+    committee = make_user(db, "committee", desk_world["building"], "ועד")
+    db.commit()
+    for path in ("/admin/handoff", f"/admin/handoff/{waiting.id}"):
+        assert client.get(path, headers=HTML).status_code == 401
+        response = client.get(path, headers={**auth_headers(committee), **HTML})
+        assert response.status_code == 403 and "אני רוצה לדבר עם נציג" not in response.text
