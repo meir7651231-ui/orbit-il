@@ -4,6 +4,10 @@
    the emergency dispatch log, every action, and the ticket's log on the wall beside it. #}
 {% set st = ticket.status %}
 {% set tone = 'urg' if ticket.urgency in ('urgent', 'emergency') and not is_final else ('done' if is_final else ('wait' if st in ('awaiting_approval', 'escalated') else ('go' if st in ('assigned', 'scheduled', 'in_progress', 'done_by_vendor', 'verified') else 'new'))) %}
+{# a submit that failed comes back here: failed.action is the form, failed.error the reason, failed.form what was typed #}
+{% set failed = failed or {} %}
+{% set typed = failed.form or {} %}
+{% macro err(action) %}{% if failed.action == action %}<p class="cl-err" role="alert" tabindex="-1" data-cl-error>{{ failed.error }}</p>{% endif %}{% endmacro %}
 {% block content %}
 <div class="nd-calls" data-nd-calls="order">
   <header class="cl-head">
@@ -25,6 +29,10 @@
           {% elif st in ('closed', 'verified') %}<p class="cl-big blue" aria-hidden="true">{{ st|ticket_status }}{% if ticket.closed_at %}<small class="num">{{ ticket.closed_at|d }}</small>{% endif %}</p>
           {% elif ticket.approved_agorot is not none %}<p class="cl-big" aria-hidden="true">אושר<small class="num">{{ ticket.approved_agorot|ils }} ₪</small></p>{% endif %}
           <h2 id="order-h">{{ ticket.description or 'תקלה' }}</h2>
+          {# the form that was refused is not on this order any more (the ticket moved on meanwhile): say so here #}
+          {% set offered = {'approve': comparison and awaiting and not approver_block, 'reject': comparison and awaiting and not approver_block,
+                            'verify': not is_final and ticket.stage == 'done_by_vendor', 'cancel': not is_final} %}
+          {% if failed.action and not offered.get(failed.action) %}<p class="cl-err" role="alert" tabindex="-1" data-cl-error>{{ failed.error }}</p>{% endif %}
           <p class="cl-tags"><span class="cl-st">{{ ui.ticket_chip(st) }}</span>{% if ticket.urgency in ('urgent', 'emergency') %}<span class="cl-st urg">{{ ui.urgency_chip(ticket.urgency) }}</span>{% endif %}</p>
           <dl class="facts">
             <dt>מיקום</dt><dd>{{ ticket.location or '—' }}</dd>
@@ -44,6 +52,7 @@
           {% if comparison.fewer_than_wanted %}<div class="notice warn"><strong>התקבלו {{ comparison.received }} הצעות מתוך {{ comparison.wanted }}.</strong> {% if comparison.not_received %}לא ענו: {% for m in comparison.not_received %}{{ m.vendor_name }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}</div>{% endif %}
           {% if comparison.reason_he %}<p class="cl-reason">{% if not comparison.reason_he.startswith("ההמלצה") %}<strong>ההמלצה:</strong> {% endif %}{{ comparison.reason_he }}</p>{% endif %}
           {% if awaiting and approver_block %}{{ ui.unavailable(approver_block) }}{% endif %}
+          {{ err('approve') }}
           <ul class="cl-quotes">
             {% for q in comparison.rows %}
             <li class="cl-quote{% if q.quote_id == comparison.recommended_quote_id %} best{% endif %}{% if q.status == 'chosen' %} chosen{% endif %}">
@@ -54,16 +63,17 @@
                 {% if blocks.get(q.quote_id) %}{{ ui.unavailable(blocks.get(q.quote_id)) }}{% else %}
                 <form class="cl-approve" method="post" action="{{ base }}/tickets/{{ ticket.id }}/approve">{{ ui.csrf() }}
                   <input type="hidden" name="quote_id" value="{{ q.quote_id }}">
-                  <div class="cl-field"><label for="note-{{ q.quote_id }}">הערה <span class="hint">רשות</span></label><input id="note-{{ q.quote_id }}" name="note" type="text" maxlength="300"></div>
+                  <div class="cl-field"><label for="note-{{ q.quote_id }}">הערה <span class="hint">רשות</span></label><input id="note-{{ q.quote_id }}" name="note" type="text" maxlength="300"{% if failed.action == 'approve' and typed.quote_id == q.quote_id|string %} value="{{ typed.note or '' }}"{% endif %}></div>
                   <button class="cl-btn go" type="submit">אישור ההצעה של {{ q.vendor_name }}</button></form>{% endif %}
               {% endif %}
             </li>
             {% else %}<li class="cl-quote empty">עוד לא התקבלו הצעות.</li>{% endfor %}
           </ul>
           {% if awaiting and not approver_block %}
-          <details class="cl-more"><summary>דחיית הבקשה</summary><div class="body">
+          <details class="cl-more"{% if failed.action == 'reject' %} open{% endif %}><summary>דחיית הבקשה</summary><div class="body">
+            {{ err('reject') }}
             <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/reject">{{ ui.csrf() }}
-              <div class="cl-field"><label for="rej">למה? <span class="hint">הקריאה תעבור למנהל החברה, שיבקש הצעות נוספות או יציע דרך אחרת</span></label><textarea id="rej" name="note" rows="3"></textarea></div>
+              <div class="cl-field"><label for="rej">למה? <span class="hint">הקריאה תעבור למנהל החברה, שיבקש הצעות נוספות או יציע דרך אחרת</span></label><textarea id="rej" name="note" rows="3">{% if failed.action == 'reject' %}{{ typed.note or '' }}{% endif %}</textarea></div>
               <button class="cl-btn danger" type="submit">דחייה</button></form></div></details>
           {% endif %}
         </section>
@@ -93,11 +103,13 @@
         <div class="cl-part cl-actions">
           {% if ticket.stage == 'done_by_vendor' %}
           <section class="cl-slip" aria-labelledby="verify-h"><h2 id="verify-h">אישור שהתקלה טופלה</h2><p class="cl-small">אם ראית שהעבודה בוצעה, אפשר לאשר בלי להמתין לתשובת הדייר.</p>
+            {{ err('verify') }}
             <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/verify">{{ ui.csrf() }}<button class="cl-btn go" type="submit">התקלה טופלה</button></form></section>
           {% endif %}
           <section class="cl-slip" aria-labelledby="cancel-h"><h2 id="cancel-h">ביטול הקריאה</h2>
+            {{ err('cancel') }}
             <form method="post" action="{{ base }}/tickets/{{ ticket.id }}/cancel">{{ ui.csrf() }}
-              <div class="cl-field"><label for="cancel-reason">סיבת הביטול <span class="hint">בעל המקצוע והמדווחים יקבלו הודעה</span></label><input id="cancel-reason" name="reason" type="text" required></div>
+              <div class="cl-field"><label for="cancel-reason">סיבת הביטול <span class="hint">בעל המקצוע והמדווחים יקבלו הודעה</span></label><input id="cancel-reason" name="reason" type="text" required{% if failed.action == 'cancel' %} value="{{ typed.reason or '' }}"{% endif %}></div>
               <button class="cl-btn danger" type="submit">ביטול הקריאה</button></form></section>
         </div>
         {% endif %}
@@ -113,7 +125,7 @@
           <li><time class="num">{{ e.at|dt }}</time><b>{{ e.type|event }}</b>
             <span class="who-did">{% if e.actor.startswith('person:') %}{{ names.get(e.actor.split(':')[1]|int, 'אדם') }}{% elif e.actor.startswith('vendor:') %}{{ vendor_names.get(e.actor.split(':')[1]|int, 'בעל מקצוע') }}{% else %}אוטומטי{% endif %}</span>
             {% if e.data.get('note') %}<span class="cl-tnote">{{ e.data.get('note') }}</span>{% endif %}
-            {% if e.data.get('reason') %}<span class="cl-tnote">סיבה: {{ e.data.get('reason') }}</span>{% endif %}</li>
+            {% set why = event_reason(e.data.get('reason')) %}{% if why %}<span class="cl-tnote">סיבה: {{ why }}</span>{% endif %}</li>
           {% endfor %}
         </ol>
       </div>

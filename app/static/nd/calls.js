@@ -97,6 +97,12 @@
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       if (show(root, link.getAttribute("data-cl-pick"), { focus: true })) e.preventDefault();
     });
+    // a form that was refused came back with its reason: bring the reason into view and tell a screen reader
+    var refused = root.querySelector("[data-cl-error]");
+    if (refused) {
+      refused.scrollIntoView({ behavior: "auto", block: "center" });
+      refused.focus({ preventScroll: true });
+    }
   }
 
   function boot() {

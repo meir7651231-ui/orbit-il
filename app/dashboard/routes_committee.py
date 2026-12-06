@@ -624,45 +624,88 @@ def visit_planner(rows: list[dict], today: date | None = None) -> list[dict]:
              "visits": sorted(days[day], key=lambda v: (v["at"], v["ticket_id"]))} for day in sorted(days)]
 
 
-@router.get("/tickets", response_class=HTMLResponse)
-def tickets_list(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
-                 db: Session = Depends(get_db)) -> HTMLResponse:
+FAILED_SUBMIT = 422      # a form of the calls screens that was refused: the same page again, with the reason and what was typed
+
+
+def tickets_wall(request: Request, building: Building, user: CurrentUser, db: Session, *, form: dict | None = None,
+                 form_error: str | None = None) -> HTMLResponse:
+    """The wall of tickets. After a refused new-ticket form it is shown again (422) with the reason
+    above the form and every field as the person filled it, so nothing has to be typed twice."""
     closed = list(db.scalars(select(Ticket).where(Ticket.building_id == building.id, Ticket.status.in_(tickets.FINAL),
                                                   Ticket.parent_ticket_id.is_(None))
                              .order_by(Ticket.id.desc()).limit(30)))
     overview = sla.overview(db, building.id)
     return page(request, "committee/tickets.html", user, building, db, title="קריאות שירות",
+                status=FAILED_SUBMIT if form_error else 200, form=form or {}, form_error=form_error,
                 overview=overview, closed=closed, today=local_today(), planner=visit_planner(overview["tickets"]),
                 vendors=alerts.vendor_names(db, {t.assigned_vendor_id for t in closed}),
                 units=charges.building_units(db, building.id), trades=[t.value for t in Trade])
 
 
+@router.get("/tickets", response_class=HTMLResponse)
+def tickets_list(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> HTMLResponse:
+    return tickets_wall(request, building, user, db)
+
+
 @router.post("/tickets")
-def open_ticket(building_id: int, category: str = Form(...), description: str = Form(""), location: str = Form(""),
-                urgency: str = Form("normal"), unit_id: str = Form(""), estimate: str = Form(""),
-                user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def open_ticket(request: Request, building_id: int, category: str = Form(""), description: str = Form(""),
+                location: str = Form(""), urgency: str = Form("normal"), unit_id: str = Form(""), estimate: str = Form(""),
+                building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> Response:
     """A committee member opens a ticket (also on behalf of a resident: plan obstacle 5)."""
-    target = url(building_id, "/tickets")
+    typed = {"category": category, "description": description[:2000], "location": location[:300], "urgency": urgency,
+             "unit_id": unit_id.strip(), "estimate": estimate[:40]}
+
+    def refused(reason: str) -> Response:
+        db.rollback()
+        return tickets_wall(request, building, user, db, form=typed, form_error=reason)
+
     if category not in {t.value for t in Trade} or urgency not in ("normal", "urgent"):
-        return redirect(target, err="הקטגוריה או הדחיפות אינן תקינות.")
+        return refused("הקטגוריה או הדחיפות אינן תקינות.")
     if len(description.strip()) < 5:
-        return redirect(target, err="צריך תיאור קצר של התקלה.")
+        return refused("צריך תיאור קצר של התקלה (לפחות 5 תווים).")
     unit = unit_of(db, int(unit_id), building_id) if unit_id.strip().isdigit() else None
+    try:
+        estimate_agorot = parse_amount(estimate) if estimate.strip() else None
+    except HTTPException as exc:                                          # not a number: say so beside the form
+        return refused(f"אומדן העלות: {exc.detail}")
     try:
         ticket = dispatch_jobs.open_ticket(
             db, building_id, category=category, description=description.strip()[:2000], location=location.strip()[:300] or None,
             urgency=urgency, reporter_person_id=user.person_id, unit_id=unit.id if unit else None,
-            estimate_agorot=parse_amount(estimate) if estimate.strip() else None)
+            estimate_agorot=estimate_agorot)
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return refused(explain(exc))
     db.commit()
     return redirect(url(building_id, f"/tickets/{ticket.id}"), ok=f"קריאה מספר {ticket.id} נפתחה.")
 
 
-@router.get("/tickets/{ticket_id}", response_class=HTMLResponse)
-def ticket_detail(request: Request, ticket_id: int, building: Building = Depends(building_of),
-                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
+# The reason an event carries is free Hebrew text when a person wrote it (a cancellation) and an internal
+# code when the system wrote it. The ticket's log shows the text, the Hebrew of a known code, and nothing
+# for a code it does not know: never the code itself.
+EVENT_REASON_HE = {
+    "approval_rejected": "הנציגות דחתה את הבקשה", "approval_timeout": "הנציגות לא ענתה לבקשת האישור בזמן",
+    "no_quotes": "לא התקבלה אף הצעת מחיר", "no_approver": "אין בנציגות מי שמוסמך לאשר",
+    "vendor_declined": "בעל המקצוע מסר שלא יוכל לבצע", "vendor_silent": "בעל המקצוע לא ענה",
+    "sla": "עבר יעד הטיפול", "emergency_unanswered": "אף כונן לא אישר הגעה", "emergency_no_on_call": "אין כונן זמין לתחום הזה",
+    "timeout": "לא ענה בזמן", "declined": "מסר שלא יגיש הצעה", "closed_other_chosen": "נבחרה הצעה אחרת",
+    "inactive": "בעל המקצוע אינו פעיל", "no_phone": "אין לו מספר טלפון", "shabbat_or_holiday": "לא עובד בשבת ובחג",
+    "license_expired": "הרישיון שלו פג", "insurance_expired": "הביטוח שלו פג", "merged": "אוחדה עם קריאה אחרת",
+}
+
+
+def event_reason(value) -> str:
+    text = str(value or "").strip()
+    if text and all(ch.isascii() and (ch.isalnum() or ch in "_-:.") for ch in text):
+        return EVENT_REASON_HE.get(text, "")
+    return text
+
+
+def ticket_order(request: Request, ticket_id: int, building: Building, user: CurrentUser, db: Session, *,
+                 failed: dict | None = None) -> HTMLResponse:
+    """The full work order of one ticket. `failed` = {"action", "error", "form"} shows it again (422)
+    after one of its forms was refused: the reason beside that form, with what the person typed."""
     ticket = ticket_of(db, ticket_id, building.id)
     view = tickets.view(db, ticket.id, building.id)
     comparison = quotes.comparison(db, ticket.id) if quotes.of_ticket(db, ticket.id) else None
@@ -677,7 +720,7 @@ def ticket_detail(request: Request, ticket_id: int, building: Building = Depends
         if event["actor"].startswith("person:"):
             people_ids.add(int(event["actor"].split(":")[1]))
     return page(request, "committee/ticket.html", user, building, db, title=f"קריאה {ticket.id}", ticket=view,
-                comparison=comparison, blocks=blocks, expense=expense,
+                status=FAILED_SUBMIT if failed else 200, failed=failed or {}, event_reason=event_reason, comparison=comparison, blocks=blocks, expense=expense,
                 awaiting=view["stage"] == TicketStatus.AWAITING_APPROVAL.value and view["status"] not in ("closed", "cancelled"),
                 approver_block=alerts.approver_block(db, user, building.id),
                 emergency=state, em_vendors=alerts.vendor_names(db, {d["vendor_id"] for d in state["dispatches"]}) if state else {},
@@ -688,9 +731,24 @@ def ticket_detail(request: Request, ticket_id: int, building: Building = Depends
                 is_final=ticket.status in tickets.FINAL)
 
 
+@router.get("/tickets/{ticket_id}", response_class=HTMLResponse)
+def ticket_detail(request: Request, ticket_id: int, building: Building = Depends(building_of),
+                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
+    return ticket_order(request, ticket_id, building, user, db)
+
+
+def refused_on_ticket(request: Request, ticket_id: int, building: Building, user: CurrentUser, db: Session, action: str,
+                      exc: Exception, form: dict) -> HTMLResponse:
+    """A ticket action the rules refused: nothing was written; the order comes back with the reason."""
+    db.rollback()
+    return ticket_order(request, ticket_id, building, user, db,
+                        failed={"action": action, "error": explain(exc), "form": form})
+
+
 @router.post("/tickets/{ticket_id}/approve")
-def approve_quote(building_id: int, ticket_id: int, quote_id: int = Form(...), note: str = Form(""),
-                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def approve_quote(request: Request, building_id: int, ticket_id: int, quote_id: int = Form(...), note: str = Form(""),
+                  building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> Response:
     """Acceptance criterion 8: approving a quote from the screen (approvals.approve updates
     the ticket and the quote, sends the work order and writes audit_log)."""
     target = url(building_id, f"/tickets/{ticket_id}")
@@ -704,14 +762,15 @@ def approve_quote(building_id: int, ticket_id: int, quote_id: int = Form(...), n
     try:
         approvals.approve(db, ticket.id, user.person_id, quote_id=quote.id, note=note.strip())
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return refused_on_ticket(request, ticket_id, building, user, db, "approve", exc,
+                                 {"quote_id": str(quote.id), "note": note[:300]})
     db.commit()
     return redirect(target, ok="ההצעה אושרה, והזמנת העבודה נשלחה לבעל המקצוע.")
 
 
 @router.post("/tickets/{ticket_id}/reject")
-def reject_quotes(building_id: int, ticket_id: int, note: str = Form(""), user: CurrentUser = Depends(get_current_user),
+def reject_quotes(request: Request, building_id: int, ticket_id: int, note: str = Form(""),
+                  building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                   db: Session = Depends(get_db)) -> Response:
     target = url(building_id, f"/tickets/{ticket_id}")
     ticket = ticket_of(db, ticket_id, building_id)
@@ -721,39 +780,39 @@ def reject_quotes(building_id: int, ticket_id: int, note: str = Form(""), user: 
     try:
         approvals.reject(db, ticket.id, user.person_id, note.strip())
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return refused_on_ticket(request, ticket_id, building, user, db, "reject", exc, {"note": note[:2000]})
     db.commit()
     return redirect(target, ok="הבקשה נדחתה. הקריאה הועברה למנהל החברה להמשך טיפול.")
 
 
 @router.post("/tickets/{ticket_id}/cancel")
-def cancel_ticket(building_id: int, ticket_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
+def cancel_ticket(request: Request, building_id: int, ticket_id: int, reason: str = Form(""),
+                  building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                   db: Session = Depends(get_db)) -> Response:
     target = url(building_id, f"/tickets/{ticket_id}")
     ticket = ticket_of(db, ticket_id, building_id)
-    if not reason.strip():
-        return redirect(target, err="כדי לבטל קריאה צריך לכתוב סיבה.")
     try:
+        if not reason.strip():
+            raise ValueError("כדי לבטל קריאה צריך לכתוב סיבה.")
         dispatch_jobs.cancel_ticket(db, ticket.id, user.person_id, reason.strip()[:500])
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return refused_on_ticket(request, ticket_id, building, user, db, "cancel", exc, {"reason": reason[:500]})
     db.commit()
     return redirect(target, ok="הקריאה בוטלה, ומי שנוגע בדבר קיבל הודעה.")
 
 
 @router.post("/tickets/{ticket_id}/verify")
-def verify_ticket(building_id: int, ticket_id: int, user: CurrentUser = Depends(get_current_user),
-                  db: Session = Depends(get_db)) -> Response:
+def verify_ticket(request: Request, building_id: int, ticket_id: int, building: Building = Depends(building_of),
+                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
     """A committee member confirms that the work was done (instead of waiting for the reporter)."""
     target = url(building_id, f"/tickets/{ticket_id}")
     ticket = ticket_of(db, ticket_id, building_id)
     try:
+        if tickets.stage(db, ticket) != TicketStatus.DONE_BY_VENDOR:      # completion.verify would quietly do nothing
+            raise ValueError("הקריאה לא ממתינה עכשיו לאישור שהתקלה טופלה.")
         completion.verify(db, ticket, how="committee", actor=user.actor)
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return refused_on_ticket(request, ticket_id, building, user, db, "verify", exc, {})
     db.commit()
     return redirect(target, ok="נרשם שהתקלה טופלה.")
 

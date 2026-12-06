@@ -54,7 +54,17 @@ EVENT_HE = {
     "report_added": "דיווח נוסף על אותה תקלה", "urgency_raised": "הדחיפות הועלתה", "photo_added": "נוספה תמונה",
     "note_added": "נוספה הערה", "detail_added": "נוסף פרט", "emergency_step": "צעד בשיגור חירום",
     "emergency_accepted": "כונן אישר הגעה", "incident_report": "הופק דוח אירוע",
+    "new": "הקריאה חזרה למצב חדשה", "emergency_started": "התחיל שיגור חירום", "emergency_declined": "כונן מסר שאינו יכול להגיע",
+    "eta": "בעל המקצוע מסר זמן הגעה", "voice_error": "שיחת החירום לכונן נכשלה", "notice_pending": "הודעה למדווחים ממתינה למשלוח",
 }
+EVENT_UNKNOWN_HE = "עדכון בקריאה"
+
+
+def event_label(value) -> str:
+    """The Hebrew name of a ticket event for the ticket's log. An event type that has no name yet (a
+    new one, or an old row) is shown as a plain 'update', never as its internal identifier."""
+    key = getattr(value, "value", value)
+    return EVENT_HE.get(key) or EVENT_UNKNOWN_HE
 DEBT_STAGE_HE = claim_file.STAGE_HE
 DEBT_NEXT_HE = {
     "reminder1": "תזכורת שנייה (יום 20), אוטומטית", "reminder2": "הודעת פיגור רשמית (יום 30), אוטומטית",
@@ -145,7 +155,7 @@ env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=select_
 env.filters.update({
     "ils": ils, "count_he": count_he, "d": fmt_date, "dt": fmt_datetime, "period": fmt_period, "phone": fmt_phone,
     "category": _label(CATEGORY_HE), "urgency": _label(URGENCY_HE), "ticket_status": _label(TICKET_STATUS_HE),
-    "event": _label(EVENT_HE), "debt_stage": _label(DEBT_STAGE_HE), "debt_next": _label(DEBT_NEXT_HE),
+    "event": event_label, "debt_stage": _label(DEBT_STAGE_HE), "debt_next": _label(DEBT_NEXT_HE),
     "plan_status": _label(PLAN_STATUS_HE), "expense_status": _label(EXPENSE_STATUS_HE),
     "charge_status": _label(CHARGE_STATUS_HE), "charge_type": _label(CHARGE_TYPE_HE), "method": _label(METHOD_HE),
     "batch_status": _label(BATCH_STATUS_HE), "bank_match": _label(BANK_MATCH_HE), "report_status": _label(REPORT_STATUS_HE),
