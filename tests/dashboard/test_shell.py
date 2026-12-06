@@ -12,10 +12,24 @@ BUTTON = re.compile(r'<a class="nd-fb" href="([^"]+)"[^>]*?( aria-current="page"
                     r'<span class="nd-fb-name">([^<]+)</span>')
 
 
-def buttons(html: str) -> list[tuple[str, bool, str, str]]:
+def nav_of(html: str) -> str:
     nav = re.search(r'<nav class="nd-floors" aria-label="תפריט ראשי" hx-boost="true">(.*?)</nav>', html, re.S)
     assert nav, "the button panel is missing"
-    return [(href, bool(current), mark, name) for href, current, mark, name in BUTTON.findall(nav.group(1))]
+    return nav.group(1)
+
+
+def buttons(html: str) -> list[tuple[str, bool, str, str]]:
+    """The whole panel: every destination (the side panel on wide screens, the sheet on phones)."""
+    panel = re.search(r'<div class="nd-all" id="nd-all">(.*?)</div>', nav_of(html), re.S)
+    assert panel, "the full panel is missing"
+    return [(href, bool(current), mark, name) for href, current, mark, name in BUTTON.findall(panel.group(1))]
+
+
+def bar(html: str) -> list[tuple[str, bool, str, str]]:
+    """The phone bar: the main floors only."""
+    quick = re.search(r'<ul class="nd-quick">(.*?)</ul>', nav_of(html), re.S)
+    assert quick, "the phone bar is missing"
+    return [(href, bool(current), mark, name) for href, current, mark, name in BUTTON.findall(quick.group(1)) if not href.startswith("#")]
 
 
 def test_the_frame_keeps_the_skip_link_the_landmarks_and_the_sign_out_form(client, demo):
@@ -38,13 +52,52 @@ def test_the_frame_keeps_the_skip_link_the_landmarks_and_the_sign_out_form(clien
 def test_the_theme_script_is_external_and_runs_before_the_first_paint(client, demo):
     page = client.get(login(client, CHAIR_PHONE), headers=HTML).text
     head = page[:page.index("</head>")]
-    assert '<script src="/static/nd/shell.js"></script>' in head, "the shell script must block, so the theme is set before paint"
+    scripts = re.findall(r"<script[^>]*>", head)
+    assert scripts[0] == '<script src="/static/nd/theme.js">', "the theme script comes first and blocks, so the theme is set before paint"
+    assert all(" defer>" in tag for tag in scripts[1:]), "nothing else may hold the first paint back"
+    assert '<script src="/static/nd/shell.js" defer>' in head
     assert "<script>" not in page and "style=" not in page and not re.search(r"\son[a-z]+=", page)
+    theme = (REPO / "app" / "static" / "nd" / "theme.js").read_text(encoding="utf-8")
+    assert 'setAttribute("data-theme"' in theme and "localStorage" in theme and "prefers-reduced-motion" in theme
+    assert len(theme.encode()) < 2500, "the blocking script must stay tiny"
     script = (REPO / "app" / "static" / "nd" / "shell.js").read_text(encoding="utf-8")
     assert 'setAttribute("data-theme"' in script and "localStorage" in script and "prefers-reduced-motion" in script
-    assert "preventDefault" not in script, "the doors never hold a navigation or a form back"
+    # the doors never hold a navigation or a form back: the only clicks the script takes for itself
+    # are the key that opens the sheet of floors and the link that closes it
+    held = [line.strip() for line in script.splitlines() if "preventDefault" in line]
+    assert len(held) == 3 and all("sheet(" in line or "closer" in line for line in held), held
     assert "submit" not in script.replace("form submission", ""), "the doors have nothing to do with forms"
-    assert client.get("/static/nd/shell.js").status_code == 200 and client.get("/static/nd/shell.css").status_code == 200
+    for name in ("theme.js", "shell.js", "shell.css"):
+        assert client.get(f"/static/nd/{name}").status_code == 200
+
+
+def test_sign_in_and_error_pages_honour_the_day_night_choice(client, demo):
+    """They carry no frame, so they load the tiny theme script themselves (external: the CSP allows no inline script)."""
+    for page in (client.get("/login", headers=HTML), client.get("/dashboard/999/none", headers=HTML)):
+        head = page.text[:page.text.index("</head>")]
+        assert '<script src="/static/nd/theme.js"></script>' in head and "<script>" not in page.text
+
+
+def test_the_doors_are_short_and_never_wait_for_show():
+    """Closing runs while the request is on its way and opening runs over the page that is already
+    there: together well under 400ms, and a slow server adds nothing."""
+    script = (REPO / "app" / "static" / "nd" / "shell.js").read_text(encoding="utf-8")
+    close, open_ = int(re.search(r"var CLOSE_MS = (\d+);", script).group(1)), int(re.search(r"var OPEN_MS = (\d+);", script).group(1))
+    assert close + open_ <= 400 and "HOLD_MS" not in script
+    css = (REPO / "app" / "static" / "nd" / "shell.css").read_text(encoding="utf-8")
+    assert f"nd-shut-l .{close // 10}s" in css and f"nd-shut-l .{open_ // 100}s" in css, "the stylesheet and the script must agree"
+
+
+def test_static_files_are_compressed_and_cached_and_pages_are_not(client, demo):
+    css = client.get("/static/nd/shell.css", headers={"Accept-Encoding": "gzip"})
+    assert css.headers["content-encoding"] == "gzip" and css.headers["cache-control"] == "public, max-age=300" and css.headers.get("etag")
+    font = client.get("/static/nd/fonts/rubik-hebrew-500-normal.woff2", headers={"Accept-Encoding": "gzip"})
+    assert "content-encoding" not in font.headers and font.headers["cache-control"] == "public, max-age=2592000"
+    page = client.get(login(client, CHAIR_PHONE), headers={**HTML, "Accept-Encoding": "gzip"})
+    assert "content-encoding" not in page.headers and page.headers["cache-control"] == "private, no-store"
+    # one Heebo only: the variable font of app.css, not a second set of static weights
+    fonts = (REPO / "app" / "static" / "nd" / "fonts.css").read_text(encoding="utf-8")
+    assert '"Heebo"' not in fonts and not list((REPO / "app" / "static" / "nd" / "fonts").glob("heebo-*"))
 
 
 def test_committee_panel_has_every_destination_of_the_old_menu_and_lights_the_current_one(client, demo):
@@ -66,6 +119,42 @@ def test_committee_panel_has_every_destination_of_the_old_menu_and_lights_the_cu
     # a page below a destination keeps that destination lit; the overview is lit only on the overview itself
     unit = re.search(rf'href="({base}/units/\d+)"', client.get(base + "/units", headers=HTML).text).group(1)
     assert [n for _, current, _, n in buttons(client.get(unit, headers=HTML).text) if current] == ["דירות וכרטסת"]
+
+
+def test_phone_bar_has_the_main_floors_and_a_key_to_all_the_others(client, demo):
+    base = login(client, CHAIR_PHONE)
+    page = client.get(base + "/units", headers=HTML).text
+    quick = bar(page)
+    assert [(href, name) for href, _, _, name in quick] == [
+        (base, "מבט על"), (base + "/units", "דירות"), (base + "/debtors", "חייבים"), (base + "/tickets", "קריאות"), (base + "/bank", "בנק")]
+    assert [name for _, current, _, name in quick if current] == ["דירות"]
+    # the bar repeats marks of the full panel, so a floor has one number everywhere
+    marks = {href: mark for href, _, mark, _ in buttons(page)}
+    assert all(marks[href] == mark for href, _, mark, _ in quick)
+    key = re.search(r'<li class="nd-more"><a class="nd-fb( nd-here)?" href="#nd-all" role="button" aria-expanded="false" aria-controls="nd-all"', page)
+    assert key and not key.group(1), "the key opens the sheet (and, with no script, jumps to it); it is lit only when the page is one of the other floors"
+    assert 'href="#main" data-nd-close' in page
+    other = client.get(base + "/reports", headers=HTML).text
+    assert not [1 for _, current, _, _ in bar(other) if current] and '<a class="nd-fb nd-here" href="#nd-all"' in other
+    # an owner has one destination: no key, nothing hidden behind it
+    client.cookies.clear()
+    login(client, OWNER_PHONE)
+    assert "data-nd-more" not in client.get("/owner", headers=HTML).text
+
+
+def test_every_scene_fills_the_frame_and_the_frame_speaks_above_it(client, demo):
+    """One rule for all pages: <main> has no width limit or padding of its own, the notices of the
+    frame sit in their own strip, and the scene root is the last child of <main>."""
+    css = (REPO / "app" / "static" / "nd" / "shell.css").read_text(encoding="utf-8")
+    main = re.search(r"\.nd-shell \.nd-main \{([^}]*)\}", css).group(1)
+    assert "max-width: none" in main and "padding: 0" in main
+    for name in ("--nd-gutter", "--nd-top", "--nd-foot", "--nd-inset-start", "--nd-inset-bottom"):
+        assert name in css
+    base = login(client, CHAIR_PHONE)
+    page = client.get(base + "/units", headers=HTML).text
+    inside = page[page.index('<main id="main"'):page.index("</main>")]
+    assert re.search(r'<main id="main" class="nd-main">\s*<div class="nd-notes">\s*<div class="notice warn" role="status"><strong>תזכורת: דף בנק', inside)
+    assert re.search(r'</div>\s*</div>\s*<(div|section|article) class="nd-units', inside), "the scene follows the strip directly"
 
 
 def test_admin_panel_shows_the_waiting_counts_and_the_way_back_from_a_building(client, demo):
