@@ -204,9 +204,8 @@ def waiting_for_committee(db: Session, user: CurrentUser, building_id: int) -> d
 # =============================================================================================
 # Overview
 # =============================================================================================
-@router.get("", response_class=HTMLResponse)
-def overview(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
-             db: Session = Depends(get_db)) -> HTMLResponse:
+def home_context(db: Session, user: CurrentUser, building: Building) -> dict:
+    """Everything the home screen shows: the figures of the building and the board built from them."""
     period = period_of(local_today())
     reconciliation = ledger.reconcile(db, building.id)
     collection = ledger.collection_status(db, building.id, period)
@@ -221,20 +220,50 @@ def overview(request: Request, building: Building = Depends(building_of), user: 
     unmatched = len(bank_import.unmatched_queue(db, building.id))
     committee = list(db.scalars(select(CommitteeMember).where(CommitteeMember.building_id == building.id)
                                 .order_by(CommitteeMember.id)))
+    statement = alerts.statement_status(db, building.id)
     home = home_board.build(db, building, url(building.id), reconciliation=reconciliation, collection=collection,
-                            tickets=tickets_overview, waiting=waiting, statement=alerts.statement_status(db, building.id),
+                            tickets=tickets_overview, waiting=waiting, statement=statement,
                             blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee)
-    response = page(request, "committee/overview.html", user, building, db, title="מבט על",
-                    period=period, reconciliation=reconciliation, collection=collection, previous=previous,
-                    tickets=tickets_overview, waiting=waiting,
-                    approver_block=alerts.approver_block(db, user, building.id),
-                    blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee, home=home)
+    return dict(title="מבט על", period=period, reconciliation=reconciliation, collection=collection, previous=previous,
+                tickets=tickets_overview, waiting=waiting, approver_block=alerts.approver_block(db, user, building.id),
+                blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee, home=home)
+
+
+@router.get("", response_class=HTMLResponse)
+def overview(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+             db: Session = Depends(get_db)) -> HTMLResponse:
+    response = page(request, "committee/overview.html", user, building, db, **home_context(db, user, building))
     if request.headers.get(home_board.REFRESH_HEADER):
-        # The home screen re-reads itself once a minute and shows no flash message, so it must not
-        # use up a message that waits for the page the person is about to see (maybe in another tab).
+        # A re-read of the page by a script shows no flash message, so it must not use up a message
+        # that waits for the page the person is about to see (maybe in another tab).
         response.raw_headers = [(name, value) for name, value in response.raw_headers
                                 if not (name == b"set-cookie" and value.startswith(web.FLASH_COOKIE.encode() + b"="))]
     return response
+
+
+_BOARD_ONLY = web.env.from_string("{% block content %}{% endblock %}")     # the home screen without the frame around it
+
+
+@router.get("/board", response_class=HTMLResponse)
+def home_board_fragment(request: Request, building: Building = Depends(building_of),
+                        user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """What the home screen asks for once a minute: the board, the keys and their cards, without the
+    frame, the 3D model or a flash message. It is kept per building for a short while
+    (home_board.cached), so a tab that only waits costs one cheap statement and, when nothing
+    changed, an empty 304 answer."""
+    variant = alerts.approver_block(db, user, building.id) or ""           # the one thing on the board that depends on the person
+
+    def make() -> str:
+        return web.env.get_template("committee/overview.html").render(
+            request=request, user=user, building=building, base=url(building.id), section="committee", layout=_BOARD_ONLY,
+            fragment=True, flash=None, csrf_field=web.CSRF_FIELD, csrf_token="", path=url(building.id),
+            statement=alerts.statement_status(db, building.id), **home_context(db, user, building))
+
+    html, etag, _ = home_board.cached(db, building.id, variant, make)
+    headers = {"ETag": etag, "Cache-Control": "private, no-store"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return HTMLResponse(html, headers=headers)
 
 
 _FLOOR_IN_TEXT = re.compile(r"קומה\s*(\d{1,2})")

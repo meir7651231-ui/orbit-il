@@ -2,9 +2,10 @@
 //
 // The server renders every board row and every key as plain links and text. This script turns
 // the row texts into split-flap cells, cuts a key for every tag, lets a key be taken off its
-// hook (its card slides out under the cabinet), and re-reads the page once a minute: whatever
-// really changed in the building flips on the board and swings on its hook. No time and no
-// event is simulated here.
+// hook (its card slides out under the cabinet), and re-reads the board once a minute (a light
+// address that answers "nothing changed" most of the time): whatever really changed in the
+// building flips on the board and swings on its hook. No time and no event is simulated here,
+// and nothing makes a sound.
 (function () {
   "use strict";
 
@@ -25,7 +26,7 @@
 
   // ---------------------------------------------------------------- flaps
   // Every cell is a drum of characters that only turns forward, like the real thing.
-  var DRUM = " אבגדהוזחטיכךלמםנןסעפףצץקרשת0123456789:.,₪־/%";
+  var DRUM = " אבגדהוזחטיכךלמםנןסעפףצץקרשת0123456789:.,₪־/%×";
   var MAX_STEPS = 9;
   var CELL = '<i class="h u"><b> </b></i><i class="h l"><b> </b></i><i class="fp"><i class="h u ff"><b> </b></i><i class="h l fb"><b> </b></i></i>';
 
@@ -211,7 +212,7 @@
   function reveal(k) {
     var go = k.card.querySelector(".from a") || k.card.querySelector(".go");
     if (go) go.focus({ preventScroll: true });
-    var narrow = S.root.clientWidth <= NARROW, box = k.card.getBoundingClientRect();
+    var narrow = isNarrow(), box = k.card.getBoundingClientRect();
     if (narrow || box.bottom > window.innerHeight || box.top < 0) {
       k.card.scrollIntoView({ behavior: reduced.matches ? "auto" : "smooth", block: narrow ? "center" : "nearest" });
     }
@@ -236,9 +237,14 @@
     return [[row.querySelector(".g.t"), 5, true, "t"], [row.querySelector(".g.x"), 17, false, "x"], [row.querySelector(".g.s"), 8, false, "s"]];
   }
   function buildRow(row) { widths(row).forEach(function (w) { if (w[0]) cells(w[0], w[1]); }); }
-  // a phone shows fewer cells, so it gets the text that was cut for it
+  // the column of the scene, not the window, decides what is narrow (the frame takes its share)
+  function isNarrow() { return !!S && (S.col || S.root).clientWidth <= NARROW; }
+  // a phone shows fewer cells, so it gets the text and the status word that were cut for it
   function rowText(row, name) {
-    if (name === "x" && row.dataset.xs != null && S && S.root.clientWidth <= NARROW) return row.dataset.xs;
+    if (isNarrow()) {
+      if (name === "x" && row.dataset.xs != null) return row.dataset.xs;
+      if (name === "s" && row.dataset.ss != null) return row.dataset.ss;
+    }
     return row.dataset[name] || "";
   }
   function showRow(row) { widths(row).forEach(function (w) { if (w[0]) setGroup(w[0], rowText(row, w[3]), w[2]); }); }
@@ -265,30 +271,37 @@
   }
 
   // ---------------------------------------------------------------- real changes
-  // The page itself is the data source: read it again and move only what is different.
-  // One request at a time, none while the tab is hidden. A redirect (the sign-in page) or a refusal
-  // ends the re-reading; any other failure doubles the wait, up to REFRESH_MAX_MS.
+  // The server's own markup is the data source: read the board again (data-board: this screen
+  // without the frame, kept by the server for a short while) and move only what is different.
+  // The answer carries an ETag; when the board is the one already shown the server answers 304
+  // with no body and nothing is parsed. One request at a time, none while the tab is hidden. A
+  // redirect (the sign-in page) or a refusal ends the re-reading; any other failure doubles the
+  // wait, up to REFRESH_MAX_MS.
   function refresh(force) {
     var screen = S;
     if (!screen || screen.loading || screen.stopped || document.visibilityState === "hidden") return;
     if (!force && Date.now() < (screen.notBefore || 0)) return;
     screen.loading = true;
-    fetch(screen.root.dataset.self, { credentials: "same-origin", cache: "no-store", headers: { Accept: "text/html", "X-ND-Refresh": "1" } })
+    var headers = { Accept: "text/html", "X-ND-Refresh": "1" }, same = false, tag = null;
+    if (screen.etag) headers["If-None-Match"] = screen.etag;
+    fetch(screen.root.dataset.board || screen.root.dataset.self, { credentials: "same-origin", cache: "no-store", headers: headers })
       .then(function (res) {
         if (res.redirected || res.status === 401 || res.status === 403) { screen.stopped = true; return null; }
+        if (res.status === 304) { same = true; return null; }
         if (!res.ok) throw new Error("status " + res.status);
+        tag = res.headers.get("ETag");
         return res.text();
       })
       .then(function (html) {
         screen.loading = false;
         if (screen !== S) return;
-        var fresh = html && new DOMParser().parseFromString(html, "text/html").querySelector(".nd-home[data-nd-home]");
-        if (!fresh) { if (!screen.stopped) failed(screen); else stale(screen); return; }
+        var fresh = !same && html && new DOMParser().parseFromString(html, "text/html").querySelector(".nd-home[data-nd-home]");
+        if (!same && !fresh) { if (!screen.stopped) failed(screen); else stale(screen); return; }
         screen.fails = 0;
         screen.notBefore = 0;
         screen.last = Date.now();
         screen.lastText = clockText(screen.root.dataset.tz);
-        apply(fresh);
+        if (fresh) { apply(fresh); screen.etag = tag; }
       })
       .catch(function () { screen.loading = false; if (screen === S) failed(screen); });
   }
@@ -347,7 +360,7 @@
         showRow(madeRow);
         continue;
       }
-      copyAttrs(next, row, ["href", "class", "data-key", "data-t", "data-x", "data-xs", "data-s", "data-label"]);
+      copyAttrs(next, row, ["href", "class", "data-key", "data-t", "data-x", "data-xs", "data-s", "data-ss", "data-n", "data-label"]);
       copyAttrs(want[i], li, ["aria-hidden"]);
       var say = row.querySelector(".sr-only"), sayNext = next.querySelector(".sr-only");
       if (say && sayNext && say.innerHTML !== sayNext.innerHTML) say.innerHTML = sayNext.innerHTML;
@@ -464,7 +477,7 @@
     if (S && S.root === root && root.isConnected) return;
     stop();
     if (!root) return;
-    var screen = S = { root: root, keys: {}, out: null, hooks: root.querySelector(".hooks"), hand: root.querySelector("[data-hand]"), last: Date.now() };
+    var screen = S = { root: root, keys: {}, out: null, col: root.querySelector(".col"), hooks: root.querySelector(".hooks"), hand: root.querySelector("[data-hand]"), last: Date.now() };
 
     undress(root);       // a page restored from the browser history may arrive already dressed
     root.classList.add("js");

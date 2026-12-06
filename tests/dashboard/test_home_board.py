@@ -53,7 +53,7 @@ def test_rows_are_the_buildings_real_open_items(db, demo):
     for letter in waiting["letters"]:
         row = by_text[f"מכתב לדירה {letter['unit'].number}"]
         assert row["colour"] == "r" and row["state"] == "לחתימה" and row["key"] == "debt"
-    assert sum(1 for row in home["all_rows"] if row["key"] == "expenses") == len(waiting["expenses"]) >= 1
+    assert sum(row["count"] for row in home["all_rows"] if row["key"] == "expenses") == len(waiting["expenses"]) >= 1
     assert any(row["key"] == "reports" and row["state"] == "חסום" for row in home["all_rows"])
     # every open ticket is on the board exactly once
     open_ids = {t["ticket_id"] for t in sla.overview(db, demo.id)["tickets"]}
@@ -358,3 +358,65 @@ def test_the_page_names_the_approved_expenses_and_keeps_one_readable_text_per_ro
     assert rows
     for row in rows:                                               # the flap groups are hidden from a screen reader, one sentence is not
         assert row.count('aria-hidden="true"') == 3 and row.count('class="sr-only"') == 1
+
+
+def test_identical_rows_become_one_row_with_a_count(db, demo):
+    expenses = [m.Expense(id=900 + n, building_id=demo.id, category=category, amount_agorot=10_000 * (n + 1), status=m.ExpenseStatus.PENDING_APPROVAL)
+                for n, category in enumerate(("ניקיון", "גינון", "ביטוח"))]
+    home = board(db, demo, waiting=dict(QUIET, expenses=expenses, count=3), blocked_reports=[], ladder_errors=[])
+    rows = [row for row in home["all_rows"] if row["key"] == "expenses"]
+    assert len(rows) == 1                                           # three expenses that wait for approval: one row
+    row = rows[0]
+    assert row["count"] == 3 and row["text"] == "הוצאות ×3" and row["short"] == "הוצאות ×3"
+    assert row["state"] == "לאישור" and row["colour"] == "r" and row["href"].endswith("/expenses")
+    assert row["label"].startswith("3 הוצאות מחכות לאישור: ") and all(f"הוצאה {e.id}" in row["label"] for e in expenses)
+    assert len(row["text"]) <= home_board.TEXT_W and len(row["short"]) <= home_board.TEXT_W_PHONE
+    # one expense alone keeps its own words, and rows that lead to different pages are never merged
+    home = board(db, demo, waiting=dict(QUIET, expenses=expenses[:1], count=1), blocked_reports=[], ladder_errors=[],
+                 tickets={"open": 2, "overdue": 0, "tickets": [ticket_row(701), ticket_row(702)]})
+    assert next(r for r in home["all_rows"] if r["key"] == "expenses")["text"] == "הוצאה ניקיון"
+    assert len([r for r in home["all_rows"] if r["key"] == "calls"]) == 2
+    assert all(r["count"] == 1 for r in home["all_rows"])
+    # the count always fits the board, also with a long word and a large number, on a phone too
+    many = [m.PaymentBatch(id=n, building_id=demo.id, total_agorot=1000) for n in range(1, 13)]
+    row = next(r for r in board(db, demo, waiting=dict(QUIET, batches=many, count=12))["all_rows"] if r["state"] == "לביצוע")
+    assert row["count"] == 12 and row["text"].endswith(" ×12") and row["short"] == "רשימות ×12"
+    assert len(row["text"]) <= home_board.TEXT_W and "ועוד 9" in row["label"]
+
+
+def test_a_blocked_debt_ladder_step_is_a_red_row_that_leads_to_the_debtors(db, demo):
+    errors = alerts.ladder_errors(db, building_id=demo.id)
+    assert errors, "the seed has a blocked debt-ladder step"
+    home = board(db, demo)
+    rows = [row for row in home["all_rows"] if row["state"] == "נחסם"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["colour"] == "r" and row["key"] == "debt" and row["href"] == f"/dashboard/{demo.id}/debtors"
+    assert row["text"] == "טיפול בחייבים" and row["count"] == len(errors)
+    assert "שלב בטיפול בחייבים לא בוצע" in row["label"] and errors[0]["hint"].rstrip(".") in row["label"]
+    if errors[0]["unit"]:
+        assert f"דירה {errors[0]['unit'].number}" in row["label"]
+    # two blocked steps: one row with a count; none: no row, and the key is not red because of it
+    two = board(db, demo, ladder_errors=errors[:1] * 2)
+    row = next(r for r in two["all_rows"] if r["state"] == "נחסם")
+    assert row["count"] == 2 and row["text"] == "טיפול בחייבים ×2" and row["short"] == "חייבים ×2"
+    assert not any(r["state"] == "נחסם" for r in board(db, demo, ladder_errors=[])["all_rows"])
+
+
+def test_a_phone_gets_a_status_word_that_fits_its_narrow_column(db, demo):
+    rows = [ticket_row(800 + n, status=status.value) for n, status in enumerate(m.TicketStatus)]
+    home = board(db, demo, tickets={"open": len(rows), "overdue": 0, "tickets": rows})
+    for row in home["all_rows"]:
+        assert row["state_short"] and len(row["state_short"]) <= home_board.STATE_W_PHONE, row
+        assert row["state_short"] in row["state"]                  # the same word, or its last word: never another status
+    page_row = next(r for r in home["all_rows"] if r["state"] == "אצל מנהל")
+    assert page_row["state_short"] == "מנהל"
+
+
+def test_the_page_has_one_header_and_the_rows_carry_what_a_phone_shows(client, db, demo):
+    login(client, CHAIR)
+    page = client.get(f"/dashboard/{demo.id}", headers=HTML).text
+    assert page.count("<header") == 1                              # the frame's; the scene's heading is not a second one
+    assert f'data-board="/dashboard/{demo.id}/board"' in page
+    for row in board(db, demo)["rows"]:
+        assert f'data-xs="{row["short"]}" data-s="{row["state"]}" data-ss="{row["state_short"]}" data-n="{row["count"]}"' in page
