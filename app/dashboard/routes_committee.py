@@ -53,7 +53,7 @@ from app.core.models import (
     Vendor,
 )
 from app.core.timeutil import local_today, period_of, to_local
-from app.dashboard import alerts, reports, web
+from app.dashboard import alerts, home_board, reports, web
 from app.dashboard.web import redirect, render
 from app.dispatch import approvals, completion, emergency, quotes, sla, tickets, vendor_quality
 from app.dispatch import jobs as dispatch_jobs
@@ -211,15 +211,21 @@ def overview(request: Request, building: Building = Depends(building_of), user: 
     if collection.charged_agorot == 0 and previous.charged_agorot > 0:
         # the month has no charges yet (a building that was just loaded): show the last charged month
         collection, previous = previous, ledger.collection_status(db, building.id, common.shift_period(period, -2))
+    tickets_overview = sla.overview(db, building.id)
+    waiting = waiting_for_committee(db, user, building.id)
+    blocked = alerts.blocked_reports(db, building.id)
+    ladder = alerts.ladder_errors(db, building_id=building.id)
+    unmatched = len(bank_import.unmatched_queue(db, building.id))
+    committee = list(db.scalars(select(CommitteeMember).where(CommitteeMember.building_id == building.id)
+                                .order_by(CommitteeMember.id)))
+    home = home_board.build(db, building, url(building.id), reconciliation=reconciliation, collection=collection,
+                            tickets=tickets_overview, waiting=waiting, statement=alerts.statement_status(db, building.id),
+                            blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee)
     return page(request, "committee/overview.html", user, building, db, title="מבט על",
                 period=period, reconciliation=reconciliation, collection=collection, previous=previous,
-                tickets=sla.overview(db, building.id), waiting=waiting_for_committee(db, user, building.id),
+                tickets=tickets_overview, waiting=waiting,
                 approver_block=alerts.approver_block(db, user, building.id),
-                blocked_reports=alerts.blocked_reports(db, building.id),
-                ladder_errors=alerts.ladder_errors(db, building_id=building.id),
-                unmatched=len(bank_import.unmatched_queue(db, building.id)),
-                committee=list(db.scalars(select(CommitteeMember).where(CommitteeMember.building_id == building.id)
-                                          .order_by(CommitteeMember.id))))
+                blocked_reports=blocked, ladder_errors=ladder, unmatched=unmatched, committee=committee, home=home)
 
 
 _FLOOR_IN_TEXT = re.compile(r"קומה\s*(\d{1,2})")
