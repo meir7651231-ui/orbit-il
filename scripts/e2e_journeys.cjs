@@ -138,10 +138,15 @@ async function download(page, link) {
   });
 
   await step("home: take a key and arrive at its page", async () => {
-    const key = page.locator(`.nd-home a[href="${B}/tickets"]`).first();
-    expect(await key.count(), "no key to the tickets page on the home page");
+    // a key is taken off its hook (its card comes up with what waits there), then the card's button enters
+    const key = page.locator(`.nd-home a.bunch[href="${B}/tickets"]`).first();
+    if (!expect(await key.count(), "no key to the tickets page in the cabinet")) return;
     await key.scrollIntoViewIfNeeded();
-    await Promise.all([page.waitForURL(/\/tickets$/), key.click()]);
+    await key.click();
+    const enter = page.locator(`.nd-home .crd a.go[href="${B}/tickets"]:visible`).first();
+    await enter.waitFor({ state: "visible", timeout: 5000 });
+    await page.screenshot({ path: path.join(OUT, `${SIZE}-01b-key-card.png`) });
+    await Promise.all([page.waitForURL(/\/tickets$/), enter.click()]);
     await settled(page, "key-to-tickets");
     expect((await page.textContent("h1")).includes("קריאות"), "the key did not lead to the tickets page");
   });
