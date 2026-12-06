@@ -81,6 +81,8 @@ body.nd-shell {
 .nd-shell .nd-frame { min-height: 100vh; min-height: 100dvh; }
 .nd-shell .nd-main { display: block; max-width: 1040px; margin: 0 auto; padding: 18px 20px 72px; min-width: 0; }
 .nd-shell .nd-frame--panel .nd-main { padding-bottom: calc(var(--nd-ph) + env(safe-area-inset-bottom) + 40px); }
+/* the top of the content takes the keyboard after the panel changed the page; it is not a control */
+.nd-shell .nd-main:focus { outline: 0; }
 
 /* ---- the panel: phone layout first (a steel strip on top, the buttons along the bottom) -- */
 .nd-shell .nd-panel {
@@ -164,6 +166,18 @@ body.nd-shell {
   background: #d2283b; color: #fff; font: 700 .72rem/20px var(--font); text-align: center; direction: ltr; box-shadow: 0 0 0 2px #fff, 0 2px 3px rgba(0, 0, 0, .4); }
 .nd-shell .nd-floors .count.calm { background: #5d626b; }
 @keyframes nd-blink { 50% { opacity: .35; } }
+/* more buttons lie beyond an edge of the strip (the script marks which): a shade and an arrowhead there */
+.nd-shell .nd-floors::before, .nd-shell .nd-floors::after { content: ""; position: absolute; z-index: 1; top: 4px; bottom: env(safe-area-inset-bottom); width: 26px;
+  pointer-events: none; opacity: 0; transition: opacity .2s; background-repeat: no-repeat; }
+.nd-shell .nd-floors::before { left: 0;
+  background-image: linear-gradient(45deg, transparent 50%, var(--nd-etch) 50%), linear-gradient(135deg, var(--nd-etch) 50%, transparent 50%), linear-gradient(90deg, rgba(0, 0, 0, .34), rgba(0, 0, 0, 0));
+  background-size: 6px 6px, 6px 6px, 100% 100%; background-position: 4px calc(50% - 3px), 4px calc(50% + 3px), 0 0; }
+.nd-shell .nd-floors::after { right: 0;
+  background-image: linear-gradient(-45deg, transparent 50%, var(--nd-etch) 50%), linear-gradient(-135deg, var(--nd-etch) 50%, transparent 50%), linear-gradient(-90deg, rgba(0, 0, 0, .34), rgba(0, 0, 0, 0));
+  background-size: 6px 6px, 6px 6px, 100% 100%; background-position: calc(100% - 4px) calc(50% - 3px), calc(100% - 4px) calc(50% + 3px), 0 0; }
+.nd-shell .nd-floors[data-nd-more~="left"]::before, .nd-shell .nd-floors[data-nd-more~="right"]::after { opacity: 1; }
+/* a field that the keyboard reaches must not come to rest under the strip */
+@media (max-width: 760px) { :root:has(.nd-shell .nd-frame--panel) { scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom)); } }
 
 /* ---- the doors ---------------------------------------------------------------------- */
 .nd-shell .nd-doors { position: fixed; z-index: 35; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden; margin: 0; }
@@ -232,6 +246,7 @@ body.nd-shell {
   .nd-shell .nd-disp.nd-moving b u { opacity: 1; animation: nd-blink .4s steps(2) infinite; }
   .nd-shell .nd-disp small { display: block; margin-top: 4px; font: 700 .7rem/1.2 var(--font); color: #d99a2b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  .nd-shell .nd-frame--panel .nd-floors::before, .nd-shell .nd-frame--panel .nd-floors::after { content: none; }
   .nd-shell .nd-frame--panel .nd-floors { position: static; flex: 1 1 auto; min-height: 0; width: 100%; height: auto; padding: 0; background: none; box-shadow: none; display: flex; }
   .nd-shell .nd-frame--panel .nd-floors ul { width: 100%; height: auto; max-height: 100%; margin: auto 0; padding: 8px 0 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 2px; align-content: start;
     overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
@@ -269,7 +284,20 @@ body.nd-shell {
   .nd-shell .nd-fb.nd-call i, .nd-shell .nd-disp.nd-moving b u { animation: none; }
 }
 @media print {
+  /* paper is always day: the night tokens must not print light ink on white */
+  :root .nd-shell, :root[data-theme="dark"] .nd-shell, :root:not([data-theme="light"]) .nd-shell {
+    --bg: #ffffff; --surface: #ffffff; --surface-2: #f3f2ee; --fill: #e2ded4; --fill-2: #d0cbbf;
+    --ink: #1c1f24; --ink-2: #53575e;
+    --line: rgba(0, 0, 0, .17); --line-2: rgba(0, 0, 0, .09); --field-line: rgba(0, 0, 0, .34);
+    --accent: #1d4fbf; --accent-press: #173c92; --accent-ink: #ffffff; --link: #1a47ad;
+    --accent-soft: #e0e7f7; --ring: rgba(29, 79, 191, .28);
+    --good: #1a6b2f; --good-soft: #deefdc; --warn: #744a00; --warn-soft: #f9ebc4;
+    --bad: #b3211a; --bad-soft: #f8e1dc; --info: #17479e; --info-soft: #e0e7f7;
+    --shadow: none;
+    color-scheme: light;
+  }
   .nd-shell .nd-panel, .nd-shell .nd-doors, .nd-shell .skip { display: none !important; }
-  .nd-shell .nd-frame--panel { padding: 0; }
-  body.nd-shell { background: #fff; }
+  .nd-shell .nd-frame, .nd-shell .nd-frame--panel { padding: 0; min-height: 0; }
+  .nd-shell .nd-main, .nd-shell .nd-frame--panel .nd-main { max-width: none; padding: 0; }
+  body.nd-shell { background: #fff; min-height: 0; overflow: visible; }
 }
