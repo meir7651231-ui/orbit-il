@@ -1541,8 +1541,10 @@ def export_download(building_id: int, user: CurrentUser = Depends(get_current_us
                                           .order_by(Receipt.number)).all():
             if key and storage.exists(key):
                 continue
-            lock(db)                              # a short write: this one receipt's file
-            receipts.ensure_pdf(db, db.get(Receipt, receipt_id))
+            pdf = receipts.render_receipt_pdf(db, db.get(Receipt, receipt_id))     # the slow part, by reading only
+            lock(db)                              # a write of a few milliseconds: where this receipt's file is
+            receipt = db.get(Receipt, receipt_id)
+            receipt.file_path = storage.save(receipts.receipt_key(receipt.building_id, receipt.number), pdf)
             db.commit()
         db.rollback()
         built = reports.build_export(db, building_id, record=False)
