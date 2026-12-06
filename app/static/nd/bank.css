@@ -35,7 +35,6 @@
   color-scheme:light;
   --e:cubic-bezier(.2,.9,.25,1); --spring:cubic-bezier(.2,1.25,.3,1);
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --pad-x:20px; --pad-t:26px;
 }
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .nd-bank{
   --bg:#050506; --ink:#f4f4f7; --mut:#9092a3; --hair:rgba(255,255,255,.1); --hair2:rgba(255,255,255,.06);
@@ -92,15 +91,19 @@
   color-scheme:dark;
 }
 
-/* the page: one surface with its own air, whatever the shell puts around it */
-.nd-bank{position:relative;isolation:isolate;clip-path:inset(-300px 0 0 round 28px);container:bk/inline-size;border-radius:28px;padding:var(--pad-t) var(--pad-x) 44px;margin:0 0 20px;
+/* the page: the sky is the whole scene. The root fills the frame's main edge to edge and paints the
+   air itself; nothing here is a card on somebody else's wall. The content sits in a column of its own
+   (.bk-page), padded with the frame's variables so it clears the side panel and the phone bar. */
+.nd-bank{position:relative;isolation:isolate;margin:0;max-width:none;border:0;border-radius:0;box-shadow:none;
+  padding:var(--nd-top,24px) var(--nd-gutter,16px) var(--nd-foot,44px);
   background:var(--bg);color:var(--ink);font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;direction:rtl;text-align:start;
   transition:background-color .6s,color .6s;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.nd-bank .bk-page{container:bk/inline-size;position:relative;max-width:1200px;margin-inline:auto}
 .nd-bank *,.nd-bank *::before,.nd-bank *::after{box-sizing:border-box}
 .nd-bank :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:12px;box-shadow:none}
 .nd-bank [hidden]{display:none!important}
 .nd-bank .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nd-bank .bk-ag{font-size:.62em;font-weight:500;opacity:.62;letter-spacing:0}
+.nd-bank .bk-ag{font-size:max(.62em,12px);font-weight:500;opacity:.62;letter-spacing:0}
 .nd-bank .bk-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .nd-bank button{font:inherit;color:inherit;cursor:pointer}
 .nd-bank p{margin:0}
@@ -109,7 +112,7 @@
 .nd-bank .up{color:var(--up)} .nd-bank .down{color:var(--down)}
 
 /* the air behind everything: it stays in the window while the page scrolls over it */
-.nd-bank .bk-sky{position:sticky;top:0;z-index:-1;height:100vh;border-radius:28px 28px 0 0;margin:calc(-1*var(--pad-t)) calc(-1*var(--pad-x)) -100vh;overflow:hidden;pointer-events:none}
+.nd-bank .bk-sky{position:sticky;top:0;z-index:-1;height:100vh;margin:calc(-1*var(--nd-top,24px)) calc(-1*var(--nd-gutter,16px)) -100vh;overflow:hidden;pointer-events:none}
 .nd-bank .bk-sky i{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--blob-o);animation:bk-drift 16s ease-in-out infinite alternate;transition:opacity .8s}
 .nd-bank .bk-sky i:nth-child(1){width:46vw;height:46vw;background:#cbbcff;top:-14vw;right:-8vw}
 .nd-bank .bk-sky i:nth-child(2){width:42vw;height:42vw;background:#aef1e4;bottom:-16vw;left:-8vw;animation-delay:-6s}
@@ -138,8 +141,8 @@
 .nd-bank .bk-bal{margin:0;text-align:right;font-family:Rubik,Heebo,sans-serif;font-weight:800;font-size:clamp(2.7rem,16cqi,7.2rem);line-height:.95;letter-spacing:-.04em;color:var(--num);white-space:nowrap;font-feature-settings:"tnum"}
 .nd-bank .bk-bal.long{font-size:clamp(2.2rem,12cqi,6rem)} .nd-bank .bk-bal.xlong{font-size:clamp(1.2rem,7.4cqi,4rem)}
 .nd-bank .bk-bal .num{display:inline-block;background:var(--bal-fill);-webkit-background-clip:text;background-clip:text;color:transparent;filter:var(--bal-filter)}
-.nd-bank .bk-bal .bk-bf{font-size:.46em;font-weight:700;letter-spacing:-.02em;opacity:var(--bf-o);margin-inline-start:.04em}
-.nd-bank .bk-bal small{font-size:.3em;font-weight:500;letter-spacing:0;margin-inline-start:.3em;color:var(--mut)}
+.nd-bank .bk-bal .bk-bf{font-size:max(.46em,12px);font-weight:700;letter-spacing:-.02em;opacity:var(--bf-o);margin-inline-start:.04em}
+.nd-bank .bk-bal small{font-size:max(.3em,12px);font-weight:500;letter-spacing:0;margin-inline-start:.3em;color:var(--mut)}
 .nd-bank .bk-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
 .nd-bank .bk-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:999px;font-size:.88rem;line-height:1.5;text-decoration:none;color:var(--ink);background:var(--field);box-shadow:var(--pill-sh);transition:transform .4s var(--spring)}
 .nd-bank a.bk-pill:hover{transform:translateY(-2px);text-decoration:none}
@@ -149,6 +152,12 @@
 .nd-bank .bk-pill.ok::before{animation:bk-pulse 2.6s ease-in-out infinite}
 @keyframes bk-pulse{50%{box-shadow:0 0 0 7px transparent}}
 .nd-bank .bk-say{margin:16px 0 0;max-width:52ch;color:var(--mut);text-wrap:pretty}
+/* what the page leaves out, said in words */
+.nd-bank .bk-note{display:flex;gap:10px;align-items:flex-start;max-width:52ch;margin:14px 0 0;padding:10px 14px;border-radius:16px;background:var(--warn-t);color:var(--ink);font-size:.9rem;line-height:1.45;box-shadow:inset 0 0 0 1px var(--hair);scroll-margin-top:90px}
+.nd-bank .bk-note svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nd-bank .bk-note:target{box-shadow:inset 0 0 0 2px var(--acc)}
+.nd-bank .bk-foot{margin:12px 0 0;color:var(--mut);font-size:.84rem;line-height:1.45;text-wrap:pretty}
+.nd-bank .bk-foot a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 
 /* the cards: moulded plastic, 0.76mm thick, printed, foiled and embossed */
 .nd-bank .bk-stack{position:relative;height:300px;perspective:1100px;justify-self:center;width:min(400px,100%)}
@@ -194,19 +203,20 @@
 .nd-bank .bk-holo svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.4;stroke-linejoin:round;mix-blend-mode:overlay}
 .nd-bank .bk-holo::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 90% at var(--bk-gx) var(--bk-gy),rgba(255,255,255,.7),transparent 60%)}
 /* embossed: raised from behind, lit on the upper edge, shaded below */
-.nd-bank .bk-c-amt{--fs:2.3rem;right:22px;bottom:60px;font-family:Rubik,Heebo,sans-serif;font-weight:800;font-size:min(var(--fs),calc((100cqi - 44px)/(var(--len,1)*1.2)));line-height:1;letter-spacing:-.02em;text-shadow:0 -1px 0 var(--emb-hi),0 1.5px 1px var(--emb-lo),0 5px 8px rgba(0,0,0,.14)}
+.nd-bank .bk-c-amt{--fs:2.3rem;right:22px;bottom:60px;font-family:Rubik,Heebo,sans-serif;font-weight:800;font-size:max(12px,min(var(--fs),calc((100cqi - 44px)/(var(--len,1)*1.2))));line-height:1;letter-spacing:-.02em;text-shadow:0 -1px 0 var(--emb-hi),0 1.5px 1px var(--emb-lo),0 5px 8px rgba(0,0,0,.14)}
 .nd-bank .bk-card[data-k="all"] .bk-c-amt{color:#0a2a26}
-.nd-bank .bk-c-no{right:23px;bottom:35px;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.86rem;line-height:1.5;letter-spacing:.16em;color:rgba(255,255,255,.88);text-shadow:0 -1px 0 var(--emb-hi),0 1.5px 1px var(--emb-lo)}
-.nd-bank .bk-card[data-k="all"] .bk-c-no{color:rgba(232,255,250,.92)}
+/* the account number: written on the pale signature strip, dark on light whatever print is under it */
+.nd-bank .bk-c-no{right:19px;bottom:34px;padding:0 8px 0 9px;border-radius:5px;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.86rem;line-height:1.55;letter-spacing:.14em;color:#101b26;
+  background:repeating-linear-gradient(90deg,rgba(16,27,38,.035) 0 1px,transparent 1px 4px),linear-gradient(#fbfbf6,#e9e9e0);box-shadow:inset 0 1px 1.5px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.45)}
 .nd-bank .bk-c-sub{right:23px;bottom:13px;max-width:calc(100% - 110px);font-size:.78rem;font-weight:500;line-height:1.5;opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* the chart: no box, a line over the glow */
-.nd-bank .bk-chart{position:relative;margin:30px calc(-1*var(--pad-x)) 0;padding:8px 0 0}
+.nd-bank .bk-chart{position:relative;margin:30px 0 0;padding:8px 0 0}
 .nd-bank .bk-chart svg{display:block;width:100%;height:360px;overflow:visible;cursor:crosshair;touch-action:pan-y;border-radius:8px}
 .nd-bank .bk-chart svg:focus-visible{outline-offset:-4px}
 .nd-bank .bk-chart .rule{stroke:var(--hair)} .nd-bank .bk-chart .grid{stroke:var(--hair2);stroke-dasharray:1 6;stroke-linecap:round}
 .nd-bank .bk-chart .m{fill:var(--mut);font-size:12px;font-weight:500;font-family:Heebo,sans-serif;text-anchor:middle;letter-spacing:.06em}
-.nd-bank .bk-chart .yv{fill:var(--mut);font-size:10.5px;font-family:Heebo,sans-serif;direction:ltr;unicode-bidi:isolate;text-anchor:end;opacity:.85;dominant-baseline:middle;font-variant-numeric:tabular-nums}
+.nd-bank .bk-chart .yv{fill:var(--mut);font-size:12px;font-family:Heebo,sans-serif;direction:ltr;unicode-bidi:isolate;text-anchor:end;opacity:.85;dominant-baseline:middle;font-variant-numeric:tabular-nums}
 .nd-bank .bk-chart .line{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:bk-draw 2.2s var(--e) .2s both}
 .nd-bank .bk-chart .halo{fill:none;stroke:var(--glow);stroke-width:var(--halo-w);stroke-linecap:round;stroke-linejoin:round;filter:blur(7px);transform:translateY(var(--halo-y));animation:bk-fade 1.6s var(--e) 1s both}
 .nd-bank .bk-chart .area{animation:bk-fade 1.6s var(--e) .7s both}
@@ -231,8 +241,8 @@
 /* a long sum is set smaller so that all of it shows: n<length> carries half its number of characters (a figure is about half an em wide), and the size follows the room there is */
 .nd-bank .n9{--len:4.5}.nd-bank .n10{--len:5}.nd-bank .n11{--len:5.5}.nd-bank .n12{--len:6}.nd-bank .n13{--len:6.5}.nd-bank .n14{--len:7}.nd-bank .n15{--len:7.5}.nd-bank .n16{--len:8}.nd-bank .n17{--len:8.5}.nd-bank .n18{--len:9}.nd-bank .n19{--len:9.5}.nd-bank .n20{--len:10}.nd-bank .n21{--len:10.5}.nd-bank .n22{--len:11}.nd-bank .n23{--len:11.5}.nd-bank .n24{--len:12}
 .nd-bank .bk-tile{container-type:inline-size}
-.nd-bank .bk-tile b{--fs:2.1rem;display:block;text-align:right;overflow-wrap:anywhere;font-family:Rubik,Heebo,sans-serif;font-weight:800;font-size:min(var(--fs),calc(100cqi/var(--len,1)));line-height:1.15;letter-spacing:-.025em}
-.nd-bank .bk-tile small{display:block;color:var(--mut);font-size:.84rem} .nd-bank .bk-tile b small{display:inline;font-size:.5em;font-weight:500;letter-spacing:0}
+.nd-bank .bk-tile b{--fs:2.1rem;display:block;text-align:right;overflow-wrap:anywhere;font-family:Rubik,Heebo,sans-serif;font-weight:800;font-size:max(12px,min(var(--fs),calc(100cqi/var(--len,1))));line-height:1.15;letter-spacing:-.025em}
+.nd-bank .bk-tile small{display:block;color:var(--mut);font-size:.84rem} .nd-bank .bk-tile b small{display:inline;font-size:max(.5em,12px);font-weight:500;letter-spacing:0}
 .nd-bank .bk-tile.bk-wide>small{max-width:calc(100% - 66px)}
 @media(hover:hover){.nd-bank .bk-tile:hover{transform:translateY(-5px);box-shadow:var(--tile-hover)}}
 .nd-bank .bk-meter{display:block;height:5px;margin-top:12px;border-radius:9px;background:var(--well);box-shadow:var(--well-sh);overflow:hidden}
@@ -336,7 +346,7 @@
 .nd-bank .bk-seal svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;animation:bk-tick 1s var(--e) 1.2s both} @keyframes bk-tick{from{stroke-dashoffset:24}}
 .nd-bank .bk-match b{display:block;font-family:Rubik,Heebo,sans-serif;font-weight:700;font-size:1.15rem;line-height:1.3} .nd-bank .bk-match.bad b{color:var(--down)}
 .nd-bank .bk-facts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;margin:16px 0 0;font-size:.9rem}
-.nd-bank .bk-facts dt,.nd-bank .bk-facts dd{margin:0;padding:8px 2px;border-top:1px solid var(--hair)} .nd-bank .bk-facts dt{color:var(--mut)} .nd-bank .bk-facts dd{text-align:end;font-weight:500;padding-inline-start:14px}
+.nd-bank .bk-facts dt,.nd-bank .bk-facts dd{margin:0;padding:8px 2px;border-top:1px solid var(--hair)} .nd-bank .bk-facts dt{color:var(--mut)} .nd-bank .bk-facts dt small{display:block;font-size:.8rem;line-height:1.4} .nd-bank .bk-facts dd{text-align:end;font-weight:500;padding-inline-start:14px}
 /* a tray pressed into the surface, for the statement file */
 .nd-bank .bk-drop{text-align:center;background:var(--well);box-shadow:var(--well-sh);-webkit-backdrop-filter:none;backdrop-filter:none;transition:box-shadow .3s,transform .5s var(--e)}
 .nd-bank .bk-drop::after{inset:7px;border-radius:20px;padding:0;-webkit-mask:none;mask:none;background:none;border:1.5px dashed var(--hair);transition:border-color .3s} .nd-bank .bk-drop::before{display:none}
@@ -345,16 +355,45 @@
 .nd-bank .bk-drop p{color:var(--mut);font-size:.9rem;text-wrap:pretty}
 .nd-bank .bk-drop form{margin:14px 0 0;display:grid;gap:12px;justify-items:center}
 .nd-bank .bk-drop .bk-field{width:100%;flex:none}
-.nd-bank .bk-drop input[type="file"]{display:block;width:100%;min-height:0;margin:0;padding:6px;border:0;border-radius:999px;background:var(--field);box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer}
-.nd-bank .bk-drop input[type="file"]:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--hair)}
-.nd-bank .bk-drop input[type="file"]::file-selector-button{margin:0;margin-inline-end:10px;padding:7px 16px;border:0;border-radius:999px;background:var(--well);color:var(--ink);box-shadow:var(--well-sh);font:inherit;font-weight:500;cursor:pointer}
+/* the file: the browser's own control (so the keyboard, the picker and the name of the chosen file all work without a script), dressed as a well with the page's knob in it */
+.nd-bank .bk-file label{text-align:start;padding-inline:6px}
+.nd-bank .bk-file input[type="file"]{display:block;width:100%;min-height:52px;margin:0;padding:6px;padding-inline-end:16px;border:0;border-radius:999px;background:var(--field);box-shadow:inset 0 0 0 1px var(--hair),inset 0 1.5px 3px rgba(0,0,0,.06);color:var(--ink);font:inherit;font-size:.9rem;line-height:40px;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color-scheme:inherit;transition:box-shadow .3s}
+.nd-bank .bk-file input[type="file"]:hover{box-shadow:inset 0 0 0 1px var(--acc),inset 0 1.5px 3px rgba(0,0,0,.06)}
+.nd-bank .bk-file input[type="file"]:focus-visible{outline:0;border-radius:999px;box-shadow:inset 0 0 0 2px var(--acc),0 0 0 4px var(--glow)}
+.nd-bank .bk-file input[type="file"]::file-selector-button{height:40px;margin:0;margin-inline-end:12px;padding:0 20px;border:0;border-radius:999px;background:var(--knob);color:var(--knob-ink);box-shadow:var(--knob-sh);font:inherit;font-size:.92rem;font-weight:500;line-height:40px;cursor:pointer;transition:transform .4s var(--spring)}
+.nd-bank .bk-file input[type="file"]:hover::file-selector-button{transform:scale(1.03)}
+.nd-bank .bk-file input[type="file"]:active::file-selector-button{transform:scale(.97)}
 
 @container bk (max-width:680px){
-  .nd-bank .bk-chart svg{height:290px} .nd-bank .bk-stack{height:272px} .nd-bank .bk-card{height:200px} .nd-bank .bk-c-amt{--fs:2.05rem;bottom:58px} .nd-bank .bk-chip{top:54px}
+  .nd-bank .bk-chart{margin-inline:calc(-1*var(--nd-gutter,16px))} .nd-bank .bk-chart svg{height:290px} .nd-bank .bk-stack{height:272px} .nd-bank .bk-card{height:200px} .nd-bank .bk-c-amt{--fs:2.05rem;bottom:58px} .nd-bank .bk-chip{top:54px}
   .nd-bank .bk-g{padding:18px;border-radius:22px}
   .nd-bank .bk-tiles{grid-template-columns:1fr 1fr;gap:12px} .nd-bank .bk-tile b{--fs:1.5rem} .nd-bank .bk-ring{width:40px;height:40px;top:14px;inset-inline-end:12px} .nd-bank .bk-tile.bk-wide>small{max-width:none} .nd-bank .bk-tile small{font-size:.8rem}
   .nd-bank .bk-row{gap:12px;padding-inline:4px} .nd-bank .bk-row strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical} .nd-bank .bk-row::before{inset-inline:60px 4px} .nd-bank .bk-head h2{font-size:1.35rem}
   .nd-bank .bk-row .bk-dot{display:none} .nd-bank .bk-row .bk-st{display:block}
 }
-@media(max-width:720px){.nd-bank{--pad-x:16px;--pad-t:20px;border-radius:22px}}
 @media(prefers-reduced-motion:reduce){.nd-bank,.nd-bank *,.nd-bank *::before,.nd-bank *::after{animation:none!important;transition:none!important}}
+
+/* on paper: the movements and the reconciliation, black on white. No sky, no cards, no glass. */
+@media print{
+  .nd-bank{--bg:#fff;--ink:#000;--mut:#333;--hair:#999;--hair2:#ccc;--up:#000;--down:#000;--warn:#000;--num:#000;--acc:#000;--field:transparent;--well:transparent;--up-t:transparent;--down-t:transparent;--warn-t:transparent;
+    color-scheme:light;padding:0;background:#fff;color:#000;font-size:11pt}
+  .nd-bank .bk-sky,.nd-bank .bk-stack,.nd-bank .bk-chart,.nd-bank .bk-tiles,.nd-bank .bk-drop,.nd-bank .bk-seg,.nd-bank .bk-sbox,.nd-bank .bk-more,.nd-bank .bk-ic,.nd-bank .bk-seal,.nd-bank .bk-hole,.nd-bank .bk-key em,
+  .nd-bank .bk-queue details,.nd-bank .bk-say,.nd-bank .bk-pill.up,.nd-bank .bk-pill.down{display:none!important}
+  .nd-bank *,.nd-bank *::before,.nd-bank *::after{animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .nd-bank .bk-page{max-width:none}
+  .nd-bank .bk-g,.nd-bank .bk-note{background:none;border-radius:0;padding:0;overflow:visible} .nd-bank .bk-g::before,.nd-bank .bk-g::after,.nd-bank .bk-row::before,.nd-bank .bk-pill::before{display:none}
+  .nd-bank .bk-top{display:block;margin:0 0 10pt} .nd-bank .bk-lbl{font-size:13pt;font-weight:700;letter-spacing:0;color:#000}
+  .nd-bank .bk-bal{font-size:22pt} .nd-bank .bk-bal .bk-bf,.nd-bank .bk-ag{opacity:1} .nd-bank .bk-bal .num{background:none;color:#000} .nd-bank .bk-bal .bk-vh{position:static;width:auto;height:auto;clip-path:none;font-size:11pt;font-weight:400;letter-spacing:0}
+  .nd-bank .bk-pills{margin-top:6pt;gap:2pt 10pt} .nd-bank .bk-pill{padding:0;background:none;color:#000}
+  .nd-bank .bk-note{margin-top:6pt;border:1px solid #000;padding:4pt 8pt;max-width:none} .nd-bank .bk-note svg{display:none}
+  .nd-bank .bk-cols{display:block;margin:0} .nd-bank .bk-side{display:block} .nd-bank .bk-g,.nd-bank .bk-queue{margin:14pt 0 0}
+  .nd-bank .bk-head{margin-bottom:4pt} .nd-bank .bk-head h2,.nd-bank .bk-match b{font-size:13pt} .nd-bank .bk-g h2{letter-spacing:0;color:#000}
+  .nd-bank .bk-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto;padding:4pt 0;border-top:1px solid #ccc;border-radius:0;break-inside:avoid;transform:none!important;opacity:1!important}
+  .nd-bank .bk-row strong{white-space:normal} .nd-bank .bk-row small,.nd-bank .bk-items small{font-size:9pt;color:#333}
+  .nd-bank .bk-amt .bk-vh{position:static;width:auto;height:auto;clip-path:none} .nd-bank .bk-st.bad{text-decoration:none;font-weight:700}
+  .nd-bank .bk-mh{display:flex!important;padding:10pt 0 3pt;border-bottom:1.5px solid #000;break-after:avoid}
+  .nd-bank .bk-items>li{padding:4pt 0;border-top:1px solid #ccc;border-radius:0;break-inside:avoid} .nd-bank .bk-n,.nd-bank .bk-tag{background:none;color:#000;padding:0}
+  .nd-bank .bk-donut{display:block} .nd-bank .bk-key li{grid-template-columns:minmax(0,1fr) auto auto;padding:3pt 0;border-top:1px solid #ccc;border-radius:0} .nd-bank .bk-kl{white-space:normal}
+  .nd-bank .bk-rec{break-inside:avoid} .nd-bank .bk-facts dt,.nd-bank .bk-facts dd{border-top:1px solid #ccc;padding:4pt 0;color:#000}
+  .nd-bank a{text-decoration:none;color:#000}
+}

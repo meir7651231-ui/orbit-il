@@ -16,7 +16,7 @@ from datetime import date, timedelta
 
 from fastapi import Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.billing import bank_import, charges, common, debt, expenses, ledger, payments, receipts
@@ -923,11 +923,23 @@ _MONTHS_HE = ("ינואר", "פברואר", "מרץ", "אפריל", "מאי", "�
 def bank_view(db: Session, building_id: int) -> dict:
     """What the bank screen draws, all of it from the bank lines the building holds: the lines of the
     last months (newest first, grouped by month) with the computed balance after each one, what came
-    in and what went out in that time, and who the money that went out was paid to."""
-    lines = list(db.scalars(select(BankTransaction).where(BankTransaction.building_id == building_id)
+    in and what went out in that time, and who the money that went out was paid to.
+
+    The screen follows the reconciliation (`ledger.reconcile`) in two things, so that no two figures
+    on it disagree. A line dated after today is not there yet: it is left out of everything and only
+    counted (`future`). A line marked as not belonging to the books is a bank movement like any other
+    (it is in the balance, the sums and the list), but it is not identified: it is counted on its own
+    (`ignored`) and it is not part of "where the money went"."""
+    today = local_today()
+    every = list(db.scalars(select(BankTransaction).where(BankTransaction.building_id == building_id)
                             .order_by(BankTransaction.value_date, BankTransaction.id)))
+    lines = [line for line in every if line.value_date <= today]
     view: dict = {"months": [], "rows": 0, "start": None, "end": None, "in_agorot": 0, "out_agorot": 0, "in_count": 0,
-                  "out_count": 0, "net_agorot": 0, "identified": 0, "spending": [], "last_month": None}
+                  "out_count": 0, "net_agorot": 0, "identified": 0, "waiting": 0, "ignored": 0, "spending": [],
+                  "spending_agorot": 0, "ignored_out_agorot": 0, "ignored_out_count": 0, "last_month": None,
+                  "future": len(every) - len(lines),
+                  "all_waiting": sum(1 for line in lines if line.match_status == BankMatchStatus.UNMATCHED),
+                  "all_ignored": sum(1 for line in lines if line.match_status == BankMatchStatus.IGNORED)}
     if not lines:
         return view
     last = lines[-1].value_date
@@ -959,6 +971,7 @@ def bank_view(db: Session, building_id: int) -> dict:
                                         "in_agorot": 0, "out_agorot": 0, "rows": []})
         day = f"{line.value_date.day} ב{_MONTHS_HE[line.value_date.month - 1]}"
         month["rows"].append({"tx": line, "balance_agorot": balance, "day": day})
+        ignored = line.match_status == BankMatchStatus.IGNORED
         if line.amount_agorot > 0:
             month["in_agorot"] += line.amount_agorot
             view["in_agorot"] += line.amount_agorot
@@ -967,17 +980,26 @@ def bank_view(db: Session, building_id: int) -> dict:
             month["out_agorot"] -= line.amount_agorot
             view["out_agorot"] -= line.amount_agorot
             view["out_count"] += 1
-            spent[paid_to(line)] = spent.get(paid_to(line), 0) - line.amount_agorot
-        if line.match_status != BankMatchStatus.UNMATCHED:
+            if ignored:                 # money that left the account, but not an expense of the building
+                view["ignored_out_agorot"] -= line.amount_agorot
+                view["ignored_out_count"] += 1
+            else:
+                spent[paid_to(line)] = spent.get(paid_to(line), 0) - line.amount_agorot
+        if ignored:
+            view["ignored"] += 1
+        elif line.match_status == BankMatchStatus.UNMATCHED:
+            view["waiting"] += 1
+        else:
             view["identified"] += 1
 
     groups = sorted(spent.items(), key=lambda item: (-item[1], item[0]))
     if len(groups) > BANK_SPENDING_GROUPS + 1:
         groups = groups[:BANK_SPENDING_GROUPS] + [("כל השאר", sum(amount for _, amount in groups[BANK_SPENDING_GROUPS:]))]
     newest = next(iter(months.values()))
+    total_spent = view["out_agorot"] - view["ignored_out_agorot"]
     view.update(months=list(months.values()), rows=len(shown), start=start, end=last,
-                net_agorot=view["in_agorot"] - view["out_agorot"],
-                spending=[{"label": label, "agorot": amount, "percent": (amount * 200 + view["out_agorot"]) // (2 * view["out_agorot"])}
+                net_agorot=view["in_agorot"] - view["out_agorot"], spending_agorot=total_spent,
+                spending=[{"label": label, "agorot": amount, "percent": (amount * 200 + total_spent) // (2 * total_spent)}
                           for label, amount in groups],
                 last_month={"name": _MONTHS_HE[last.month - 1], "net_agorot": newest["in_agorot"] - newest["out_agorot"]})
     return view
@@ -986,7 +1008,9 @@ def bank_view(db: Session, building_id: int) -> dict:
 @router.get("/bank", response_class=HTMLResponse)
 def bank(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
          db: Session = Depends(get_db)) -> HTMLResponse:
-    queue = bank_import.unmatched_queue(db, building.id)
+    today = local_today()
+    # a line dated after today waits for its day, here as in the reconciliation
+    queue = [tx for tx in bank_import.unmatched_queue(db, building.id) if tx.value_date <= today]
     open_expenses = list(db.scalars(select(Expense).where(
         Expense.building_id == building.id,
         Expense.status.in_([ExpenseStatus.APPROVED, ExpenseStatus.IN_PAYMENT_BATCH, ExpenseStatus.PAID]),
@@ -995,8 +1019,8 @@ def bank(request: Request, building: Building = Depends(building_of), user: Curr
         BankTransaction.building_id == building.id, BankTransaction.matched_expense_id.is_not(None))))
     open_expenses = [e for e in open_expenses if e.id not in matched_expense_ids]
     return page(request, "committee/bank.html", user, building, db, title="דף בנק", queue=queue,
-                view=bank_view(db, building.id),
-                reconciliation=ledger.reconcile(db, building.id), units=charges.building_units(db, building.id),
+                view=bank_view(db, building.id), today=today,
+                reconciliation=ledger.reconcile(db, building.id, today), units=charges.building_units(db, building.id),
                 open_expenses=open_expenses, vendors=alerts.vendor_names(db, {e.vendor_id for e in open_expenses}))
 
 
@@ -1024,13 +1048,23 @@ async def bank_upload(building_id: int, file: UploadFile = File(...), user: Curr
         return redirect(target, err=explain(exc))
     if not result.ok:
         db.rollback()
-        return redirect(target, err="הקובץ לא נקלט, ולא נשמר ממנו דבר: " + "; ".join(result.errors[:5]))
+        # the importer's hint about a manual column mapping is for its callers in code: this screen has no such form
+        errors = [e.replace(" אפשר להגדיר מיפוי עמודות ידני.", " צריך להוריד מאתר הבנק את פירוט התנועות עם שורת הכותרות.")
+                  for e in result.errors[:5]]
+        more = f" (ועוד {len(result.errors) - 5} שגיאות)" if len(result.errors) > 5 else ""
+        return redirect(target, err="הקובץ לא נקלט, ולא נשמר ממנו דבר: " + "; ".join(errors) + more)
     matched = len(result.match.matched) if result.match else 0
-    waiting = len(result.match.unmatched) if result.match else 0
+    # the screen leaves out lines dated after today, so the message counts as the screen does
+    today = local_today()
+    waiting = sum(1 for tx in bank_import.unmatched_queue(db, building_id) if tx.value_date <= today)
+    future = (db.scalar(select(func.count()).select_from(BankTransaction).where(
+        BankTransaction.id.in_(result.transaction_ids), BankTransaction.value_date > today)) or 0) if result.transaction_ids else 0
+    later = ("" if not future else " תנועה אחת בתאריך עתידי תיכלל כשיגיע התאריך שלה." if future == 1
+             else f" {future} תנועות בתאריך עתידי ייכללו כשיגיע התאריך שלהן.")
     extra = _after_bank_change(db, building_id)
     db.commit()
     return redirect(target, ok=(f"דף הבנק נקלט: {result.inserted} תנועות חדשות ({result.duplicates} כבר היו במערכת). "
-                                f"זוהו אוטומטית {matched}; ממתינות לזיהוי ידני {waiting}.{extra}"))
+                                f"זוהו אוטומטית {matched}; ממתינות לזיהוי ידני {waiting}.{later}{extra}"))
 
 
 def _bank_action(db: Session, building_id: int, action, ok: str) -> Response:
