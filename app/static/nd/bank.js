@@ -39,20 +39,7 @@
       var ring = $(".bk-ring .fg"); if (ring) ring.style.strokeDasharray = ((+ring.dataset.part || 0) * 2 * Math.PI * 27).toFixed(1) + " 200";
     }, 200);
 
-    // ---- the balance counts up
-    (function () {
-      var box = $("[data-bk-balance]"); if (!box || RM) return;
-      var bi = box.querySelector(".bk-bi"), bf = box.querySelector(".bk-bf"), target = Math.abs(+box.dataset.bkBalance) / 100;
-      if (!bi || !bf || !target) return;
-      var endI = bi.textContent, endF = bf.textContent, t0 = performance.now();
-      (function tick(now) {
-        if (!root.isConnected) return;
-        var u = Math.min(1, (now - t0) / 1600), e = 1 - Math.pow(1 - u, 4);
-        if (u >= 1) { bi.textContent = endI; bf.textContent = endF; return; }
-        var s = (target * e).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), k = s.length - 3;
-        bi.textContent = s.slice(0, k); bf.textContent = s.slice(k); requestAnimationFrame(tick);
-      })(t0);
-    })();
+    // The balance is money: the server's figure stands from the first paint and is never counted up.
 
     // ---- the cards: the one you press comes to the top
     var cards = $$(".bk-card"), seg = $(".bk-seg"), fig = $("[data-bk-chart]");

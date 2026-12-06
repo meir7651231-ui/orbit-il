@@ -125,6 +125,8 @@ body.nd-shell {
 .nd-shell .notice strong { font-weight: 800; }
 .nd-shell .notice a { color: var(--link); font-weight: 700; text-underline-offset: 2px; }
 .nd-shell .notice > :last-child { margin-bottom: 0; }
+/* on a phone the reminder keeps to its fact and its link; the explanation is for wider screens */
+@media (max-width: 760px) { .nd-shell .nd-notes { padding-block: 7px; } .nd-shell .nd-notes .notice { padding-block: 7px; font-size: .86rem; line-height: 1.4; } .nd-shell .nd-notes .nd-note-more { display: none; } }
 /* a word from the frame itself (a navigation that failed): an LED strip above the bar */
 .nd-shell .nd-toast { position: fixed; z-index: 45; inset-inline: 12px; bottom: calc(var(--nd-ph) + env(safe-area-inset-bottom) + 12px); margin: 0 auto; max-width: 520px; padding: 12px 16px; border-radius: 8px;
   font: 700 .95rem/1.4 var(--font); text-align: center; color: var(--nd-amber); background: linear-gradient(#17181b, #050506);

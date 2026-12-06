@@ -75,8 +75,20 @@ function facts() {
       if (hit) under.push(el.className || el.tagName);
     }
   }
+  // what sticks out of the window sideways (and is not clipped by a scrolling or clipping ancestor)
+  const out = [];
+  if (document.documentElement.scrollWidth - window.innerWidth > 1) {
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      if (!(r.width > 0) || (r.left >= -2 && r.right <= window.innerWidth + 2)) continue;
+      let clipped = false;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) if (/hidden|clip|auto|scroll/.test(getComputedStyle(n).overflowX)) { clipped = true; break; }
+      if (!clipped) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} ${Math.round(r.left)}..${Math.round(r.right)}`);
+      if (out.length >= 4) break;
+    }
+  }
   return {
-    lang: document.documentElement.lang, dir: document.documentElement.dir, theme: document.documentElement.getAttribute("data-theme"),
+    out, lang: document.documentElement.lang, dir: document.documentElement.dir, theme: document.documentElement.getAttribute("data-theme"),
     overflow: document.documentElement.scrollWidth - window.innerWidth,
     h1: (document.querySelector("h1") || {}).textContent || "",
     unlabeled: [...document.querySelectorAll("input:not([type=hidden]), select, textarea")].filter((el) => !el.labels || !el.labels.length).filter((el) => !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")).length,
@@ -112,7 +124,7 @@ function facts() {
         const f = await page.evaluate(facts);
         if (f.lang !== "he" || f.dir !== "rtl") problems.push(`[${sizeName}/${name}] lang/dir: ${f.lang}/${f.dir}`);
         if (f.theme !== run.theme) problems.push(`[${sizeName}/${name}] theme is "${f.theme}", the user chose "${run.theme}"`);
-        if (f.overflow > 1) problems.push(`[${sizeName}/${name}] horizontal overflow of ${f.overflow}px`);
+        if (f.overflow > 1) problems.push(`[${sizeName}/${name}] horizontal overflow of ${f.overflow}px (${f.out.join("; ")})`);
         if (!f.h1.trim()) problems.push(`[${sizeName}/${name}] no h1`);
         if (f.unlabeled) problems.push(`[${sizeName}/${name}] ${f.unlabeled} form controls without a label`);
         if (f.under.length) problems.push(`[${sizeName}/${name}] fixed elements over the panel: ${f.under.join(" | ")}`);

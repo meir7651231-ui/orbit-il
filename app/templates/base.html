@@ -138,7 +138,7 @@
     {% if remind %}
     <div class="notice warn" role="status"><strong>תזכורת: דף בנק.</strong>
       {% if statement.last_upload_at %}עברו {{ statement.days_since }} ימים מאז שהועלה דף בנק (ההעלאה האחרונה: {{ statement.last_upload_at|d }}).{% else %}עוד לא הועלה דף בנק לבניין הזה.{% endif %}
-      העברות בנקאיות של דיירים נרשמות רק אחרי העלאה, וסגירת החודש תלויה בה.
+      <span class="nd-note-more">העברות בנקאיות של דיירים נרשמות רק אחרי העלאה, וסגירת החודש תלויה בה.</span>
       <a href="{{ base }}/bank">להעלאת דף בנק</a></div>
     {% endif %}
     </div>
