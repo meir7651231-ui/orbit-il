@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
+{% set fpad = form.pad if form else '' %}
+{% set fp = form.data if fpad == 'payment' else {} %}
+{% set fs = form.data if fpad == 'special' else {} %}
 <div class="nd-rest nd-rest--billing">
+{{ rest.failed(form) }}
 <header class="nr-head">
   <div class="nr-title"><h1>חיובים ותשלומים</h1><p>{{ period|period }}</p></div>
   <form class="nr-cal" method="get" action="{{ base }}/billing">
@@ -19,9 +24,9 @@
   <section class="nr-scene nr-tally" aria-label="דירות">
     <span class="label">דירות</span>
     <span class="nr-tally-row">
-      <span class="g"><b class="num">{{ collection.units_paid }}</b><small>שילמו במלואו</small></span>
-      <span class="a"><b class="num">{{ collection.units_partial }}</b><small>שילמו חלק</small></span>
-      <span class="r"><b class="num">{{ collection.units_open }}</b><small>טרם שילמו</small></span>
+      <span class="g"><b class="num">{{ collection.units_paid }}</b><small>{{ rest.w(collection.units_paid, 'שילמה במלואו', 'שילמו במלואו') }}</small></span>
+      <span class="a"><b class="num">{{ collection.units_partial }}</b><small>{{ rest.w(collection.units_partial, 'שילמה חלק', 'שילמו חלק') }}</small></span>
+      <span class="r"><b class="num">{{ collection.units_open }}</b><small>{{ rest.w(collection.units_open, 'טרם שילמה', 'טרם שילמו') }}</small></span>
     </span></section>
 </div>
 <section class="nr-scene nr-printout" aria-labelledby="ch-h">
@@ -29,9 +34,10 @@
   <h2 id="ch-h">חיובי {{ period|period }}</h2>
   <div class="nr-scroll">
   <table class="nr-table nr-compact">
-    <thead><tr><th>דירה</th><th>סוג</th><th>תיאור</th><th class="num">סכום</th><th class="num">שולם</th><th>מצב</th><th></th></tr></thead>
+    <thead><tr><th>דירה</th><th>סוג</th><th>תיאור</th><th class="num">סכום</th><th class="num">שולם</th><th>מצב</th><th><span class="sr-only">פעולות</span></th></tr></thead>
     <tbody>
     {% for r in charges_pager['items'] %}
+    {% set pad = 'cancel-' ~ r.charge.id %}
     <tr>
       <td class="lead" data-label="דירה"><a href="{{ base }}/units/{{ r.charge.unit_id }}">דירה {{ r.unit.number if r.unit else '?' }}</a></td>
       <td class="nolabel" data-label="סוג">{{ r.charge.type|charge_type }}</td>
@@ -40,9 +46,11 @@
       <td class="num nr-amt end" data-label="שולם">{{ r.paid|ils }}</td>
       <td class="nolabel end st" data-label="מצב">{% set s = r.charge.status.value %}{{ ui.chip('good' if s == 'paid' else ('plain' if s == 'cancelled' else ('warn' if s == 'partial' else 'bad')), s|charge_status) }}</td>
       <td class="full">{% if r.charge.status.value in ('open', 'partial') %}
-        <details class="nr-undo"><summary>ביטול חיוב</summary>
+        <details class="nr-undo" id="pad-{{ pad }}"{% if fpad == pad %} open{% endif %}><summary>ביטול חיוב</summary>
           <form class="nr-inline" method="post" action="{{ base }}/billing/charges/{{ r.charge.id }}/cancel">{{ ui.csrf() }}
-            <div class="nr-field"><label for="cr{{ r.charge.id }}">סיבת הביטול</label><input id="cr{{ r.charge.id }}" name="reason" type="text" required></div>
+            <input type="hidden" name="cpage" value="{{ charges_pager.page }}"><input type="hidden" name="ppage" value="{{ payments_pager.page }}">
+            {{ rest.pad_error(form, pad) }}
+            <div class="nr-field"><label for="cr{{ r.charge.id }}">סיבת הביטול</label><input id="cr{{ r.charge.id }}" name="reason" type="text" required{% if fpad == pad %} value="{{ form.data.get('reason', '') }}" aria-describedby="err-{{ pad }}" autofocus{% endif %}></div>
             <button class="btn danger small" type="submit">ביטול החיוב</button></form></details>{% endif %}</td>
     </tr>
     {% else %}<tr><td class="full nr-empty" colspan="7">אין חיובים בחודש הזה.</td></tr>{% endfor %}
@@ -57,9 +65,10 @@
   <h2 id="pm-h">תשלומים שהתקבלו ב{{ period|period }}</h2>
   <div class="nr-scroll">
   <table class="nr-table nr-compact">
-    <thead><tr><th>תאריך</th><th>דירה</th><th class="num">סכום</th><th>אמצעי</th><th>קבלה</th><th></th></tr></thead>
+    <thead><tr><th>תאריך</th><th>דירה</th><th class="num">סכום</th><th>אמצעי</th><th>קבלה</th><th><span class="sr-only">פעולות</span></th></tr></thead>
     <tbody>
     {% for r in payments_pager['items'] %}
+    {% set pad = 'reverse-' ~ r.payment.id %}
     <tr>
       <td class="nolabel" data-label="תאריך"><span class="num">{{ r.payment.received_at|d }}</span></td>
       <td class="lead end" data-label="דירה">{% if r.unit %}<a href="{{ base }}/units/{{ r.unit.id }}">דירה {{ r.unit.number }}</a>{% else %}—{% endif %}</td>
@@ -67,9 +76,11 @@
       <td class="nolabel end" data-label="אמצעי">{{ r.payment.method|method }}{% if r.payment.amount_agorot < 0 %} {{ ui.chip('plain', 'ביטול') }}{% elif r.reversed %} {{ ui.chip('plain', 'בוטל') }}{% endif %}</td>
       <td class="nolabel" data-label="קבלה">{% if r.receipt %}<a class="nr-rcpt" href="{{ base }}/receipts/{{ r.receipt.id }}.pdf">קבלה {{ r.receipt.number }}</a>{% endif %}</td>
       <td class="full">{% if r.payment.amount_agorot > 0 and not r.reversed %}
-        <details class="nr-undo"><summary>ביטול תשלום</summary>
+        <details class="nr-undo" id="pad-{{ pad }}"{% if fpad == pad %} open{% endif %}><summary>ביטול תשלום</summary>
           <form class="nr-inline" method="post" action="{{ base }}/billing/payments/{{ r.payment.id }}/reverse">{{ ui.csrf() }}
-            <div class="nr-field"><label for="pr{{ r.payment.id }}">סיבה (למשל: צ'ק חזר)</label><input id="pr{{ r.payment.id }}" name="reason" type="text" required></div>
+            <input type="hidden" name="view" value="{{ period }}"><input type="hidden" name="cpage" value="{{ charges_pager.page }}"><input type="hidden" name="ppage" value="{{ payments_pager.page }}">
+            {{ rest.pad_error(form, pad) }}
+            <div class="nr-field"><label for="pr{{ r.payment.id }}">סיבה (למשל: צ'ק חזר)</label><input id="pr{{ r.payment.id }}" name="reason" type="text" required{% if fpad == pad %} value="{{ form.data.get('reason', '') }}" aria-describedby="err-{{ pad }}" autofocus{% endif %}></div>
             <button class="btn danger small" type="submit">ביטול התשלום</button></form></details>{% endif %}</td>
     </tr>
     {% else %}<tr><td class="full nr-empty" colspan="6">לא התקבלו תשלומים בחודש הזה.</td></tr>{% endfor %}
@@ -79,27 +90,29 @@
   {{ ui.pager(payments_pager, base ~ '/billing?period=' ~ period ~ '&cpage=' ~ charges_pager.page ~ '&ppage=', 'תשלומים') }}
   </div>
 </section>
-<details class="nr-pull nr-newrcpt"><summary><span>רישום תשלום שהתקבל (מזומן, צ'ק, העברה)</span></summary><div class="nr-pull-body">
+<details class="nr-pull nr-newrcpt" id="pad-payment"{% if fpad == 'payment' %} open{% endif %}><summary><span>רישום תשלום שהתקבל (מזומן, צ'ק, העברה)</span></summary><div class="nr-pull-body">
   <p class="nr-form-title" aria-hidden="true">קבלה</p>
-  <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
+  {{ rest.pad_error(form, 'payment') }}
+  <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}<input type="hidden" name="view" value="{{ period }}">
     <div class="nr-fields">
-      <div class="nr-field"><label for="mp-unit">דירה</label><select id="mp-unit" name="unit_id" required>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
-      <div class="nr-field"><label for="mp-amount">סכום בשקלים</label><input class="ltr" id="mp-amount" name="amount" type="text" inputmode="decimal" required></div>
-      <div class="nr-field"><label for="mp-method">אמצעי התשלום</label><select id="mp-method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
-      <div class="nr-field"><label for="mp-date">תאריך קבלת התשלום</label><input id="mp-date" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+      <div class="nr-field"><label for="mp-unit">דירה</label><select id="mp-unit" name="unit_id" required>{% for u in units %}<option value="{{ u.id }}"{% if fp.get('unit_id') == u.id|string %} selected{% endif %}>דירה {{ u.number }}</option>{% endfor %}</select></div>
+      <div class="nr-field"><label for="mp-amount">סכום בשקלים</label><input class="ltr" id="mp-amount" name="amount" type="text" inputmode="decimal" required value="{{ fp.get('amount', '') }}"{% if fpad == 'payment' %} aria-describedby="err-payment" autofocus{% endif %}></div>
+      <div class="nr-field"><label for="mp-method">אמצעי התשלום</label><select id="mp-method" name="method">{% for value, text in (('cheque', "צ'ק"), ('cash_reported', 'מזומן'), ('bank_transfer', 'העברה בנקאית')) %}<option value="{{ value }}"{% if fp.get('method') == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+      <div class="nr-field"><label for="mp-date">תאריך קבלת התשלום</label><input id="mp-date" name="received_on" type="date" value="{{ fp.get('received_on') or today.isoformat() }}" max="{{ today.isoformat() }}"></div>
     </div>
     <button class="btn" type="submit">רישום התשלום</button>
   </form></div></details>
-<details class="nr-pull nr-special"><summary><span>חיוב מיוחד לכל הדירות</span></summary><div class="nr-pull-body">
+<details class="nr-pull nr-special" id="pad-special"{% if fpad == 'special' %} open{% endif %}><summary><span>חיוב מיוחד לכל הדירות</span></summary><div class="nr-pull-body">
   <p class="nr-form-title" aria-hidden="true">חיוב מיוחד</p>
   <p class="muted">חיוב מיוחד (למשל תיקון גג) מחייב החלטה של האסיפה הכללית. הסכום זהה לכל דירה.</p>
-  <form method="post" action="{{ base }}/billing/special-charge">{{ ui.csrf() }}
+  {{ rest.pad_error(form, 'special') }}
+  <form method="post" action="{{ base }}/billing/special-charge">{{ ui.csrf() }}<input type="hidden" name="view" value="{{ period }}">
     <div class="nr-fields">
-      <div class="nr-field"><label for="sc-desc">תיאור החיוב</label><input id="sc-desc" name="description" type="text" maxlength="200" required></div>
-      <div class="nr-field"><label for="sc-amount">סכום לדירה בשקלים</label><input class="ltr" id="sc-amount" name="per_unit" type="text" inputmode="decimal" required></div>
-      <div class="nr-field"><label for="sc-period">חודש החיוב</label><select id="sc-period" name="period"><option value="{{ current_period }}">{{ current_period|period }}</option><option value="{{ next_period }}">{{ next_period|period }}</option></select></div>
+      <div class="nr-field"><label for="sc-desc">תיאור החיוב</label><input id="sc-desc" name="description" type="text" maxlength="200" required value="{{ fs.get('description', '') }}"{% if fpad == 'special' %} aria-describedby="err-special" autofocus{% endif %}></div>
+      <div class="nr-field"><label for="sc-amount">סכום לדירה בשקלים</label><input class="ltr" id="sc-amount" name="per_unit" type="text" inputmode="decimal" required value="{{ fs.get('per_unit', '') }}"></div>
+      <div class="nr-field"><label for="sc-period">חודש החיוב</label><select id="sc-period" name="period">{% for p in (current_period, next_period) %}<option value="{{ p }}"{% if fs.get('period') == p %} selected{% endif %}>{{ p|period }}</option>{% endfor %}</select></div>
     </div>
-    <div class="nr-field"><label class="nr-check" for="sc-confirm"><input id="sc-confirm" name="confirm" type="checkbox" value="yes" required> האסיפה הכללית החליטה על החיוב הזה, וההחלטה רשומה בספר ההחלטות.</label></div>
+    <div class="nr-field"><label class="nr-check" for="sc-confirm"><input id="sc-confirm" name="confirm" type="checkbox" value="yes" required{% if fs.get('confirm') == 'yes' %} checked{% endif %}> האסיפה הכללית החליטה על החיוב הזה, וההחלטה רשומה בספר ההחלטות.</label></div>
     <button class="btn" type="submit">יצירת החיוב</button>
   </form></div></details>
 </div>

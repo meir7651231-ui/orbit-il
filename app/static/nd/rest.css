@@ -7,6 +7,7 @@
   --nr-cloth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4 .25' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 -.28'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23f)'/%3E%3C/svg%3E");
   --nr-marble:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4' seed='14'/%3E%3CfeColorMatrix values='0 0 0 0 .96 0 0 0 0 .95 0 0 0 0 .9 0 0 0 9 -4.4'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
   --nr-star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 15l-5.2 2.8 1-5.9L1.5 7.8l5.9-.8z'/%3E%3C/svg%3E");
+  --nr-oak:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='340'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .42' numOctaves='3' seed='17'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .17 0 0 0 0 .04 0 0 0 .55 -.14'/%3E%3C/filter%3E%3Crect width='700' height='340' filter='url(%23f)'/%3E%3C/svg%3E");
   --nr-lock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='3.5' y='9' width='13' height='9' rx='1.6' fill='%235b5548'/%3E%3Cpath d='M6.5 9V6.5a3.5 3.5 0 017 0V9' fill='none' stroke='%235b5548' stroke-width='2'/%3E%3Ccircle cx='10' cy='13.4' r='1.5' fill='%23f3ecd6'/%3E%3C/svg%3E");
 }
 /* New design: rest. Every rule is scoped under .nd-rest.
@@ -19,7 +20,13 @@
    reports   - bound report covers on the desk, the month-end dater, the half-year and annual volumes
    export    - an archive box on the storeroom shelf, being packed
    Light comes from the top right. At night one multiply layer per object (--nr-shade) turns the
-   same materials into a lamp-lit scene, so paper stays paper in both themes. */
+   same materials into a lamp-lit scene, so paper stays paper in both themes.
+
+   The frame: the root fills <main> edge to edge and paints the surface the objects of the page
+   sit on. One rule for the seven pages: what lies (the album, the expense book, the till, the
+   tray, the report covers) lies on the committee's oak desk; what stands (the binders on their
+   shelf, the archive box) stands against the plastered wall of the archive room. The heading is
+   written straight on that surface, the objects keep their own material and shadow. */
 .nd-rest{
   --nr-ink:#191a1f;--nr-mut:#5f616c;--nr-line:rgba(25,26,31,.18);--nr-red:#b51226;--nr-green:#1f7a47;--nr-amber:#a8650a;
   --nr-shade:linear-gradient(#fff,#fff);--nr-hole:#b7b1a3;--nr-pg1:#fbf8ec;--nr-pg2:#d6ceb4;
@@ -29,13 +36,28 @@
   --p-ink:#26221a;--p-mut:#6a6048;--p-paper:#fbf8ec;--p-rule:rgba(70,50,20,.22);--p-link:#1d3f9c;--p-red:#b5202a;
   --nr-docicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 16'%3E%3Cpath d='M1 .6h6.9l4.1 4.1v10.7H1z' fill='%23fff' stroke='%232a3560'/%3E%3Cpath d='M7.9 .6v4.1H12' fill='%23dfe4f2' stroke='%232a3560' stroke-linejoin='round'/%3E%3Cpath d='M3.2 8h6.6M3.2 10.4h6.6M3.2 12.8h4.2' stroke='%232a3560' stroke-opacity='.6'/%3E%3C/svg%3E");
   container-type:inline-size;container-name:nr;color-scheme:light;
-  color:var(--nr-ink);font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;margin-top:6px;
+  color:var(--nr-ink);font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;
+  /* the surface: by day and under the lamp (a page that stands against the wall swaps the two) */
+  --nr-surface-day:var(--nr-oak),radial-gradient(130% 720px at 74% -80px,#f0e1c0 0,#dfcba3 46%,#d0b98c 100%);
+  --nr-surface-night:var(--nr-oak),radial-gradient(120% 760px at 70% -120px,#6a4a2c 0,#412b19 44%,#24170c 100%);
+  --nr-ink-day:#231a10;--nr-mut-day:#54432b;--nr-line-day:rgba(60,40,10,.32);
+  --nr-ink:var(--nr-ink-day);--nr-mut:var(--nr-mut-day);--nr-line:var(--nr-line-day);--nr-red:#a10f22;--nr-green:#17603a;--nr-amber:#7d4a00;
+  --nr-dim:1;
+  margin:0;max-width:none;border:0;border-radius:0;box-shadow:none;
+  padding:var(--nd-top,16px) max(var(--nd-gutter,14px),calc((100% - 1180px)/2)) var(--nd-foot,40px);
+  background:var(--nr-surface-day);background-color:#dcc79f;
 }
+.nd-rest.nd-rest--documents,.nd-rest.nd-rest--export{
+  --nr-surface-day:var(--nr-noise),linear-gradient(180deg,#e9ebe2 0,#dcdfd4 60%,#d0d4c8 100%);
+  --nr-surface-night:var(--nr-noise),radial-gradient(120% 760px at 70% -120px,#4a4f48 0,#2c302c 44%,#191b19 100%);
+  --nr-ink-day:#1b1e1c;--nr-mut-day:#474e48;--nr-line-day:rgba(20,30,20,.28)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-rest{
+  background:var(--nr-surface-night);background-color:#2c1d11;--nr-dim:.74;
   --nr-ink:#f3e9d8;--nr-mut:#b3a593;--nr-line:rgba(243,233,216,.2);--nr-red:#ff7468;--nr-green:#5fd08b;--nr-amber:#f0b24a;--nr-hole:#3b3229;--nr-pg1:#b99d74;--nr-pg2:#8a7350;
   --nr-shade:radial-gradient(ellipse 95% 110% at 62% 0,#fff3d6 0,#f6dcae 30%,#c9a172 68%,#a37f58 100%);
   --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6);color-scheme:dark}}
 :root[data-theme="dark"] .nd-rest{
+  background:var(--nr-surface-night);background-color:#2c1d11;--nr-dim:.74;
   --nr-ink:#f3e9d8;--nr-mut:#b3a593;--nr-line:rgba(243,233,216,.2);--nr-red:#ff7468;--nr-green:#5fd08b;--nr-amber:#f0b24a;--nr-hole:#3b3229;--nr-pg1:#b99d74;--nr-pg2:#8a7350;
   --nr-shade:radial-gradient(ellipse 95% 110% at 62% 0,#fff3d6 0,#f6dcae 30%,#c9a172 68%,#a37f58 100%);
   --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6);color-scheme:dark}
@@ -47,6 +69,7 @@
 
 /* ---------- heading: big serif title, the figures of the page beside it ---------- */
 .nd-rest .nr-head{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-end;justify-content:space-between;margin:0 0 26px}
+.nd-rest [hidden]{display:none!important}
 .nd-rest .nr-title{flex:1 1 320px;min-width:0}
 .nd-rest .nr-head h1{margin:0;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:clamp(2.1rem,7cqi,3.7rem);line-height:.98;letter-spacing:-.015em;color:var(--nr-ink);text-wrap:balance}
 .nd-rest .nr-head p{margin:10px 0 0;color:var(--nr-mut);max-width:54ch;font-size:1.02rem;line-height:1.55;text-wrap:pretty}
@@ -126,7 +149,7 @@
 .nd-rest .nr-scroll{overflow-x:auto}
 .nd-rest .nr-table{width:100%;border-collapse:collapse;font-size:.95rem;color:var(--p-ink)}
 .nd-rest .nr-table th,.nd-rest .nr-table td{text-align:start;vertical-align:top;padding:11px 12px;border:0;border-bottom:1px solid var(--p-rule)}
-.nd-rest .nr-table th{padding:8px 12px;font:500 .74rem/1.3 Heebo,sans-serif;letter-spacing:.08em;white-space:nowrap;color:var(--p-mut);border-bottom:1.5px solid rgba(70,50,20,.5)}
+.nd-rest .nr-table th{padding:8px 12px;font:500 .75rem/1.3 Heebo,sans-serif;letter-spacing:.08em;white-space:nowrap;color:var(--p-mut);border-bottom:1.5px solid rgba(70,50,20,.5)}
 .nd-rest .nr-table td.num,.nd-rest .nr-table th.num{text-align:end}
 .nd-rest .nr-table .nr-amt{font-family:"IBM Plex Mono",monospace;font-weight:600}
 .nd-rest .nr-table td.lead{font-weight:700}
@@ -196,6 +219,12 @@
 .nd-rest .nr-pull-body::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--nr-shade);mix-blend-mode:multiply;pointer-events:none}
 .nd-rest .nr-pull-body>*{position:relative;z-index:1}
 .nd-rest .nr-form-title{margin:0 0 12px;padding-bottom:8px;border-bottom:3px double rgba(120,40,30,.55);font:900 1.3rem/1.1 "Frank Ruhl Libre",serif;letter-spacing:.2em;color:#8a2a24}
+/* a form that was not accepted comes back open: the reason is written on it in red pencil */
+.nd-rest .nr-pad-error{margin:0 0 14px;padding:9px 13px;border-inline-start:5px solid var(--p-red);border-radius:2px;font-weight:700;font-size:.95rem;line-height:1.45;color:#7d1019;background:rgba(181,32,42,.1)}
+.nd-rest .nr-undo .nr-pad-error{flex:1 1 100%;margin:0;font-size:.88rem}
+.nd-rest .nr-failed{margin:0 0 20px;max-width:none}
+.nd-rest .nr-failed a{white-space:nowrap}
+.nd-rest .nr-pull,.nd-rest .nr-undo{scroll-margin-top:90px}
 @keyframes nr-pull{from{opacity:0;transform:translateY(-14px)}}
 @keyframes nr-drop{from{opacity:0;transform:translateY(-22px) rotate(var(--rot0,0deg))}60%{transform:translateY(2px) rotate(var(--rot,0deg))}}
 @keyframes nr-stamp{from{opacity:0;transform:scale(1.7) rotate(-9deg)}70%{opacity:1;transform:scale(.96) rotate(-4deg)}}
@@ -205,57 +234,63 @@
    VENDORS: a leather business-card album. One clear pocket per contractor: the card on
    top, and under it the committee's own typed slip about that contractor.
    ===================================================================================== */
-.nd-rest .nr-album{padding:58px 24px 28px;border-radius:14px 14px 12px 12px;
+.nd-rest .nr-album{padding:46px 16px 18px;border-radius:14px 14px 12px 12px;
   background:var(--nr-leather),radial-gradient(120% 90% at 80% 0,#7a3a2c,#55251d 55%,#3d1913);
   box-shadow:inset 0 1px 0 rgba(255,220,190,.3),inset 0 0 0 1px rgba(0,0,0,.55),inset 0 0 70px rgba(0,0,0,.4),var(--nr-drop)}
 /* saddle stitching all round */
-.nd-rest .nr-album::before{content:"";position:absolute;inset:10px;border:1.5px dashed rgba(240,208,150,.6);border-radius:8px;pointer-events:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.nd-rest .nr-album::before{content:"";position:absolute;inset:8px;border:1.5px dashed rgba(240,208,150,.6);border-radius:8px;pointer-events:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
 /* the title, blocked in gold foil */
-.nd-rest .nr-album .nr-foil{position:absolute;top:24px;inset-inline:34px;display:flex;justify-content:space-between;gap:12px;margin:0;
+.nd-rest .nr-album .nr-foil{position:absolute;top:19px;inset-inline:28px;display:flex;justify-content:space-between;gap:12px;margin:0;
   font:900 .82rem/1 "Frank Ruhl Libre",serif;letter-spacing:.32em;white-space:nowrap;overflow:hidden;
   color:#e9c97a;background:linear-gradient(100deg,#b88a2c,#fbe9a8 30%,#c79a3a 55%,#f6dc8e 80%,#a97c22);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
   filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
-.nd-rest .nr-pockets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+/* many to a page: three pockets across on a desk, each a card and a short slip */
+.nd-rest .nr-pockets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px;align-items:start}
 /* the black album page behind each pocket, and the plastic over it */
-.nd-rest .nr-pocket{position:relative;padding:16px 13px 13px;border-radius:5px;background:var(--nr-noise),linear-gradient(#191614,#211d1a);
+.nd-rest .nr-pocket{position:relative;padding:11px 8px 8px;border-radius:5px;background:var(--nr-noise),linear-gradient(#191614,#211d1a);
   box-shadow:inset 0 2px 7px rgba(0,0,0,.9),inset 0 0 0 1px rgba(0,0,0,.7),0 1px 0 rgba(255,210,180,.16)}
-.nd-rest .nr-pocket::after{content:"";position:absolute;inset:5px;border-radius:4px;pointer-events:none;z-index:3;
+.nd-rest .nr-pocket::after{content:"";position:absolute;inset:4px;border-radius:4px;pointer-events:none;z-index:3;
   background:linear-gradient(112deg,rgba(255,255,255,.2) 0,rgba(255,255,255,.05) 14%,transparent 34%,transparent 72%,rgba(255,255,255,.08) 100%);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 -8px 10px -8px rgba(255,255,255,.2)}
 /* thumb cut at the mouth of the pocket */
-.nd-rest .nr-pocket::before{content:"";position:absolute;top:5px;left:50%;width:46px;height:14px;margin-left:-23px;border-radius:0 0 23px 23px;z-index:4;pointer-events:none;
+.nd-rest .nr-pocket::before{content:"";position:absolute;top:4px;left:50%;width:40px;height:10px;margin-left:-20px;border-radius:0 0 20px 20px;z-index:4;pointer-events:none;
   background:rgba(0,0,0,.28);box-shadow:inset 0 -1.5px 0 rgba(255,255,255,.4)}
-.nd-rest .nr-bcard{position:relative;z-index:1;min-height:150px;padding:16px 20px 14px;border-radius:2px;display:flex;flex-direction:column;
+.nd-rest .nr-bcard{position:relative;z-index:1;padding:9px 14px 8px;border-radius:2px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:start;
   background:var(--nr-fiber),linear-gradient(#fffdf6,#f5efdf);
-  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgba(0,0,0,.2),0 2px 3px rgba(0,0,0,.55);transform:rotate(var(--rot,-.5deg));--rot0:-3deg;
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .5px rgba(0,0,0,.2),0 2px 3px rgba(0,0,0,.55);transform:rotate(var(--rot,-.3deg));--rot0:-3deg;
   animation:nr-drop .6s var(--nr-e) both;animation-delay:calc(var(--i,0)*60ms)}
-.nd-rest .nr-pocket:nth-child(2n) .nr-bcard{--rot:.45deg;--rot0:3deg}
-.nd-rest .nr-pocket:nth-child(3n) .nr-bcard{--rot:-.15deg}
+.nd-rest .nr-pocket:nth-child(2n) .nr-bcard{--rot:.3deg;--rot0:3deg}
+.nd-rest .nr-pocket:nth-child(3n) .nr-bcard{--rot:-.1deg}
 /* three card stocks, as real cards differ */
-.nd-rest .nr-pocket:nth-child(3n+1) .nr-bcard{border-inline-start:7px solid #23468f}
-.nd-rest .nr-pocket:nth-child(3n+2) .nr-bcard{background:var(--nr-fiber),linear-gradient(#f4f1e8,#e9e4d6);border-top:7px solid #1e6a52}
-.nd-rest .nr-pocket:nth-child(3n) .nr-bcard{background:var(--nr-noise),linear-gradient(#fff,#f3f3f1);border-bottom:7px solid #8a2a24}
-.nd-rest .nr-trade{font:700 .72rem/1.3 Heebo,sans-serif;letter-spacing:.18em;color:#23468f}
+.nd-rest .nr-pocket:nth-child(3n+1) .nr-bcard{border-inline-start:5px solid #23468f}
+.nd-rest .nr-pocket:nth-child(3n+2) .nr-bcard{background:var(--nr-fiber),linear-gradient(#f4f1e8,#e9e4d6);border-top:4px solid #1e6a52}
+.nd-rest .nr-pocket:nth-child(3n) .nr-bcard{background:var(--nr-noise),linear-gradient(#fff,#f3f3f1);border-bottom:4px solid #8a2a24}
+.nd-rest .nr-trade{grid-column:1;font:700 .75rem/1.3 Heebo,sans-serif;letter-spacing:.16em;color:#23468f}
 .nd-rest .nr-pocket:nth-child(3n+2) .nr-trade{color:#1e6a52}.nd-rest .nr-pocket:nth-child(3n) .nr-trade{color:#8a2a24}
-.nd-rest .nr-bcard h2{margin:4px 0 2px;font-size:1.5rem;line-height:1.12;overflow-wrap:anywhere}
-.nd-rest .nr-bcard .nr-tel{margin:6px 0 0;font-size:.74rem;letter-spacing:.1em;color:var(--p-mut)}
-.nd-rest .nr-tel b{font:600 1.12rem/1.2 "IBM Plex Mono",monospace;letter-spacing:.02em;color:var(--p-ink);margin-inline-start:4px}
-.nd-rest .nr-bcard .nr-marks{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:auto 0 0;padding-top:12px}
-.nd-rest .nr-marks .chip{font-size:.8rem;padding:2px 9px 1px;border-width:2px;transform:rotate(-4deg);white-space:normal}
+.nd-rest .nr-bcard h2{grid-column:1;margin:1px 0 0;font-size:1.22rem;line-height:1.15;overflow-wrap:anywhere}
+.nd-rest .nr-bcard .nr-tel{grid-column:1;margin:2px 0 0;font-size:.75rem;letter-spacing:.08em;color:var(--p-mut)}
+/* the number is a link that dials */
+.nd-rest .nr-tel a,.nd-rest .nr-tel b{display:inline-block;padding:3px 0 2px;font:600 1.08rem/1.2 "IBM Plex Mono",monospace;letter-spacing:.02em;margin-inline-start:4px}
+.nd-rest .nr-tel b{color:var(--p-mut);font-family:Heebo,sans-serif;font-size:.9rem}
+.nd-rest .nr-bcard .nr-marks{grid-column:2;grid-row:1/4;display:flex;flex-direction:column;gap:7px;align-items:flex-end;justify-content:center;align-self:center;margin:0;padding:0;max-width:9.5rem}
+.nd-rest .nr-marks .chip{font-size:.78rem;padding:2px 8px 1px;border-width:2px;transform:rotate(-3deg);white-space:normal;text-align:center}
 /* the emergency duty sticker: fluorescent, stuck on by hand */
-.nd-rest .nr-marks .chip.info{border:0;color:#fff;background:linear-gradient(#ff6a3c,#ee4a1c);-webkit-mask-image:none;mask-image:none;border-radius:2px;transform:rotate(2.5deg);
+.nd-rest .nr-marks .chip.info{border:0;color:#fff;background:linear-gradient(#ff6a3c,#ee4a1c);-webkit-mask-image:none;mask-image:none;border-radius:2px;transform:rotate(2deg);
   box-shadow:0 1px 1.5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);text-shadow:0 1px 0 rgba(120,30,0,.5)}
-/* the typed slip */
-.nd-rest .nr-slip{position:relative;z-index:1;margin:9px 3px 0;padding:8px 13px 6px;font-size:.86rem;line-height:1.45;
-  background:var(--nr-fiber),repeating-linear-gradient(#f6efd9 0 27px,#d9cfb0 27px 28px);background-color:#f6efd9;box-shadow:0 1px 2px rgba(0,0,0,.5)}
-.nd-rest .nr-slip>div{display:flex;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;padding:3.5px 0}
-.nd-rest .nr-slip dt{flex:none;font:500 .74rem/1.9 Heebo,sans-serif;letter-spacing:.06em;color:var(--p-mut)}
-.nd-rest .nr-slip dd{margin:0;margin-inline-start:auto;text-align:end;font-family:Cousine,"IBM Plex Mono",monospace;font-size:.84rem;color:var(--p-ink)}
-.nd-rest .nr-slip .chip{font-size:.74rem;-webkit-mask-image:none;mask-image:none}
-.nd-rest .nr-stars{position:relative;display:inline-block;vertical-align:-2px;width:80px;height:16px;background:#c9bf9f;-webkit-mask:var(--nr-star) 0 0/16px 16px repeat-x;mask:var(--nr-star) 0 0/16px 16px repeat-x}
+/* the typed slip: two short facts to a line, the long ones on a line of their own */
+.nd-rest .nr-slip{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:0 14px;margin:5px 2px 0;padding:3px 10px 4px;line-height:1.35;
+  background:var(--nr-fiber),linear-gradient(#f6efd9,#f1e9cf);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.nd-rest .nr-slip>div{display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px;flex-wrap:wrap;min-width:0;padding:3px 0 2px;border-bottom:1px solid #d9cfb0}
+.nd-rest .nr-slip>div:nth-child(3),.nd-rest .nr-slip>div:nth-child(4){grid-column:1/-1}
+.nd-rest .nr-slip>div:last-child,.nd-rest .nr-slip>div:nth-last-child(2):nth-child(odd){border-bottom:0}
+.nd-rest .nr-slip dt{flex:none;font:500 .75rem/1.5 Heebo,sans-serif;letter-spacing:.04em;color:var(--p-mut)}
+.nd-rest .nr-slip dd{margin:0;margin-inline-start:auto;text-align:end;font-family:Cousine,"IBM Plex Mono",monospace;font-size:.8rem;color:var(--p-ink)}
+.nd-rest .nr-slip .chip{font-size:.75rem;padding:0 6px;-webkit-mask-image:none;mask-image:none}
+.nd-rest .nr-stars{position:relative;display:inline-block;vertical-align:-2px;width:70px;height:14px;background:#c9bf9f;-webkit-mask:var(--nr-star) 0 0/14px 14px repeat-x;mask:var(--nr-star) 0 0/14px 14px repeat-x}
 .nd-rest .nr-stars i{position:absolute;inset-block:0;inset-inline-start:0;width:0;background:#d99a12}
 .nd-rest .nr-stars:not(.on){display:none}
-@container nr (max-width:560px){.nd-rest .nr-album{padding:50px 13px 16px}.nd-rest .nr-album .nr-foil{inset-inline:22px;font-size:.7rem;letter-spacing:.2em}}
+@container nr (max-width:560px){.nd-rest .nr-album{padding:42px 9px 12px}.nd-rest .nr-album .nr-foil{inset-inline:20px;font-size:.75rem;letter-spacing:.2em}
+  .nd-rest .nr-slip{gap:0 10px;padding-inline:8px}.nd-rest .nr-slip>div:nth-child(n+5){grid-column:1/-1}.nd-rest .nr-slip>div:nth-last-child(2):nth-child(odd){border-bottom:1px solid #d9cfb0}}
 
 /* =====================================================================================
    EXPENSES: the cloth-bound expense book lies open. Blue feint rules, a red double rule
@@ -307,14 +342,17 @@
    EXPORT: an archive box on the storeroom shelf, being packed. The file tabs standing in
    it are the folders of the ZIP; the label on the front is the manifest.
    ===================================================================================== */
-.nd-rest .nr-pack{padding:34px 26px 0;border-radius:10px;border-bottom:16px solid #8b9198;
-  background:var(--nr-noise),linear-gradient(#d9dad6,#c4c6c2 70%,#9c9f9c);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 0 -1px 0 rgba(0,0,0,.5),0 2px 0 #5b6066,var(--nr-drop)}
+.nd-rest .nr-pack{position:relative;margin:0 0 26px;padding:14px 26px 0;border-bottom:14px solid #8b9198;box-shadow:0 2px 0 #4c5157}
+/* the two brackets that carry the shelf */
+.nd-rest .nr-pack::after{content:"";position:absolute;inset-inline:9%;top:100%;height:34px;margin-top:14px;pointer-events:none;
+  background:linear-gradient(90deg,#7b8188,#c9ced4 40%,#6c7279) 0 0/12px 100% no-repeat,linear-gradient(90deg,#7b8188,#c9ced4 40%,#6c7279) 100% 0/12px 100% no-repeat;opacity:.9}
+.nd-rest .nr-pack{margin-bottom:64px}
+.nd-rest .nr-pack .nr-box-front.nr-scene{margin:0}
 .nd-rest .nr-box{position:relative;max-width:760px;margin:0 auto;filter:drop-shadow(0 10px 6px rgba(0,0,0,.35))}
 .nd-rest .nr-tabs{list-style:none;display:flex;flex-wrap:wrap-reverse;gap:0 3px;margin:0 22px -6px;padding:0;align-items:flex-end;justify-content:center}
-.nd-rest .nr-tabs li{position:relative;padding:6px 10px 14px;border-radius:5px 5px 0 0;font:700 .72rem/1.2 Cousine,monospace;color:#3a2c10;
+.nd-rest .nr-tabs li{position:relative;padding:6px 10px 14px;border-radius:5px 5px 0 0;font:700 .75rem/1.2 Cousine,monospace;color:#3a2c10;
   background:var(--nr-fiber),linear-gradient(#f3dfae,#e2c888);box-shadow:inset 0 1.5px 0 #fff3cf,inset 0 0 0 .5px rgba(110,80,20,.5),0 -2px 3px rgba(0,0,0,.25);
-  transform:translateY(calc(var(--up,0)*1px)) rotate(var(--tr,0deg));animation:nr-file .7s var(--nr-e) both;animation-delay:calc(var(--i,0)*70ms)}
+  filter:brightness(var(--nr-dim));transform:translateY(calc(var(--up,0)*1px)) rotate(var(--tr,0deg));animation:nr-file .7s var(--nr-e) both;animation-delay:calc(var(--i,0)*70ms)}
 .nd-rest .nr-tabs li:nth-child(3n+1){--up:3;--tr:-.8deg}.nd-rest .nr-tabs li:nth-child(3n+2){--up:-2;--tr:.6deg;background:var(--nr-fiber),linear-gradient(#ecd59d,#d9bc77)}.nd-rest .nr-tabs li:nth-child(4n){--up:5}
 @keyframes nr-file{from{opacity:0;transform:translateY(-34px) rotate(var(--tr,0deg))}}
 .nd-rest .nr-box-front{position:relative;z-index:1;padding:26px 26px 26px;border-radius:3px 3px 0 0;
@@ -329,7 +367,7 @@
   box-shadow:0 2px 3px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.3);transform:rotate(-.7deg)}
 .nd-rest .nr-box-label{position:relative;padding:18px 22px 14px;background:var(--nr-fiber),linear-gradient(#fffef6,#f4eedb);border-radius:2px;
   box-shadow:0 1px 2px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.08);transform:rotate(.3deg)}
-.nd-rest .nr-box-label .nr-box-kicker{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding-bottom:7px;border-bottom:2px solid #26221a;font:700 .74rem/1.3 Cousine,monospace;letter-spacing:.12em}
+.nd-rest .nr-box-label .nr-box-kicker{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding-bottom:7px;border-bottom:2px solid #26221a;font:700 .75rem/1.3 Cousine,monospace;letter-spacing:.12em}
 .nd-rest .nr-manifest{list-style:none;margin:0;padding:0;counter-reset:m}
 .nd-rest .nr-manifest li{display:flex;justify-content:space-between;align-items:baseline;gap:4px 14px;flex-wrap:wrap;padding:7px 0;border-bottom:1px dotted rgba(60,40,10,.4);counter-increment:m}
 .nd-rest .nr-manifest li:last-child{border-bottom:0}
@@ -342,8 +380,8 @@
 .nd-rest .nr-box-go{text-align:center}
 .nd-rest .nr-box-go .btn{min-height:52px;font-size:1.08rem;padding-inline:28px}
 .nd-rest .nr-box-go p{margin:14px 0 0;color:#3d2b10;font-size:.9rem}
-@container nr (max-width:560px){.nd-rest .nr-pack{padding:22px 10px 0}.nd-rest .nr-box-front{padding:22px 14px}.nd-rest .nr-pack .nr-tape{margin-inline:-18px;padding-inline:18px;font-size:.84rem}
-  .nd-rest .nr-tabs{margin-inline:8px}.nd-rest .nr-tabs li{font-size:.64rem;padding:5px 6px 12px}.nd-rest .nr-box-label{padding:14px 14px 10px}}
+@container nr (max-width:560px){.nd-rest .nr-pack{padding:10px 6px 0}.nd-rest .nr-box-front{padding:22px 14px}.nd-rest .nr-pack .nr-tape{margin-inline:-18px;padding-inline:18px;font-size:.84rem}
+  .nd-rest .nr-tabs{margin-inline:8px}.nd-rest .nr-tabs li{font-size:.75rem;padding:5px 6px 12px}.nd-rest .nr-box-label{padding:14px 14px 10px}}
 
 /* =====================================================================================
    PAYMENT LISTS: a wooden in-tray holds the approved invoices that wait; each list is a
@@ -360,6 +398,7 @@
 .nd-rest .nr-tray .nr-lines{margin-bottom:16px;border-top:2px solid #26221a;border-bottom:2px solid #26221a}
 .nd-rest .nr-tray .nr-lines .num{font-family:"IBM Plex Mono",monospace;font-weight:600}
 .nd-rest .nr-tray .nr-flag{margin:16px 0 0;padding:10px 14px;border:0;border-radius:2px;border-inline-start:6px solid #f4b400;background:linear-gradient(#fff3bf,#ffe98f);color:#3a2c10;box-shadow:0 1px 2px rgba(0,0,0,.3);transform:rotate(.3deg)}
+.nd-rest .nr-tray .nr-flag::before{content:none}
 .nd-rest .nr-order{padding:0 0 4px;border-radius:2px;background:var(--nr-fiber),linear-gradient(#f3f8f4,#e6efe9);
   box-shadow:inset 0 0 0 1px rgba(40,90,70,.25),0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
 .nd-rest .nr-order.done{background:var(--nr-fiber),linear-gradient(#f4f3ec,#e9e7dc)}
@@ -367,7 +406,7 @@
 .nd-rest .nr-order-head{position:relative;display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:end;padding:18px 24px 14px;border-bottom:2px solid #1e5a48;
   background:repeating-radial-gradient(circle at 0 100%,transparent 0 5px,rgba(30,110,85,.13) 5px 6px),repeating-radial-gradient(circle at 100% 0,transparent 0 5px,rgba(30,110,85,.13) 5px 6px)}
 .nd-rest .nr-order.done .nr-order-head{border-bottom-color:#5b5548;background:repeating-radial-gradient(circle at 0 100%,transparent 0 5px,rgba(90,85,70,.12) 5px 6px),repeating-radial-gradient(circle at 100% 0,transparent 0 5px,rgba(90,85,70,.12) 5px 6px)}
-.nd-rest .nr-order-kicker{grid-column:1/-1;margin:0 0 4px;font:700 .74rem/1.3 Heebo,sans-serif;letter-spacing:.16em;color:#1e5a48}
+.nd-rest .nr-order-kicker{grid-column:1/-1;margin:0 0 4px;font:700 .75rem/1.3 Heebo,sans-serif;letter-spacing:.16em;color:#1e5a48}
 .nd-rest .nr-order.done .nr-order-kicker{color:#5b5548}
 .nd-rest .nr-order h2{margin:0;font-size:1.7rem}
 .nd-rest .nr-order h2 .num{font-family:"Frank Ruhl Libre",serif}
@@ -459,23 +498,33 @@
    DOCUMENTS: three lever-arch binders stand in the bookcase; under it, the index page of
    each binder, punched and filed.
    ===================================================================================== */
-.nd-rest .nr-shelf{max-width:520px;display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;padding:26px 30px 0;border-radius:6px;border:12px solid transparent;border-bottom-width:20px;
+.nd-rest .nr-shelf{display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;margin-bottom:18px;padding:12px 22px 0;border-radius:5px;border:8px solid transparent;border-bottom-width:14px;
   background:var(--nr-grain) padding-box,linear-gradient(#4a321b,#5f4225 70%,#3a2612) padding-box,var(--nr-grain) border-box,linear-gradient(#a5723e,#8a5c30) border-box;
   box-shadow:inset 0 14px 22px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.35),var(--nr-drop)}
-.nd-rest .nr-scene a.nr-spine{position:relative;flex:1 1 128px;min-width:0;height:250px;border-radius:5px 5px 1px 1px;text-decoration:none;color:var(--p-ink);
+.nd-rest .nr-scene a.nr-spine{position:relative;flex:0 1 200px;min-width:0;height:86px;border-radius:5px 5px 1px 1px;text-decoration:none;color:var(--p-ink);
   background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.1) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-marble),#17171a;
   box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 -1px 0 rgba(0,0,0,.6),4px 0 6px -2px rgba(0,0,0,.6);transform-origin:50% 100%;transition:transform .35s var(--nr-e)}
 .nd-rest a.nr-spine.s2{background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.16) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-cloth),#2b4f9c}
-.nd-rest a.nr-spine.s3{background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.16) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-cloth),#9a2f2a;transform:rotate(-2.2deg) translateX(4px)}
-.nd-rest a.nr-spine:hover,.nd-rest a.nr-spine:focus-visible{transform:translateY(-12px)}
-.nd-rest a.nr-spine.s3:hover,.nd-rest a.nr-spine.s3:focus-visible{transform:rotate(0) translateY(-12px)}
-.nd-rest .nr-spine-label{position:absolute;top:26px;inset-inline:11px;min-height:112px;padding:12px 5px 8px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;
+.nd-rest a.nr-spine.s3{background:linear-gradient(90deg,rgba(0,0,0,.45),transparent 12%,rgba(255,255,255,.16) 30%,transparent 55%,rgba(0,0,0,.5)),var(--nr-cloth),#9a2f2a;transform:rotate(-1.4deg) translateX(3px)}
+.nd-rest a.nr-spine:hover,.nd-rest a.nr-spine:focus-visible{transform:translateY(-6px)}
+.nd-rest a.nr-spine.s3:hover,.nd-rest a.nr-spine.s3:focus-visible{transform:rotate(0) translateY(-6px)}
+.nd-rest .nr-spine-label{position:absolute;inset:9px 9px 11px;padding:5px 5px 4px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:center;
   background:linear-gradient(#fffef6,#f1ecd9);border-radius:1px;box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 2px 3px rgba(0,0,0,.18)}
-.nd-rest .nr-spine-label b{font:400 1.45rem/1.05 "Gveret Levin",Heebo,sans-serif;color:#1d3f9c;overflow-wrap:anywhere}
-.nd-rest .nr-spine-label small{font:400 .72rem/1.3 Cousine,monospace;color:var(--p-mut)}
-/* the steel-rimmed finger hole */
-.nd-rest .nr-spine i{position:absolute;bottom:30px;left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;
-  background:radial-gradient(circle,#0c0a08 0 9px,#3a3d42 10px,#eef0f2 12px,#9aa0a9 14px,#5a5e66 16px,transparent 17px);box-shadow:0 1px 2px rgba(0,0,0,.6)}
+.nd-rest .nr-spine-label b{font:400 1.25rem/1 "Gveret Levin",Heebo,sans-serif;color:#1d3f9c;overflow-wrap:anywhere}
+.nd-rest .nr-spine-label small{font:400 .75rem/1.3 Cousine,monospace;color:var(--p-mut)}
+.nd-rest .nr-spine i{display:none}
+/* the finder: an index card with a search box and the binder to look in */
+.nd-rest .nr-find{position:relative;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin:0 0 18px;padding:12px 16px 10px;border-radius:2px;color:var(--p-ink);color-scheme:light;
+  background:linear-gradient(transparent 0 6px,rgba(181,54,46,.55) 6px 7px,transparent 7px),var(--nr-fiber),linear-gradient(#fffef6,#f4eedb);
+  box-shadow:0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 1px 2px rgba(0,0,0,.3),0 12px 14px -10px rgba(0,0,0,.45)}
+.nd-rest .nr-find::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--nr-shade);mix-blend-mode:multiply;pointer-events:none}
+.nd-rest .nr-find .nr-field{flex:1 1 260px;margin:0}
+.nd-rest .nr-find .nr-find-kind{flex:0 1 210px}
+.nd-rest .nr-find input[type="search"]{width:100%;min-height:44px;padding:8px 12px;font:500 1rem/1.3 Heebo,sans-serif;color:#1c1912;background:#fffef8;border:1px solid #a89c7c;border-radius:3px;
+  box-shadow:inset 0 2px 3px rgba(70,50,10,.16),0 1px 0 rgba(255,255,255,.7)}
+.nd-rest .nr-find select{min-height:44px}
+.nd-rest .nr-find-count{flex:1 1 100%;min-height:1.4em;margin:0;font-size:.86rem;color:var(--p-mut)}
+.nd-rest .nr-find-count:empty{display:none}
 .nd-rest .nr-binders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:22px;margin:0 0 26px}
 .nd-rest .nr-binders .nr-sheet{margin:0}
 .nd-rest .nr-binders .nr-sheet.s3{grid-column:1/-1}
@@ -485,20 +534,36 @@
   box-shadow:0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
 .nd-rest .nr-sheet.s2{border-top-color:#2b4f9c}.nd-rest .nr-sheet.s3{border-top-color:#9a2f2a}
 .nd-rest .nr-sheet h2{scroll-margin-top:90px}
+.nd-rest .nr-sheet .nr-lines>li{padding:8px 0}
 .nd-rest .nr-sheet .chip{margin-inline-start:6px}
 .nd-rest .nr-sheet.nr-pulled{animation:nr-pulled .7s var(--nr-e)}
 @keyframes nr-pulled{0%{transform:translateY(-16px) rotate(-.8deg)}55%{transform:translateY(3px)}}
 .nd-rest .nr-filing .nr-pull-body{background:var(--nr-fiber),linear-gradient(#f3dfae,#e6cc8e)}
-@container nr (max-width:560px){.nd-rest .nr-shelf{padding:18px 8px 0;border-width:8px;border-bottom-width:14px;justify-content:center}.nd-rest .nr-scene a.nr-spine{height:220px}
-  .nd-rest .nr-spine-label{inset-inline:6px}.nd-rest .nr-spine-label b{font-size:1.2rem}.nd-rest .nr-sheet{padding:18px 16px 12px;padding-inline-start:44px;background-position:calc(100% - 10px) 30px,calc(100% - 10px) calc(100% - 30px),0 0,0 0}}
+@container nr (max-width:560px){.nd-rest .nr-shelf{padding:10px 6px 0;border-width:6px;border-bottom-width:11px;gap:4px}.nd-rest .nr-scene a.nr-spine{flex:1 1 0;height:92px}
+  .nd-rest .nr-spine-label{inset:7px 6px 9px}.nd-rest .nr-spine-label b{font-size:1.05rem}.nd-rest .nr-sheet{padding:18px 16px 12px;padding-inline-start:44px;background-position:calc(100% - 10px) 30px,calc(100% - 10px) calc(100% - 30px),0 0,0 0}}
 
 /* =====================================================================================
    REPORTS: every monthly report is a bound booklet lying on the desk, its title in the
    window of the cover. Beside them the month-end dater, the half-year and annual volumes,
    and the black-and-red ledger itself.
    ===================================================================================== */
-.nd-rest .nr-rack{padding:22px 24px 28px;border-radius:9px;background:var(--nr-grain),linear-gradient(#8c6238,#75502c 60%,#684525);background-size:600px 300px,auto;
-  box-shadow:inset 0 1px 0 rgba(255,225,180,.4),inset 0 0 0 1px rgba(0,0,0,.45),var(--nr-drop)}
+.nd-rest .nr-rack{position:relative;margin:0 0 30px}
+.nd-rest .nr-rack>.nr-note{filter:brightness(var(--nr-dim))}
+.nd-rest .nr-covers .nr-cover.nr-scene{margin:0}
+/* the index sheet of the older months: one ruled line a month */
+.nd-rest .nr-index{margin:26px 0 0;padding:16px 18px 8px;border-radius:2px;background:var(--nr-fiber),linear-gradient(#fffef6,#f4eedb);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 1px 0 var(--nr-pg2),0 2px 0 var(--nr-pg1),0 3px 0 var(--nr-pg2),0 1px 2px rgba(0,0,0,.3),var(--nr-drop)}
+.nd-rest .nr-index h3{margin:0 0 6px;padding:0 10px;font:900 1.2rem/1.2 "Frank Ruhl Libre",serif;color:var(--p-ink)}
+.nd-rest .nr-index h3 .muted{font:500 .9rem Heebo,sans-serif}
+.nd-rest .nr-index .nr-table th,.nd-rest .nr-index .nr-table td{padding:7px 10px;vertical-align:baseline}
+.nd-rest .nr-index .nr-table tbody tr:last-child td{border-bottom:0}
+.nd-rest .nr-index .nr-table td.lead{white-space:nowrap}
+.nd-rest .nr-index .nr-table td .muted{font-size:.84rem}
+.nd-rest .nr-index .nr-table a.nr-doc{margin-inline-end:14px;white-space:nowrap}
+.nd-rest .nr-index a.nr-doc.conf{color:var(--p-red)}
+.nd-rest .nr-why>summary{cursor:pointer;min-height:28px;font-size:.9rem;font-weight:700;color:var(--p-red);text-decoration:underline;text-underline-offset:3px}
+.nd-rest .nr-why ul{margin:6px 0;padding-inline-start:18px;max-width:64ch;font-size:.9rem}
+.nd-rest .nr-why p{margin:0 0 4px;font-size:.9rem}
 .nd-rest .nr-rack>h2{display:inline-block;margin:0 0 18px;padding:6px 16px 5px;border-radius:2px;font:700 .86rem/1.3 Heebo,sans-serif;letter-spacing:.16em;color:#3a2a08;
   background:linear-gradient(#f3dc9a,#c9a348 45%,#e8cc7c 60%,#b08a34);box-shadow:inset 0 1px 0 #fff3c9,0 1px 2px rgba(0,0,0,.6),0 0 0 1px #6b4f16}
 .nd-rest .nr-covers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,268px),1fr));gap:24px 22px;align-items:start}
@@ -514,7 +579,7 @@
   background:linear-gradient(270deg,#0b0b0c,#3a3b3f 30%,#77797f 45%,#1b1b1d 70%,#050505);box-shadow:-2px 0 3px rgba(0,0,0,.5)}
 .nd-rest .nr-cover-win{padding:12px 14px 14px;margin:0 0 14px;background:var(--nr-fiber),linear-gradient(#fffef6,#f2ecd8);color:var(--p-ink);border-radius:1px;
   box-shadow:inset 0 3px 5px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.2)}
-.nd-rest .nr-cover-kicker{display:block;font:500 .7rem/1.4 Heebo,sans-serif;letter-spacing:.14em;color:var(--p-mut)}
+.nd-rest .nr-cover-kicker{display:block;font:500 .75rem/1.4 Heebo,sans-serif;letter-spacing:.14em;color:var(--p-mut)}
 .nd-rest .nr-cover-win strong{display:block;margin-top:4px;font:900 1.75rem/1.1 "Frank Ruhl Libre",serif}
 .nd-rest .nr-cover .nr-cover-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .nd-rest .nr-cover .nr-cover-status .chip{white-space:normal;padding:3px 10px 2px;font-size:.8rem;background:#fbf8ec;-webkit-mask-image:none;mask-image:none;border-width:2px;box-shadow:0 1px 2px rgba(0,0,0,.4)}
@@ -565,9 +630,68 @@
 .nd-rest .nr-pinkas-label p{margin:0}
 .nd-rest .nr-pinkas .nr-ribbons{display:flex;gap:10px;flex-wrap:wrap;margin:0}
 .nd-rest .nr-generated{border-top-color:#5b5548}
-@container nr (max-width:560px){.nd-rest .nr-rack{padding:16px 14px 22px}.nd-rest .nr-close{flex-direction:column;align-items:stretch;padding:18px 16px}.nd-rest .nr-dater{display:none}
+@container nr (max-width:560px){.nd-rest .nr-index{padding:14px 6px 6px}.nd-rest .nr-close{flex-direction:column;align-items:stretch;padding:18px 16px}.nd-rest .nr-dater{display:none}
   .nd-rest .nr-volume{padding:26px 22px 22px;padding-inline-start:38px}.nd-rest .nr-pinkas{padding:30px 22px}.nd-rest .nr-cover{min-height:0}}
 
 /* under the lamp the paper is darker, so the stamps are inked darker to stay readable */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-rest .chip.good{color:#0e5a2e}:root:not([data-theme="light"]) .nd-rest .chip.warn{color:#6b3900}:root:not([data-theme="light"]) .nd-rest .chip.bad{color:#94101b}:root:not([data-theme="light"]) .nd-rest :not(.nr-marks)>.chip.info{color:#1c3f9e}:root:not([data-theme="light"]) .nd-rest .chip.plain{color:#403a2f}}
 :root[data-theme="dark"] .nd-rest .chip.good{color:#0e5a2e}:root[data-theme="dark"] .nd-rest .chip.warn{color:#6b3900}:root[data-theme="dark"] .nd-rest .chip.bad{color:#94101b}:root[data-theme="dark"] .nd-rest :not(.nr-marks)>.chip.info{color:#1c3f9e}:root[data-theme="dark"] .nd-rest .chip.plain{color:#403a2f}
+
+/* =====================================================================================
+   PRINT: the data, not the scenery. Black on white, no desk, no textures, no shadows, no
+   decorative objects and no forms; the tables print as tables whatever the paper width.
+   ===================================================================================== */
+@media print{
+  .nd-rest{padding:0;font-size:11pt;--nr-ink:#000;--nr-mut:#333;--nr-line:#999;--p-ink:#000;--p-mut:#333;--p-link:#000;--p-red:#000;--p-rule:#999;--nr-dim:1}
+  .nd-rest,.nd-rest *,.nd-rest *::before,.nd-rest *::after{background:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;transform:none!important;
+    animation:none!important;transition:none!important;-webkit-mask-image:none!important;mask-image:none!important;color:#000!important;-webkit-text-fill-color:#000!important;border-color:#999!important}
+  .nd-rest .nr-scene::after,.nd-rest .nr-album::before,.nd-rest .nr-pocket::before,.nd-rest .nr-pocket::after,.nd-rest .nr-ledger::before,.nd-rest .nr-tray::before,.nd-rest .nr-tray-sheet::after,
+  .nd-rest .nr-receipts::before,.nd-rest .nr-cover::before,.nd-rest .nr-memo::before,.nd-rest .nr-box-front::before,.nd-rest .nr-pack::after,.nd-rest a.nr-doc::before,.nd-rest .unavailable::before{content:none!important}
+  .nd-rest form,.nd-rest .btn,.nd-rest .nr-pull,.nd-rest .nr-undo,.nd-rest .nr-find,.nd-rest .nr-shelf,.nd-rest .nr-spike,.nd-rest .nr-foil,.nd-rest .nr-tabs,.nd-rest .nr-box-hole,.nd-rest .nr-box-go,
+  .nd-rest .nr-dater,.nd-rest .nr-close,.nd-rest .nr-volumes,.nd-rest .nr-pinkas,.nd-rest .nr-tube-glass,.nd-rest .nr-stars,.nd-rest .nr-failed,.nd-rest .nr-head-act,.nd-rest .pager,.nd-rest .nr-cal-rings{display:none!important}
+  .nd-rest .nr-head{margin:0 0 12pt;gap:6pt 24pt}
+  .nd-rest .nr-head h1{font-size:20pt}
+  .nd-rest .nr-sum b,.nd-rest .nr-counter .value,.nd-rest .nr-tally-row b{font-size:15pt}
+  .nd-rest .nr-scene,.nd-rest .nr-pack,.nd-rest .nr-rack,.nd-rest .nr-counter,.nd-rest .nr-printout-page,.nd-rest .nr-receipts-page,.nd-rest .nr-ledger-page,.nd-rest .nr-tray-sheet,.nd-rest .nr-box-front,.nd-rest .nr-box-label,
+  .nd-rest .nr-order-head,.nd-rest .nr-sign,.nd-rest .nr-pack .nr-tape{margin:0 0 10pt;padding:0;border:0;border-radius:0}
+  .nd-rest .nr-pack .nr-tape{font-weight:700;text-align:start}
+  .nd-rest .nr-scene h2,.nd-rest .nr-rack>h2,.nd-rest .nr-index h3{margin:0 0 4pt;padding:0;font:700 13pt/1.3 Heebo,Arial,sans-serif;letter-spacing:0}
+  .nd-rest .nr-scene a{text-decoration:none}
+  .nd-rest .chip{padding:0 3pt;border:1px solid #666!important;font-size:8.5pt}
+  /* tables stay tables */
+  .nd-rest .nr-scroll{overflow:visible}
+  .nd-rest .nr-table{display:table!important;width:100%;font:10pt/1.35 Heebo,Arial,sans-serif!important}
+  .nd-rest .nr-table thead{display:table-header-group!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important}
+  .nd-rest .nr-table tbody{display:table-row-group!important}
+  .nd-rest .nr-table tr{display:table-row!important;padding:0!important;break-inside:avoid}
+  .nd-rest .nr-table th,.nd-rest .nr-table td,.nd-rest .nr-table td.num{display:table-cell!important;width:auto!important;min-height:0;padding:2.5pt 5pt!important;border:0!important;border-bottom:.5pt solid #999!important;font-size:10pt!important;text-align:start;direction:inherit}
+  .nd-rest .nr-table th{border-bottom:1pt solid #000!important;font-weight:700;letter-spacing:0}
+  .nd-rest .nr-table td.num,.nd-rest .nr-table th.num{text-align:end!important}
+  .nd-rest .nr-table td::before{content:none!important}
+  .nd-rest .nr-table .nr-amt{font-family:"IBM Plex Mono",monospace}
+  /* lists and cards */
+  .nd-rest .nr-lines>li{padding:3pt 0;break-inside:avoid}
+  .nd-rest .nr-pockets{display:block}
+  .nd-rest .nr-pocket{margin:0 0 6pt;padding:4pt 0;border:0!important;border-bottom:.5pt solid #999!important;border-radius:0;break-inside:avoid}
+  .nd-rest .nr-bcard{display:block;padding:0;border:0!important}
+  .nd-rest .nr-bcard h2{display:inline;font-size:12pt}
+  .nd-rest .nr-bcard .nr-tel,.nd-rest .nr-bcard .nr-marks{display:inline;margin:0 8pt}
+  .nd-rest .nr-slip{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14pt;margin:2pt 0 0;padding:0}
+  .nd-rest .nr-slip>div,.nd-rest .nr-slip>div:nth-child(3),.nd-rest .nr-slip>div:nth-child(4){grid-column:auto;border:0!important;padding:0}
+  .nd-rest .nr-slip dd{font:9.5pt Heebo,Arial,sans-serif}
+  .nd-rest .nr-covers{display:block}
+  .nd-rest .nr-cover{display:block;min-height:0;margin:0 0 8pt!important;padding:0 0 6pt;border:0!important;border-bottom:.5pt solid #999!important;break-inside:avoid}
+  .nd-rest .nr-cover-win{padding:0;margin:0}
+  .nd-rest .nr-cover-win strong{display:inline;font:700 12pt Heebo,Arial,sans-serif}
+  .nd-rest .nr-cover .nr-copies{display:none}
+  .nd-rest .nr-memo{padding:0}
+  .nd-rest .nr-totals>div{justify-content:flex-start;gap:8pt;padding:1pt 0;border:0!important}
+  .nd-rest .nr-why>summary{list-style:none}
+  .nd-rest .nr-binders{display:block}
+  .nd-rest .nr-sheet{margin:0 0 12pt;padding:0;border:0!important}
+  .nd-rest .nr-counter{display:flex;gap:24pt}
+  .nd-rest .nr-counter .nr-scene{padding:0}
+  .nd-rest .nr-tally-row{display:flex;gap:14pt}
+  .nd-rest .nr-tally-row>span{padding:0}
+  .nd-rest .nr-manifest li{padding:2pt 0}
+}

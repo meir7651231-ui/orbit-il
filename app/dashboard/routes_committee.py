@@ -126,6 +126,13 @@ def page(request: Request, template: str, user: CurrentUser, building: Building,
                   statement=alerts.statement_status(db, building.id), **context)
 
 
+def pad_form(pad: str, error: str, **data: str) -> dict:
+    """A form of a pull-out pad that was not accepted: which pad to reopen, the sentence that says
+    why, and what the user typed (so nothing has to be typed again). The page is drawn again in
+    the same answer, with status 422."""
+    return {"pad": pad, "error": error, "data": data}
+
+
 def lock(db: Session) -> None:
     """Before recording a payment or importing a statement: start a fresh transaction that
     holds the write lock, so receipt numbers are given one at a time (package 3 rule)."""
@@ -372,11 +379,23 @@ def receipt_file(receipt_id: int, building: Building = Depends(building_of), db:
 def billing(request: Request, period: str | None = None, cpage: int | None = Query(None, ge=1, le=100_000),
             ppage: int | None = Query(None, ge=1, le=100_000), building: Building = Depends(building_of),
             user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
+    return billing_page(request, building, user, db, period, cpage, ppage)
+
+
+def _page_no(text: str) -> int | None:
+    return int(text) if text.strip().isdigit() and 1 <= int(text) <= 100_000 else None
+
+
+def billing_page(request: Request, building: Building, user: CurrentUser, db: Session, period: str | None = None,
+                 cpage: int | None = None, ppage: int | None = None, form: dict | None = None, status: int = 200) -> HTMLResponse:
+    """The billing screen. `form` is a pad that was not accepted (see pad_form)."""
     periods = sorted({p for p in db.scalars(select(Charge.period).where(Charge.building_id == building.id).distinct())
                       if common.PERIOD_RE.match(p or "")}, reverse=True)
     current = period_of(local_today())
     if period is None or not common.PERIOD_RE.match(period):
         period = current if current in periods or not periods else periods[0]
+    if period not in periods:                 # a month with payments but no charges yet is still a month one can pick
+        periods = sorted({*periods, period}, reverse=True)
     units = {u.id: u for u in charges.building_units(db, building.id)}
     charge_rows = []
     for charge in db.scalars(select(Charge).where(Charge.building_id == building.id, Charge.period == period)
@@ -396,22 +415,37 @@ def billing(request: Request, period: str | None = None, cpage: int | None = Que
                 periods=periods, collection=ledger.collection_status(db, building.id, period),
                 charges_pager=paginate(charge_rows, cpage, LIST_PAGE), payments_pager=paginate(payment_rows, ppage, LIST_PAGE),
                 units=list(units.values()), today=local_today(),
-                next_period=common.shift_period(current, 1), current_period=current)
+                next_period=common.shift_period(current, 1), current_period=current, form=form, status=status)
 
 
 @router.post("/billing/payments")
-def record_manual_payment(building_id: int, unit_id: int = Form(...), amount: str = Form(...), method: str = Form(...),
-                          received_on: str = Form(""), back: str = Form(""), user: CurrentUser = Depends(get_current_user),
+def record_manual_payment(request: Request, building_id: int, unit_id: int = Form(...), amount: str = Form(""),
+                          method: str = Form(""), received_on: str = Form(""), back: str = Form(""), view: str = Form(""),
+                          building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                           db: Session = Depends(get_db)) -> Response:
     """Cash or a cheque the committee deposited and reports, or a transfer it identified
-    (plan obstacle 5). Calls payments.record_payment with source=manual."""
+    (plan obstacle 5). Calls payments.record_payment with source=manual. A form of the billing
+    screen that is not accepted comes back open, with what was typed and the reason."""
     target = url(building_id, f"/units/{unit_id}" if back == "unit" else "/billing")
+
+    def fail(message: str, exc: HTTPException | None = None) -> Response:
+        db.rollback()
+        if back == "unit":                     # the form on the unit page keeps its own answer
+            if exc is not None:
+                raise exc
+            return redirect(target, err=message)
+        return billing_page(request, building, user, db, view or None, status=422, form=pad_form(
+            "payment", message, unit_id=str(unit_id), amount=amount, method=method, received_on=received_on))
+
     if method not in ("cash_reported", "cheque", "bank_transfer"):
-        return redirect(target, err="אמצעי התשלום אינו תקין.")
-    agorot = parse_amount(amount)
-    day = parse_date(received_on) if received_on.strip() else local_today()
+        return fail("אמצעי התשלום אינו תקין.")
+    try:
+        agorot = parse_amount(amount)
+        day = parse_date(received_on) if received_on.strip() else local_today()
+    except HTTPException as exc:
+        return fail(str(exc.detail), exc)
     if day > local_today():
-        return redirect(target, err="תאריך התשלום אינו יכול להיות בעתיד.")
+        return fail("תאריך התשלום אינו יכול להיות בעתיד.")
     lock(db)
     unit = unit_of(db, unit_id, building_id)
     try:
@@ -421,68 +455,91 @@ def record_manual_payment(building_id: int, unit_id: int = Form(...), amount: st
         payment = payments.record_payment(db, building_id=building_id, unit_id=unit.id, amount_agorot=agorot, method=method,
                                           source="manual", received_at=received_at)
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return fail(explain(exc))
     audit.record(db, action="manual_payment_recorded", entity="payments", entity_id=payment.id, building_id=building_id,
                  after={"unit_id": unit.id, "amount_agorot": agorot, "method": method})
     db.commit()
+    if back != "unit":                 # show the month the payment belongs to, so the new line is on screen
+        target = url(building_id, f"/billing?period={period_of(day)}")
     return redirect(target, ok=f"התשלום נרשם לדירה {unit.number}, והופקה קבלה.")
 
 
 @router.post("/billing/payments/{payment_id}/reverse")
-def reverse_payment(building_id: int, payment_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
-                    db: Session = Depends(get_db)) -> Response:
-    target = url(building_id, "/billing")
+def reverse_payment(request: Request, building_id: int, payment_id: int, reason: str = Form(""), view: str = Form(""),
+                    cpage: str = Form(""), ppage: str = Form(""), building: Building = Depends(building_of),
+                    user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    target = url(building_id, f"/billing?period={view}" if common.PERIOD_RE.match(view) else "/billing")
+
+    def fail(message: str) -> Response:
+        db.rollback()
+        return billing_page(request, building, user, db, view or None, _page_no(cpage), _page_no(ppage), status=422,
+                            form=pad_form(f"reverse-{payment_id}", message, reason=reason))
+
     if not reason.strip():
-        return redirect(target, err="כדי לבטל תשלום צריך לכתוב סיבה (למשל: צ'ק חזר).")
+        return fail("כדי לבטל תשלום צריך לכתוב סיבה (למשל: צ'ק חזר).")
     lock(db)
     own(db, Payment, payment_id, building_id, "התשלום")
     try:
         payments.reverse_payment(db, payment_id, reason.strip())
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return fail(explain(exc))
     db.commit()
     return redirect(target, ok="התשלום בוטל. הקבלה נשארת במספור, והחיוב חזר להיות פתוח.")
 
 
 @router.post("/billing/charges/{charge_id}/cancel")
-def cancel_charge(building_id: int, charge_id: int, reason: str = Form(""), user: CurrentUser = Depends(get_current_user),
-                  db: Session = Depends(get_db)) -> Response:
+def cancel_charge(request: Request, building_id: int, charge_id: int, reason: str = Form(""), cpage: str = Form(""),
+                  ppage: str = Form(""), building: Building = Depends(building_of),
+                  user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
     charge = own(db, Charge, charge_id, building_id, "החיוב")
-    target = url(building_id, f"/billing?period={charge.period}")
+    period = charge.period
+    target = url(building_id, f"/billing?period={period}")
+
+    def fail(message: str) -> Response:
+        db.rollback()
+        return billing_page(request, building, user, db, period, _page_no(cpage), _page_no(ppage), status=422,
+                            form=pad_form(f"cancel-{charge_id}", message, reason=reason))
+
     if not reason.strip():
-        return redirect(target, err="כדי לבטל חיוב צריך לכתוב סיבה.")
+        return fail("כדי לבטל חיוב צריך לכתוב סיבה.")
     try:
         charges.cancel_charge(db, charge.id, reason.strip())
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return fail(explain(exc))
     db.commit()
     return redirect(target, ok="החיוב בוטל.")
 
 
 @router.post("/billing/special-charge")
-def special_charge(building_id: int, description: str = Form(""), per_unit: str = Form(...), period: str = Form(...),
-                   confirm: str = Form(""), user: CurrentUser = Depends(get_current_user),
+def special_charge(request: Request, building_id: int, description: str = Form(""), per_unit: str = Form(""),
+                   period: str = Form(""), confirm: str = Form(""), view: str = Form(""),
+                   building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> Response:
     """A special charge the assembly approved, the same amount for every unit."""
-    target = url(building_id, "/billing")
+    def fail(message: str) -> Response:
+        db.rollback()
+        return billing_page(request, building, user, db, view or None, status=422, form=pad_form(
+            "special", message, description=description, per_unit=per_unit, period=period, confirm=confirm))
+
     if not description.strip():
-        return redirect(target, err="צריך לכתוב תיאור לחיוב המיוחד.")
+        return fail("צריך לכתוב תיאור לחיוב המיוחד.")
     if confirm != "yes":
-        return redirect(target, err="חיוב מיוחד דורש החלטת אסיפה כללית. יש לסמן שההחלטה התקבלה.")
-    agorot = parse_amount(per_unit)
+        return fail("חיוב מיוחד דורש החלטת אסיפה כללית. יש לסמן שההחלטה התקבלה.")
+    try:
+        agorot = parse_amount(per_unit)
+    except HTTPException as exc:
+        return fail(str(exc.detail))
+    if not common.PERIOD_RE.match(period):
+        return fail("צריך לבחור את חודש החיוב.")
     try:
         created = charges.create_special_charges(db, building_id, common.check_period(period), description.strip()[:200],
                                                  per_unit_agorot=agorot)
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return fail(explain(exc))
     audit.record(db, action="special_charge_created", entity="buildings", entity_id=building_id, building_id=building_id,
                  after={"description": description.strip()[:200], "per_unit_agorot": agorot, "units": len(created)})
     db.commit()
-    return redirect(url(building_id, f"/billing?period={period}"), ok=f"נוצר חיוב מיוחד ל-{len(created)} דירות.")
+    return redirect(url(building_id, f"/billing?period={period}"), ok="נוצר חיוב מיוחד לדירה אחת." if len(created) == 1 else f"נוצר חיוב מיוחד ל-{len(created)} דירות.")
 
 
 # =============================================================================================
@@ -898,6 +955,12 @@ def comparison_file(building_id: int, ticket_id: int, db: Session = Depends(get_
 def expenses_list(request: Request, page_no: int | None = Query(None, alias="page", ge=1, le=100_000),
                   building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                   db: Session = Depends(get_db)) -> HTMLResponse:
+    return expenses_page(request, building, user, db, page_no)
+
+
+def expenses_page(request: Request, building: Building, user: CurrentUser, db: Session, page_no: int | None = None,
+                  form: dict | None = None, status: int = 200) -> HTMLResponse:
+    """The expense book. `form` is the voucher that was not accepted (see pad_form)."""
     rows = []
     all_expenses = list(db.scalars(select(Expense).where(Expense.building_id == building.id).order_by(Expense.id.desc()).limit(300)))
     vendor_names = alerts.vendor_names(db, {e.vendor_id for e in all_expenses})
@@ -918,41 +981,56 @@ def expenses_list(request: Request, page_no: int | None = Query(None, alias="pag
     summary = {"pending": len(waiting), "pending_agorot": sum(e.amount_agorot for e in waiting),
                "no_invoice": sum(1 for r in rows if not r["has_invoice"])}
     return page(request, "committee/expenses.html", user, building, db, title="הוצאות וחשבוניות",
-                pager=paginate(rows, page_no, LIST_PAGE), vendors=vendors, today=local_today(), summary=summary)
+                pager=paginate(rows, page_no, LIST_PAGE), vendors=vendors, today=local_today(), summary=summary,
+                form=form, status=status)
 
 
 @router.post("/expenses")
-async def record_expense(building_id: int, category: str = Form(""), amount: str = Form(...), vendor_id: str = Form(""),
-                         invoice_number: str = Form(""), invoice_date: str = Form(""), file: UploadFile | None = File(None),
+async def record_expense(request: Request, building_id: int, category: str = Form(""), amount: str = Form(""),
+                         vendor_id: str = Form(""), invoice_number: str = Form(""), invoice_date: str = Form(""),
+                         file: UploadFile | None = File(None), building: Building = Depends(building_of),
                          user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
     """An expense that did not come from a ticket (electricity, insurance...). It waits for
-    a committee member's approval like every other expense."""
+    a committee member's approval like every other expense. A voucher that is not accepted comes
+    back open with what was typed; only the file has to be chosen again (a browser never refills it)."""
     target = url(building_id, "/expenses")
+    sent_file = file is not None and bool(file.filename)
+
+    def fail(message: str) -> Response:
+        db.rollback()
+        if sent_file:
+            message += " את קובץ החשבונית צריך לבחור שוב."
+        return expenses_page(request, building, user, db, status=422, form=pad_form(
+            "expense", message, category=category, amount=amount, vendor_id=vendor_id, invoice_number=invoice_number,
+            invoice_date=invoice_date))
+
     if not category.strip():
-        return redirect(target, err="צריך לבחור או לכתוב קטגוריה.")
-    agorot = parse_amount(amount)
+        return fail("צריך לבחור או לכתוב קטגוריה.")
     vendor = None
+    try:
+        agorot = parse_amount(amount)
+        day = parse_date(invoice_date, "תאריך החשבונית") if invoice_date.strip() else local_today()
+        data = await core_api._read_upload(file, files.ALLOWED_UPLOAD_SUFFIXES) if sent_file else None
+    except HTTPException as exc:
+        return fail(str(exc.detail).rstrip(".") + ".")
     if vendor_id.strip().isdigit():
         link = db.scalar(select(vendor_quality.BuildingVendor).where(
             vendor_quality.BuildingVendor.building_id == building_id,
             vendor_quality.BuildingVendor.vendor_id == int(vendor_id)))
         if link is None:
-            return redirect(target, err="הספק אינו ברשימת הספקים של הבניין.")
+            return fail("הספק אינו ברשימת הספקים של הבניין.")
         vendor = link.vendor
-    key = None
-    if file is not None and file.filename:
-        data = await core_api._read_upload(file, files.ALLOWED_UPLOAD_SUFFIXES)
-        key = files.get_storage().save(files.building_key(building_id, "invoices", file.filename), data)
-    if not invoice_number.strip() and key is None:
-        return redirect(target, err="הוצאה נרשמת רק עם חשבונית: מספר חשבונית או קובץ.")
+    if not invoice_number.strip() and data is None:
+        return fail("הוצאה נרשמת רק עם חשבונית: מספר חשבונית או קובץ.")
+    # the file is stored only once everything else was accepted, so a refused voucher leaves no file behind
+    key = files.get_storage().save(files.building_key(building_id, "invoices", file.filename), data) if data is not None else None
     try:
         expense = expenses.record_expense(
             db, building_id, category=category.strip(), amount_agorot=agorot, vendor_id=vendor.id if vendor else None,
             invoice_number=invoice_number.strip()[:60] or None, invoice_file_path=key,
-            invoice_date=parse_date(invoice_date, "תאריך החשבונית") if invoice_date.strip() else local_today())
+            invoice_date=day)
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return fail(explain(exc))
     db.commit()
     return redirect(target, ok=f"הוצאה מספר {expense.id} נרשמה וממתינה לאישור חבר נציגות.")
 
@@ -1249,6 +1327,12 @@ def vendors(request: Request, building: Building = Depends(building_of), user: C
 @router.get("/documents", response_class=HTMLResponse)
 def documents_page(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> HTMLResponse:
+    return documents_view(request, building, user, db)
+
+
+def documents_view(request: Request, building: Building, user: CurrentUser, db: Session, form: dict | None = None,
+                   status: int = 200) -> HTMLResponse:
+    """The documents screen. `form` is the upload that was not accepted (see pad_form)."""
     agreements = list(db.scalars(select(Agreement).where(Agreement.building_id == building.id).order_by(Agreement.id.desc())))
     assemblies = list(db.scalars(select(AssemblyResolution).where(AssemblyResolution.building_id == building.id)
                                  .order_by(AssemblyResolution.id.desc())))
@@ -1256,20 +1340,29 @@ def documents_page(request: Request, building: Building = Depends(building_of), 
     return page(request, "committee/documents.html", user, building, db, title="מסמכים", agreements=agreements,
                 assemblies=assemblies, docs=docs, doc_types=[t.value for t in DocumentType],
                 names=alerts.person_names(db, {a.signed_by_person_id for a in agreements} | {d.uploaded_by_person_id for d in docs}),
-                units=charges.building_units(db, building.id))
+                units=charges.building_units(db, building.id), form=form, status=status)
 
 
 @router.post("/documents")
-async def upload_document(building_id: int, file: UploadFile = File(...), doc_type: str = Form(...), title: str = Form(""),
-                          unit_id: str = Form(""), user: CurrentUser = Depends(get_current_user),
-                          db: Session = Depends(get_db)) -> Response:
+async def upload_document(request: Request, building_id: int, file: UploadFile | None = File(None), doc_type: str = Form(""),
+                          title: str = Form(""), unit_id: str = Form(""), building: Building = Depends(building_of),
+                          user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """An upload that is not accepted comes back open with the type, the title and the unit that
+    were chosen; only the file has to be chosen again (a browser never refills it)."""
     target = url(building_id, "/documents")
+
+    def fail(message: str) -> Response:
+        db.rollback()
+        return documents_view(request, building, user, db, status=422, form=pad_form(
+            "document", message, doc_type=doc_type, title=title, unit_id=unit_id))
+
+    if file is None or not file.filename:
+        return fail("צריך לבחור קובץ להעלאה.")
     try:
         await core_api.upload_document(building_id, file=file, doc_type=doc_type, unit_id=int(unit_id) if unit_id.strip().isdigit() else None,
                                        debt_case_id=None, title=title.strip()[:300] or None, notes=None, user=user, db=db)
     except HTTPException as exc:
-        db.rollback()
-        return redirect(target, err=str(exc.detail))
+        return fail(str(exc.detail).rstrip(".") + ". את הקובץ צריך לבחור שוב.")
     return redirect(target, ok="המסמך נשמר.")
 
 

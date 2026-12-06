@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
+{% set nsent = batches|selectattr('status.value', 'equalto', 'sent_to_committee')|list|length %}
+{% set ndone = batches|selectattr('status.value', 'equalto', 'executed')|list|length %}
 <div class="nd-rest nd-rest--batches">
 <header class="nr-head">
   <div class="nr-title"><h1>רשימת תשלומים לביצוע</h1><p>חברת הניהול אינה מעבירה כספים. המערכת מכינה רשימה, ומורשה חתימה של הנציגות מבצע את ההעברות מחשבון הבניין.</p></div>
   <div class="nr-sum">
-    <div class="{{ 'a' if ready else '' }}"><b class="num">{{ ready|length }}</b><span>ממתינות לרשימה</span></div>
-    <div><b class="num">{{ batches|selectattr('status.value', 'equalto', 'sent_to_committee')|list|length }}</b><span>רשימות לביצוע</span></div>
-    <div class="g"><b class="num">{{ batches|selectattr('status.value', 'equalto', 'executed')|list|length }}</b><span>רשימות שבוצעו</span></div>
+    <div class="{{ 'a' if ready else '' }}"><b class="num">{{ ready|length }}</b><span>{{ rest.w(ready|length, 'ממתינה לרשימה', 'ממתינות לרשימה') }}</span></div>
+    <div><b class="num">{{ nsent }}</b><span>{{ rest.w(nsent, 'רשימה לביצוע', 'רשימות לביצוע') }}</span></div>
+    <div class="g"><b class="num">{{ ndone }}</b><span>{{ rest.w(ndone, 'רשימה שבוצעה', 'רשימות שבוצעו') }}</span></div>
   </div>
 </header>
 <section class="nr-scene nr-tray" aria-labelledby="ready-h">
@@ -16,8 +19,8 @@
   {% if ready %}
   <ul class="nr-lines">{% for e in ready %}<li><span class="grow">{{ vendors.get(e.vendor_id) or e.category }} <span class="muted">· חשבונית {{ e.invoice_number or 'בקובץ' }}</span></span>{{ ui.money(e.amount_agorot) }}</li>{% endfor %}</ul>
   <form method="post" action="{{ base }}/payment-batches">{{ ui.csrf() }}<button class="btn" type="submit">יצירת רשימת תשלומים ושליחה למורשי החתימה</button></form>
-  {% else %}<p class="nr-empty">אין הוצאות מאושרות שממתינות לתשלום.{% if pending %} {{ pending }} הוצאות עוד ממתינות ל<a href="{{ base }}/expenses">אישור</a>.{% endif %}</p>{% endif %}
-  {% if missing %}<div class="notice warn nr-flag"><strong>{{ missing|length }} הוצאות מאושרות בלי חשבונית</strong> אינן נכנסות לרשימה עד שתצורף חשבונית.</div>{% endif %}
+  {% else %}<p class="nr-empty">אין הוצאות מאושרות שממתינות לתשלום.{% if pending %} {{ rest.n(pending, 'הוצאה אחת עוד ממתינה', 'הוצאות עוד ממתינות') }} ל<a href="{{ base }}/expenses">אישור</a>.{% endif %}</p>{% endif %}
+  {% if missing %}<div class="notice warn nr-flag"><strong>{{ rest.n(missing|length, 'הוצאה מאושרת אחת בלי חשבונית', 'הוצאות מאושרות בלי חשבונית') }}</strong> {{ rest.w(missing|length, 'אינה נכנסת', 'אינן נכנסות') }} לרשימה עד שתצורף חשבונית.</div>{% endif %}
   </div>
 </section>
 {% for b in batches %}
