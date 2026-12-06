@@ -22,7 +22,7 @@ from app.dashboard.masterdata import unit_sort_key
 MONTHS_SHORT_HE = ["ינו", "פבר", "מרץ", "אפר", "מאי", "יונ", "יול", "אוג", "ספט", "אוק", "נוב", "דצמ"]
 STATE_HE = {"ok": "מאוזנת", "due": "יש יתרה לתשלום, עוד לא בפיגור", "debt": "בחוב שבפיגור"}
 YEAR_STATE_HE = {"paid": "שולם", "part": "שולם חלקית", "debt": "לא שולם", "wait": "טרם הגיע מועד התשלום",
-                 "none": "אין חיוב"}
+                 "open": "חיוב ריבית פתוח, לא נספר כחוב בפיגור", "none": "אין חיוב"}
 WALL_COLUMNS_MAX = 8      # mailboxes in one row of the wall; a floor with more units wraps to another row
 
 
@@ -127,8 +127,17 @@ def floor_view(db: Session, building_id: int, unit: Unit, today: date, people_of
 
 def year_strip(db: Session, unit_id: int, today: date) -> list[dict]:
     """The current year month by month: what was charged for the month, what was paid against
-    those charges, and one state per month (see YEAR_STATE_HE)."""
-    months = [{"month": i + 1, "label": MONTHS_SHORT_HE[i], "charged": 0, "paid": 0, "late": False} for i in range(12)]
+    those charges, how much of the rest is overdue, and one state per month (see YEAR_STATE_HE).
+
+    Charged and paid follow the ledger (ledger.unit_statement): every charge that was not cancelled
+    counts, interest charges too. What is LATE follows debt.overdue_items and nothing else, so the
+    red months of the strip always add up to the overdue debt the lamp and the balance line show
+    (debt.overdue_total, as far as it belongs to this year). An interest charge of a building with
+    no recorded basis for interest is in the ledger but is not overdue debt: its month is "open"
+    (amber), never red."""
+    months = [{"month": i + 1, "label": MONTHS_SHORT_HE[i], "charged": 0, "paid": 0, "overdue": 0, "passed": False}
+              for i in range(12)]
+    overdue = {item.charge.id: item.balance_agorot for item in debt.overdue_items(db, unit_id, today)}
     for charge in db.scalars(select(Charge).where(Charge.unit_id == unit_id, Charge.status != ChargeStatus.CANCELLED,
                                                   Charge.period.like(f"{today.year}-%"))):
         if not common.PERIOD_RE.match(charge.period or ""):
@@ -137,17 +146,20 @@ def year_strip(db: Session, unit_id: int, today: date) -> list[dict]:
         paid = min(payments.charge_paid(db, charge.id), charge.amount_agorot)
         cell["charged"] += charge.amount_agorot
         cell["paid"] += paid
-        if paid < charge.amount_agorot and (charge.due_date or common.period_start(charge.period)) <= today:
-            cell["late"] = True
+        cell["overdue"] += overdue.get(charge.id, 0)
+        if paid < charge.amount_agorot and (charge.due_date or debt.anchor_date(charge)) <= today:
+            cell["passed"] = True
     for cell in months:
+        cell["late"] = cell["overdue"] > 0
         if cell["charged"] <= 0:
             cell["state"] = "none"
         elif cell["paid"] >= cell["charged"]:
             cell["state"] = "paid"
-        elif not cell["late"]:
-            cell["state"] = "wait"
-        else:
+        elif cell["late"]:
             cell["state"] = "part" if cell["paid"] > 0 else "debt"
+        else:               # owed but not overdue debt: not due yet, or interest with no recorded basis
+            cell["state"] = "open" if cell.pop("passed") else "wait"
+        cell.pop("passed", None)
         cell["state_he"] = YEAR_STATE_HE[cell["state"]]
     return months
 

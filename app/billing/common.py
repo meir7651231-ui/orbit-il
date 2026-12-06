@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import calendar
+import math
 import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -68,14 +69,23 @@ def div_half_up(numerator: int, denominator: int) -> int:
     return (2 * numerator + denominator) // (2 * denominator)
 
 
+PLAIN_AMOUNT_RE = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+
+
 def to_agorot(value: object) -> int:
-    """'1,234.50' / '₪ 350' / 350.0 / '(120.00)' / '120.00-' -> agorot. Decimal only, no float math."""
+    """'1,234.50' / '₪ 350' / 350.0 / '(120.00)' / '120.00-' -> agorot. Decimal only, no float math.
+    Text must be plain ASCII digits with at most one decimal point (after the sign, the currency
+    mark and thousands commas are taken off): no exponent, no underscores, no NaN or Infinity."""
     if value is None:
         raise BillingError("empty amount")
     if isinstance(value, bool):
         raise BillingError("not an amount")
     if isinstance(value, int):
         return value * 100
+    if isinstance(value, float):          # a spreadsheet cell: never in exponent form (1e-05), never NaN
+        if not math.isfinite(value):
+            raise BillingError(f"not an amount: {value!r}")
+        value = format(Decimal(repr(value)), "f")
     text = str(value).strip().replace("₪", "").replace("ש\"ח", "").replace("‏", "").replace("‎", "")
     text = text.replace(",", "").replace(" ", "").replace("\xa0", "")
     negative = False
@@ -87,6 +97,11 @@ def to_agorot(value: object) -> int:
         negative, text = not negative, text[1:]
     if text.startswith("+"):
         text = text[1:]
+    # Plain digits with an optional decimal point, nothing else. Decimal() alone also takes "1e3",
+    # "1_000", "NaN", "Infinity" and digits of other scripts ("٣"), and none of those is an amount a
+    # person meant to type.
+    if not PLAIN_AMOUNT_RE.fullmatch(text):
+        raise BillingError(f"not an amount: {value!r}")
     try:
         amount = Decimal(text)
     except InvalidOperation as exc:

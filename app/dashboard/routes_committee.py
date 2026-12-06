@@ -149,13 +149,20 @@ def case_of(db: Session, case_id: int, building_id: int) -> DebtCase:
     return own(db, DebtCase, case_id, building_id, "תיק החוב")
 
 
+MAX_TYPED_AGOROT = 1_000_000_000          # 10,000,000 ₪: more than that in one form field is a typing mistake
+
+
 def parse_amount(text: str) -> int:
+    """Shekels typed in a form -> agorot, more than zero. Only plain digits with an optional decimal
+    point pass (common.to_agorot): "1e3", "1_000", "٣", "NaN" and "Infinity" are refused."""
     try:
         amount = common.to_agorot(text)
     except (BillingError, ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail="הסכום אינו תקין. יש להקליד מספר, למשל 350 או 350.50.") from exc
     if amount <= 0:
         raise HTTPException(status_code=422, detail="הסכום חייב להיות גדול מאפס.")
+    if amount > MAX_TYPED_AGOROT:
+        raise HTTPException(status_code=422, detail="הסכום גדול מדי. יש לבדוק את המספר שהוקלד.")
     return amount
 
 
@@ -379,7 +386,10 @@ def record_manual_payment(building_id: int, unit_id: int = Form(...), amount: st
     target = url(building_id, f"/units/{unit_id}" if back == "unit" else "/billing")
     if method not in ("cash_reported", "cheque", "bank_transfer"):
         return redirect(target, err="אמצעי התשלום אינו תקין.")
-    agorot = parse_amount(amount)
+    try:
+        agorot = parse_amount(amount)
+    except HTTPException as exc:          # back to the form with the reason; nothing was recorded
+        return redirect(target, err=str(exc.detail))
     day = parse_date(received_on) if received_on.strip() else local_today()
     if day > local_today():
         return redirect(target, err="תאריך התשלום אינו יכול להיות בעתיד.")

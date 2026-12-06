@@ -163,9 +163,7 @@ def _cell(row: list[object], column: int | None) -> object:
 
 
 def _money(value: object) -> int:
-    if isinstance(value, float):
-        value = repr(value)
-    return common.to_agorot(value)
+    return common.to_agorot(value)          # a float cell is written out in full there, never as 1e-05
 
 
 def parse_statement(data: bytes, filename: str = "", mapping: dict[str, str | int] | None = None) -> ParsedStatement:
