@@ -6,7 +6,7 @@ gets 403 on every /admin path). The owner sees every building; committee approva
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
@@ -36,10 +36,12 @@ from app.core.models import (
     OutboxKind,
     OutboxStatus,
     Person,
+    Unit,
+    UnitPerson,
     User,
     Vendor,
 )
-from app.core.timeutil import local_to_utc, local_today, period_of, utcnow
+from app.core.timeutil import local_to_utc, local_today, period_of, to_local, utcnow
 from app.dashboard import alerts, reports, web
 from app.dashboard.web import redirect, render
 from app.dispatch import sla, vendor_quality
@@ -99,11 +101,128 @@ async def import_building_file(request: Request, file: UploadFile = File(...), u
 
 
 # ---- handoff queue with a manual answer (plan 4.3) ---------------------------------------------
+TAPE_LINES = 40         # messages printed on the dispatcher's tape
+TAPE_BODY = 110         # characters of one message on the tape; the phone shows the whole message
+RECENT_THREADS = 15     # conversations on the phone besides the open handoffs
+
+
+def _message_text(message: Message) -> str:
+    return message.body or ("[קובץ]" if message.media_path else f"[תבנית: {message.template_name or ''}]")
+
+
+def _clock(value: datetime | str | None) -> str:
+    """Time of day for a message of today, day and month before it for an older one (local time)."""
+    if not value:
+        return ""
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return ""
+    local = to_local(value)
+    return f"{local:%H:%M}" if local.date() == local_today() else f"{local.day}.{local.month} {local:%H:%M}"
+
+
+HUMAN_REPLY_SLACK = timedelta(minutes=2)   # the audit row and the message are written in the same request
+
+
+def _human_replies(db: Session, conversation_ids: set[int]) -> dict[tuple[int, str], list[datetime]]:
+    """(conversation id, text) -> when a human wrote that answer (audit action `handoff_reply`). `messages`
+    has no sender column, so this is how an outgoing message is told apart from the assistant's."""
+    out: dict[tuple[int, str], list[datetime]] = {}
+    if not conversation_ids:
+        return out
+    rows = db.execute(select(AuditLog.entity_id, AuditLog.after_json, AuditLog.at).where(
+        AuditLog.action == "handoff_reply", AuditLog.entity == "conversations", AuditLog.entity_id.in_(conversation_ids)))
+    for entity_id, after, at in rows:
+        out.setdefault((entity_id, (after or {}).get("text") or ""), []).append(at)
+    return out
+
+
+def _speaker(message: Message, human: dict[tuple[int, str], list[datetime]]) -> str:
+    """Who wrote a message: 'in' (the person), 'human' (an answer from this screen) or 'ai' (the assistant).
+    A human answer is an outgoing message with the text AND the time of a `handoff_reply` audit row, so the
+    assistant repeating a sentence a human once wrote in the same conversation is still the assistant."""
+    if message.direction.value == "in":
+        return "in"
+    times = human.get((message.conversation_id, (message.body or "")[:1000]))
+    if not times or not message.body:
+        return "ai"
+    if message.sent_at is None:
+        return "human"
+    return "human" if any(at is None or abs(at - message.sent_at) <= HUMAN_REPLY_SLACK for at in times) else "ai"
+
+
+def _unit_labels(db: Session, person_ids: set[int]) -> dict[int, str]:
+    """person id -> the number of the unit the person is linked to today (the lowest-id link when several)."""
+    if not person_ids:
+        return {}
+    rows = db.execute(select(UnitPerson.person_id, Unit.number).join(Unit, Unit.id == UnitPerson.unit_id)
+                      .where(UnitPerson.person_id.in_(person_ids), UnitPerson.to_date.is_(None)).order_by(UnitPerson.id))
+    out: dict[int, str] = {}
+    for person_id, number in rows:
+        out.setdefault(person_id, number)
+    return out
+
+
+def _desk(db: Session, rows: list[dict]) -> dict:
+    """What the dispatcher's desk shows, all of it read from the database: the tape (the latest messages
+    of every conversation), the conversations on the phone, and the counters on the machine."""
+    latest = list(db.scalars(select(Message).order_by(Message.id.desc()).limit(TAPE_LINES)))[::-1]
+    recent = db.execute(select(Message.conversation_id, func.max(Message.id).label("last"))
+                        .group_by(Message.conversation_id).order_by(func.max(Message.id).desc())
+                        .limit(RECENT_THREADS + len(rows))).all()
+    open_ids = [row["conversation_id"] for row in rows]
+    ids = {m.conversation_id for m in latest} | {cid for cid, _ in recent} | set(open_ids)
+    conversations = {c.id: c for c in db.scalars(select(Conversation).where(Conversation.id.in_(ids)))} if ids else {}
+    person_ids = {c.person_id for c in conversations.values() if c.person_id}
+    people = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(person_ids)))} if person_ids else {}
+    units = _unit_labels(db, person_ids)
+    buildings = {b.id: b.name for b in db.scalars(select(Building))}
+    human = _human_replies(db, ids)
+    last_ids = dict(db.execute(select(Message.conversation_id, func.max(Message.id))
+                               .where(Message.conversation_id.in_(ids)).group_by(Message.conversation_id)).all()) if ids else {}
+    last_messages = ({m.id: m for m in db.scalars(select(Message).where(Message.id.in_(last_ids.values())))}
+                     if last_ids else {})
+
+    def who(conversation: Conversation | None) -> dict:
+        person = people.get(conversation.person_id) if conversation and conversation.person_id else None
+        return {"name": person.full_name if person else None, "phone": conversation.phone_e164 if conversation else None,
+                "unit": units.get(person.id) if person else None,
+                "building": buildings.get(conversation.building_id) if conversation else None,
+                "status": conversation.handoff_status.value if conversation else "none"}
+
+    marked = {last_ids[cid] for cid in open_ids if conversations[cid].handoff_status.value == "pending" and cid in last_ids}
+    tape = []
+    for message in latest:
+        text = " ".join(_message_text(message).split())
+        tape.append({"id": message.id, "conversation_id": message.conversation_id, "speaker": _speaker(message, human),
+                     "sent_at": message.sent_at, "text": text[:TAPE_BODY] + ("…" if len(text) > TAPE_BODY else ""),
+                     "waiting": message.id in marked, **who(conversations.get(message.conversation_id))})
+
+    def thread(cid: int, row: dict | None = None) -> dict:
+        last = last_messages.get(last_ids.get(cid))
+        return {"conversation_id": cid, **who(conversations[cid]), "row": row,
+                "last_id": last.id if last else None, "last_at": last.sent_at if last else None,
+                "last_text": " ".join(_message_text(last).split())[:TAPE_BODY] if last else None,
+                "last_speaker": _speaker(last, human) if last else None}
+
+    waiting = [thread(row["conversation_id"], row) for row in rows if row["status"] == "pending"]
+    taken = [thread(row["conversation_id"], row) for row in rows if row["status"] != "pending"]
+    others = [thread(cid) for cid, _ in recent if cid not in open_ids][:RECENT_THREADS]
+    day_start = local_to_utc(local_today())
+    today = db.execute(select(func.count(Message.id), func.count(func.distinct(Message.conversation_id)))
+                       .where(Message.sent_at >= day_start)).one()
+    return {"tape": tape, "waiting": waiting, "taken": taken, "others": others, "next_waiting": waiting[0] if waiting else None,
+            "messages_today": today[0], "conversations_today": today[1], "clock": _clock, "now": f"{to_local(utcnow()):%H:%M}"}
+
+
 @router.get("/handoff", response_class=HTMLResponse)
 def handoff_queue(request: Request, user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)) -> HTMLResponse:
     rows = handoff.pending(db)
     names = {b.id: b.name for b in db.scalars(select(Building))}
-    return page(request, "admin/handoff.html", user, db, title="פניות שממתינות לאדם", rows=rows, building_names=names)
+    return page(request, "admin/handoff.html", user, db, title="פניות שממתינות לאדם", rows=rows, building_names=names,
+                desk=_desk(db, rows))
 
 
 def _conversation(db: Session, conversation_id: int) -> Conversation:
@@ -121,9 +240,12 @@ def handoff_conversation(request: Request, conversation_id: int, user: CurrentUs
                                .order_by(Message.id.desc()).limit(40)))[::-1]
     person = db.get(Person, conversation.person_id) if conversation.person_id else None
     window_open = conversation.last_inbound_at is not None and utcnow() - conversation.last_inbound_at <= WHATSAPP_WINDOW
+    human = _human_replies(db, {conversation.id})
     return page(request, "admin/conversation.html", user, db, title="שיחה", conversation=conversation, messages=messages,
                 person=person, record=(conversation.state_json or {}).get("handoff") or {}, window_open=window_open,
-                building=db.get(Building, conversation.building_id) if conversation.building_id else None)
+                building=db.get(Building, conversation.building_id) if conversation.building_id else None,
+                desk=_desk(db, handoff.pending(db)), speakers={m.id: _speaker(m, human) for m in messages},
+                unit_label=_unit_labels(db, {person.id}).get(person.id) if person else None)
 
 
 @router.post("/handoff/{conversation_id}/take")

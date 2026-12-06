@@ -1,19 +1,37 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "admin/_chat_desk.html" as desk_ui with context %}
+{% macro thread_row(t, kind) %}
+<li><a class="rw{{ ' nd' if kind == 'waiting' else '' }}" href="/admin/handoff/{{ t.conversation_id }}">
+  {{ desk_ui.avatar(t, t.conversation_id) }}
+  <span class="tx"><span class="hd"><b>{{ t.name or 'מספר לא מוכר' }}</b>{% if kind == 'waiting' %}<em class="n">{{ t.row.status|handoff_status }}</em>{% elif kind == 'taken' %}<em class="k">{{ t.row.status|handoff_status }}</em>{% endif %}</span>
+    <span class="meta"><span class="num">{{ t.phone|phone }}</span>{% if t.building %} · {{ t.building }}{% endif %}{% if t.unit %} · דירה <span class="num">{{ t.unit }}</span>{% endif %}</span>
+    {% if t.row %}<span class="why">{{ t.row.topic|handoff_topic }} · {{ t.row.reason|handoff_reason }}{% if t.row.opened_at %} · <span class="num">{{ t.row.opened_at|dt }}</span>{% endif %}</span>{% endif %}
+    {% if t.row and t.row.summary %}<span class="sum">{{ t.row.summary }}</span>
+    {% elif t.last_text %}<span class="sum">{% if t.last_speaker == 'ai' %}העוזר: {% elif t.last_speaker == 'human' %}נציג: {% endif %}{{ t.last_text }}</span>{% endif %}
+  </span>
+  <span class="sd">{% if t.last_at %}<time class="num">{{ desk.clock(t.last_at) }}</time>{% endif %}</span>
+</a></li>
+{% endmacro %}
 {% block content %}
-<div class="page-head"><div><h1>פניות שממתינות לאדם</h1><p>שיחות שהעוזר האוטומטי העביר: מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן.</p></div></div>
-<section class="card">
-  {% if rows %}
-  <ul class="items">
-    {% for r in rows %}
-    <li>
-      <div class="row"><a class="grow" href="/admin/handoff/{{ r.conversation_id }}"><strong>{{ r.person_name or 'מספר לא מוכר' }}</strong></a>
-        <span>{{ ui.chip('warn' if r.status == 'pending' else 'info', r.status|handoff_status) }}</span></div>
-      <span class="muted"><span class="num">{{ r.phone|phone }}</span>{% if building_names.get(r.building_id) %} · {{ building_names.get(r.building_id) }}{% endif %} · {{ r.topic|handoff_topic }} · {{ r.reason|handoff_reason }}{% if r.opened_at %} · {{ r.opened_at|dt }}{% endif %}</span>
-      {% if r.summary %}<p>{{ r.summary }}</p>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="empty">אין פניות שממתינות.</p>{% endif %}
-</section>
+<div class="nd-chat" data-nd-chat="list" hx-history="false"><div class="wrap">
+  {% call desk_ui.head(desk) %}<h1>שיחות</h1>
+    <p>הסרט מדפיס את ההודעות האחרונות בכל השיחות. העוזר האוטומטי עונה לבד; שיחה שהוא העביר לאדם (מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן) מסומנת בצהוב, ואפשר לקחת אותה לטלפון.</p>{% endcall %}
+  <div class="desk"><div class="blot">
+    {{ desk_ui.corners() }}
+    {{ desk_ui.teleprinter(desk, desk.next_waiting) }}
+    {% call desk_ui.phone(desk, 'הטלפון: רשימת השיחות') %}
+      <div class="top"><span class="crest" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V5.5L14 3v18M14 9l5 1.5V21M3 21h18"/><path d="M8.2 8.2h2.6M8.2 11.8h2.6M8.2 15.4h2.6"/></svg></span>
+        <div><h2>פניות שממתינות לאדם</h2><small>{% if desk.waiting %}<span class="num">{{ desk.waiting|length }}</span> ממתינות{% else %}אין ממתינות{% endif %}{% if desk.taken %} · <span class="num">{{ desk.taken|length }}</span> בטיפול אנושי{% endif %}</small></div></div>
+      <div class="rows" data-rows>
+        <h3>מחכות לאדם</h3>
+        {% if desk.waiting %}<ul>{% for t in desk.waiting %}{{ thread_row(t, 'waiting') }}{% endfor %}</ul>
+        {% else %}<p class="empty">אין פניות שממתינות.</p>{% endif %}
+        {% if desk.taken %}<h3>בטיפול אנושי</h3><ul>{% for t in desk.taken %}{{ thread_row(t, 'taken') }}{% endfor %}</ul>{% endif %}
+        {% if desk.others %}<h3>שיחות אחרונות, העוזר עונה</h3><ul>{% for t in desk.others %}{{ thread_row(t, 'other') }}{% endfor %}</ul>{% endif %}
+        <p class="note"><b>✦ העוזר האוטומטי עונה בכל שאר השיחות.</b> כשלוקחים שיחה הוא שותק בה עד שהפנייה נסגרת.</p>
+      </div>
+    {% endcall %}
+  </div></div>
+</div></div>
 {% endblock %}
