@@ -446,6 +446,7 @@ def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
     return {"case": case, "unit": unit, "people": unit_people_rows(db, unit.id), "actions": actions,
             "overdue": debt.overdue_total(db, unit.id, today),
             "days": (today - (to_local(case.opened_at).date() - timedelta(days=10))).days,
+            "since": to_local(case.opened_at).date() - timedelta(days=10),
             "pending_letter": pending_letter, "plan": plan, "contacts": contacts,
             "block": alerts.unit_approval_block(db, user, case.building_id, unit.id),
             "names": alerts.person_names(db, {a.approved_by_person_id for a in actions} | {plan.approved_by_person_id if plan else None})}
@@ -462,6 +463,8 @@ def debtors(request: Request, building: Building = Depends(building_of), user: C
     db.commit()
     return page(request, "committee/debtors.html", user, building, db, title="חייבים", cases=cases, others=others,
                 total=ledger.total_debt(db, building.id), today=local_today(),
+                ladder=[(stage.value, day) for stage, day in debt.STAGE_DAYS.items()],
+                days_to_pay=debt.WARNING_LETTER_DAYS_TO_PAY,
                 first_instalment=(local_today() + timedelta(days=7)).isoformat())
 
 

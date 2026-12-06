@@ -1,1 +1,388 @@
-/* New design: debt. Every rule is scoped under .nd-debt. */
+/* New design: debt. Every rule is scoped under .nd-debt.
+   The debtors screen is the committee's filing drawer, seen from above. One manila folder per
+   debtor. Inside: an index card under a paper clip, a tear-off calendar that shows the days in
+   arrears, the transit line the case travels along, and the envelopes posted on the way.
+   Light comes from the top right. By day it is a window; by night it is a desk lamp, and one
+   multiply layer over the drawer (--shade) turns the same materials into a lamp-lit scene. */
+.nd-debt{
+  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .05 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .9' numOctaves='3' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .04 0 0 0 0 .01 0 0 0 .8 0'/%3E%3C/filter%3E%3Crect width='600' height='300' filter='url(%23g)'/%3E%3C/svg%3E");
+  --fiber:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .5' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .24 -.09'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E");
+  --inkmask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='i'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3.2 2.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23i)'/%3E%3C/svg%3E");
+  --bg:#e9e6de;--ink:#191a1f;--mut:#5f616c;--red:#c0182a;--red-ui:#b51226;--amber:#d98a12;--green:#1f7a47;--blue:#2f5fd0;--e:cubic-bezier(.2,.9,.25,1);
+  --desk:radial-gradient(120% 70% at 82% -8%,rgba(255,243,214,.9),transparent 62%),var(--noise);
+  --shade:linear-gradient(#fff 0,#fff 70%,#d9d0c2 92%,#b3a999);
+  --fshade:none;--metalf:none;--win:#1c2a3a;--headglow:0;
+  --drop:0 60px 70px -46px rgba(46,28,10,.75),0 22px 34px -22px rgba(46,28,10,.5);
+  --slip:#fffdf6;--slip2:#f6f1e0;--sheetf:none;
+  position:relative;margin:0;padding:30px 20px 40px;border-radius:14px;background:var(--desk),var(--bg);color:var(--ink);
+  font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;direction:rtl;-webkit-font-smoothing:antialiased}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-debt{--bg:#0e0906;--ink:#f3e9d8;--mut:#a99c8b;--red-ui:#ff7468;
+  --desk:radial-gradient(62% 760px at 58% 520px,rgba(255,170,78,.26),rgba(255,150,60,.08) 55%,transparent 78%),var(--grain);
+  --shade:radial-gradient(ellipse 96% 1500px at 58% 420px,#fff3d6 0,#fcdcaa 30%,#d3a672 62%,#a17a4f 86%,#86633f 100%);
+  --fshade:radial-gradient(90% 260% at 58% -150%,#c79a66,#6a4b2e 70%,#463019);--metalf:brightness(.66) sepia(.35) saturate(1.3);--win:#ffe9a0;--headglow:1;
+  --drop:0 60px 80px -40px #000,0 0 0 1px rgba(0,0,0,.6);--sheetf:brightness(.78) sepia(.25)}}
+:root[data-theme="dark"] .nd-debt{--bg:#0e0906;--ink:#f3e9d8;--mut:#a99c8b;--red-ui:#ff7468;
+  --desk:radial-gradient(62% 760px at 58% 520px,rgba(255,170,78,.26),rgba(255,150,60,.08) 55%,transparent 78%),var(--grain);
+  --shade:radial-gradient(ellipse 96% 1500px at 58% 420px,#fff3d6 0,#fcdcaa 30%,#d3a672 62%,#a17a4f 86%,#86633f 100%);
+  --fshade:radial-gradient(90% 260% at 58% -150%,#c79a66,#6a4b2e 70%,#463019);--metalf:brightness(.66) sepia(.35) saturate(1.3);--win:#ffe9a0;--headglow:1;
+  --drop:0 60px 80px -40px #000,0 0 0 1px rgba(0,0,0,.6);--sheetf:brightness(.78) sepia(.25)}
+.nd-debt *,.nd-debt *::before,.nd-debt *::after{box-sizing:border-box}
+.nd-debt button,.nd-debt summary{font:inherit;cursor:pointer}
+.nd-debt .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums lining-nums}
+.nd-debt :focus-visible{outline:3px solid #6d5cff;outline-offset:3px}
+.nd-debt .defs{position:absolute;width:0;height:0;overflow:hidden}
+.nd-debt .defs .w{fill:var(--win)}
+.nd-debt .defs .glow{opacity:var(--headglow)}
+.nd-debt [hidden]{display:none!important}
+
+/* ---------- heading ---------- */
+.nd-debt .head{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:flex-end;justify-content:space-between;margin:0 auto 26px;max-width:1180px}
+.nd-debt .head h1{margin:0;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:clamp(2.3rem,5.4vw,3.9rem);line-height:.95;letter-spacing:-.015em;color:var(--ink)}
+.nd-debt .head p{margin:10px 0 0;color:var(--mut);max-width:52ch;font-size:1.02rem;line-height:1.55;text-wrap:pretty}
+.nd-debt .sum{display:flex;gap:0;align-items:stretch}
+.nd-debt .sum div{text-align:start;padding:2px 22px;border-inline-start:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.nd-debt .sum div:last-child{padding-inline-end:0}
+.nd-debt .sum b{display:block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.5rem;line-height:1;white-space:nowrap}
+.nd-debt .sum b small{font-size:.62em;font-weight:500;margin-inline-start:.12em;opacity:.8}
+.nd-debt .sum .r b{color:var(--red-ui)}
+.nd-debt .sum span.cap{display:block;margin-top:6px;font-size:.78rem;font-weight:500;letter-spacing:.08em;color:var(--mut)}
+
+/* ---------- the drawer ---------- */
+.nd-debt .drawer{position:relative;isolation:isolate;max-width:1180px;margin:0 auto;padding:66px 28px 0;border-radius:10px 10px 7px 7px;overflow:hidden;
+  background:var(--grain),linear-gradient(90deg,#7b5330,#8a6038 12%,#74502d 50%,#8a6038 88%,#6b4726);background-size:600px 300px,auto;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(0,0,0,.35),var(--drop)}
+/* the cavity, with the two steel rails the folders hang on */
+.nd-debt .drawer::before{content:"";position:absolute;inset:12px 12px 0;border-radius:4px 4px 0 0;z-index:0;
+  background:linear-gradient(90deg,#8d929b 0,#f1f2f4 2px,#9aa0a9 4px,#4b4f57 6px,transparent 7px),linear-gradient(270deg,#8d929b 0,#f1f2f4 2px,#9aa0a9 4px,#4b4f57 6px,transparent 7px),var(--grain),linear-gradient(#22150b,#3a2513 40%,#2c1c0e);
+  background-size:auto,auto,600px 300px,auto;
+  box-shadow:inset 0 14px 26px rgba(0,0,0,.75),inset 0 0 0 1px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.07)}
+/* the light: one multiply layer over everything inside the drawer */
+.nd-debt .drawer::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:var(--shade);mix-blend-mode:multiply}
+.nd-debt .tabs{position:absolute;top:6px;right:52px;left:52px;display:flex;gap:2px;align-items:flex-end;height:60px;padding:10px 4px 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.nd-debt .tabs::-webkit-scrollbar{display:none}
+.nd-debt .tab{position:relative;z-index:1;flex:none;height:46px;padding:0 24px 4px;display:flex;align-items:center;transform:translateY(9px);transition:transform .4s var(--e);color:#33250e;text-decoration:none}
+.nd-debt .tab::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:11px 11px 0 0;transform:perspective(70px) rotateX(13deg);transform-origin:50% 100%;
+  background:var(--noise),linear-gradient(#cfad66,#b8954e);
+  box-shadow:inset 0 2px 0 rgba(255,244,205,.75),inset 0 3px 1px rgba(255,255,255,.18),inset 2px 0 0 rgba(255,244,205,.25),inset -2px 0 2px rgba(90,55,10,.3),inset 0 -12px 12px -8px rgba(60,35,5,.45),0 -1px 0 #7d5f27,0 -3px 6px rgba(0,0,0,.5)}
+.nd-debt .tab:nth-child(2n)::before{background:var(--noise),linear-gradient(#c8a660,#b08d47)}
+.nd-debt .tab:hover{transform:translateY(5px);text-decoration:none}
+.nd-debt .tab[aria-selected="true"]{z-index:3;transform:translateY(1px)}
+.nd-debt .tab[aria-selected="true"]::before{background:var(--noise),linear-gradient(#f7e5b8,#f0dba6);box-shadow:inset 0 2px 0 #fff6da,inset 2px 0 0 rgba(255,250,225,.5),inset -2px 0 2px rgba(120,80,20,.22),0 -1px 0 #a98a4b,0 -4px 8px rgba(0,0,0,.45)}
+.nd-debt .tab:focus-visible{outline-offset:-4px}
+.nd-debt .tab .lbl{position:relative;display:flex;align-items:baseline;gap:9px;padding:3px 10px 3px 12px;border-radius:1.5px;background:linear-gradient(#fffef7,#f3eedd);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.28),0 1px 1.5px rgba(0,0,0,.35),inset 5px 0 0 var(--c);font-family:Cousine,monospace;font-weight:700;font-size:.86rem;line-height:1.35;white-space:nowrap;transform:rotate(-.8deg)}
+.nd-debt .tab:nth-child(3n+2) .lbl{transform:rotate(.9deg)}
+.nd-debt .tab:nth-child(3n) .lbl{transform:rotate(-.4deg)}
+.nd-debt .tab .lbl small{font-weight:400;font-size:.74rem;color:#6a6048}
+.nd-debt .c-amber{--c:var(--amber)}.nd-debt .c-red{--c:var(--red)}.nd-debt .c-plan{--c:var(--blue)}
+.nd-debt .back1,.nd-debt .back2{position:absolute;right:28px;left:28px;height:40px;border-radius:5px 5px 0 0;background:var(--noise),linear-gradient(#cdaa63,#b9964f);box-shadow:inset 0 1.5px 0 rgba(255,244,205,.7),0 -1px 0 #7d5f27,0 -3px 6px rgba(0,0,0,.45)}
+.nd-debt .back1{top:50px;transform:scaleX(.988)}
+.nd-debt .back2{top:58px;transform:scaleX(.995);background:var(--noise),linear-gradient(#d6b46e,#c29f58)}
+.nd-debt .folders{position:relative;z-index:2;perspective:1600px}
+.nd-debt .folder{position:relative;min-height:520px;padding:38px 36px 46px;border-radius:5px 5px 0 0;color:#2a2418;transform-origin:50% 100%;transition:transform .25s ease-out;
+  background:linear-gradient(90deg,transparent calc(50% - 2px),rgba(120,80,20,.2) calc(50% - 1px),rgba(120,80,20,.1) 50%,rgba(255,250,225,.45) calc(50% + 1px),transparent calc(50% + 4px)),
+    var(--fiber),var(--noise),radial-gradient(130% 90% at 84% 0,#f7e6b9,#ecd59d 45%,#dfc283 80%,#d6b771);
+  box-shadow:inset 0 1.5px 0 #fff6da,inset 1px 0 0 rgba(255,250,225,.5),inset -1px 0 0 rgba(120,80,20,.25),inset 0 0 110px rgba(120,80,20,.2),0 -1px 0 #a98a4b,0 -4px 10px rgba(0,0,0,.4)}
+.nd-debt .folder+.folder{margin-top:26px}
+.nd-debt .folder.pull{animation:ndd-pull .7s var(--e) both}
+@keyframes ndd-pull{from{transform:translateY(46px) rotateX(-5deg);opacity:.2}60%{transform:translateY(-3px)}}
+/* two-prong steel fastener */
+.nd-debt .folder::before{content:"";position:absolute;top:11px;left:50%;width:176px;height:17px;margin-left:-88px;border-radius:2.5px;
+  background:radial-gradient(circle at 20px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),radial-gradient(circle at 156px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),
+    linear-gradient(90deg,transparent 68px,rgba(0,0,0,.28) 68px 69px,rgba(255,255,255,.7) 69px 70px,transparent 70px 106px,rgba(0,0,0,.28) 106px 107px,rgba(255,255,255,.7) 107px 108px,transparent 108px),
+    linear-gradient(#fbfbfc,#c3c8cf 38%,#878d97 62%,#b9bec6);
+  box-shadow:0 1px 0 rgba(0,0,0,.5),-1px 3px 4px rgba(0,0,0,.4),inset 0 1px 0 #fff}
+.nd-debt .folder a{color:#1d3fae;text-decoration:underline;text-underline-offset:3px}
+
+/* an empty drawer: the bare cavity and a slip of paper */
+.nd-debt .nothing{position:relative;z-index:2;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;text-align:center;color:#e9dcc3}
+.nd-debt .nothing .empty{margin:0;padding:12px 26px;border-radius:2px;transform:rotate(-1.2deg);background:var(--fiber),linear-gradient(var(--slip),var(--slip2));color:#2a2418;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:1.5rem;box-shadow:inset 0 1px 0 #fff,-2px 10px 12px -6px rgba(0,0,0,.6)}
+.nd-debt .nothing p{margin:10px 0 0;max-width:44ch;font-size:.95rem}
+
+/* ---------- drawer front: wood, brass label holder, brass pull ---------- */
+.nd-debt .front{position:relative;z-index:5;isolation:isolate;margin:0 -28px;height:142px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:var(--grain),linear-gradient(#93633a,#7a5230 30%,#5e3d1f);background-size:600px 300px,auto;
+  box-shadow:inset 0 2px 0 rgba(255,236,200,.35),inset 0 5px 6px -3px rgba(255,236,200,.18),inset 0 -5px 9px rgba(0,0,0,.5),0 -14px 22px rgba(0,0,0,.55)}
+.nd-debt .front::before{content:"";position:absolute;inset:11px 14px;border-radius:5px;box-shadow:inset 0 2px 3px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.2),0 1px 0 rgba(255,236,200,.22),0 0 0 1px rgba(255,236,200,.06)}
+.nd-debt .front::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--fshade);mix-blend-mode:multiply;z-index:1}
+.nd-debt .plate{position:relative;z-index:2;padding:6px 34px;border-radius:4px;filter:var(--metalf);
+  background:radial-gradient(circle at 17px 50%,#6b4d14 0 1px,#f8e7a8 1.4px 3px,#8a6a22 3.6px 4.6px,transparent 5px),radial-gradient(circle at calc(100% - 17px) 50%,#6b4d14 0 1px,#f8e7a8 1.4px 3px,#8a6a22 3.6px 4.6px,transparent 5px),
+    linear-gradient(#f6e3a1,#cfa64f 35%,#9a7526 70%,#d9b765);
+  box-shadow:inset 0 1px 0 #fff6cf,inset 0 -1px 0 #6b4d14,0 1px 0 #4b350d,-2px 5px 6px rgba(0,0,0,.5)}
+.nd-debt .lab{display:block;padding:5px 20px 4px;background:var(--fiber),linear-gradient(#fffdf4,#f1ecd9);font-family:Cousine,monospace;font-size:.88rem;color:#2a2418;white-space:nowrap;box-shadow:inset 0 2px 3px rgba(0,0,0,.45),0 1px 0 rgba(255,246,207,.7)}
+.nd-debt .hnd{position:relative;z-index:2;width:270px;height:19px;filter:var(--metalf)}
+.nd-debt .hnd::before{content:"";position:absolute;inset:-7px 12px;background:radial-gradient(circle closest-side,#fbeab0,#d9b765 42%,#9a7526 80%,#5d4410 96%,transparent 100%) 100% 0/33px 33px no-repeat,radial-gradient(circle closest-side,#fbeab0,#d9b765 42%,#9a7526 80%,#5d4410 96%,transparent 100%) 0 0/33px 33px no-repeat;filter:drop-shadow(-2px 4px 3px rgba(0,0,0,.55))}
+.nd-debt .hnd::after{content:"";position:absolute;inset:0;border-radius:10px;background:linear-gradient(#fff6d0,#ecca75 20%,#b88d32 50%,#7d5c18 68%,#c9a552 90%,#8a6a22);
+  box-shadow:inset 0 1px 0 #fffbe6,inset 0 -1px 0 rgba(75,53,13,.7),0 1px 0 #4b350d,-4px 14px 10px rgba(0,0,0,.5),-1px 5px 3px rgba(0,0,0,.4)}
+/* a faded rubber stamp on the folder itself */
+.nd-debt .fstamp{position:absolute;left:54px;bottom:58px;padding:0 22px 2px;border:4px solid #a8131f;border-radius:6px;color:#a8131f;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.3rem;letter-spacing:.14em;line-height:1.3;transform:rotate(-8deg);opacity:.42;mix-blend-mode:multiply;pointer-events:none;-webkit-mask:var(--inkmask);mask:var(--inkmask)}
+@media(max-width:1099px){.nd-debt .fstamp{display:none}}
+
+/* ---------- index card under a paper clip ---------- */
+.nd-debt .ftop{position:relative;display:flex;flex-wrap:wrap;gap:8px 30px;justify-content:space-between;align-items:flex-end;margin:8px 0 34px;padding:40px 28px 17px;border-radius:2px;transform:rotate(-.45deg);
+  background:linear-gradient(rgba(192,24,42,.6),rgba(192,24,42,.6)) 0 30px/100% 1.5px no-repeat,repeating-linear-gradient(transparent 0 27px,rgba(70,120,190,.2) 27px 28px) 0 32px,var(--fiber),linear-gradient(#fffdf6,#f6f1e0);
+  box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,0 2px 1px rgba(0,0,0,.18),-2px 12px 14px -8px rgba(60,35,5,.6),-1px 3px 4px rgba(60,35,5,.2)}
+.nd-debt .ftop::before{content:"כרטיס חייב · נציגות הבית";position:absolute;top:9px;right:28px;font-size:.62rem;font-weight:700;letter-spacing:.16em;color:rgba(178,22,40,.85)}
+.nd-debt .ftop .holder{min-width:0;flex:1 1 280px}
+.nd-debt .ftop h2{margin:0;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2.6rem;line-height:1.06;letter-spacing:-.005em;color:#2a2418;overflow-wrap:anywhere}
+.nd-debt .meta{display:flex;flex-wrap:wrap;gap:0 18px;margin:7px 0 0;padding:0;list-style:none;font-family:Cousine,monospace;font-size:.84rem;line-height:28px;color:#4a463c}
+.nd-debt .meta li{margin:0}
+.nd-debt .meta li+li::before{content:"·";margin-inline-end:18px;margin-inline-start:-9px;color:#9a927c}
+.nd-debt .owe{text-align:end;margin-inline-start:auto}
+.nd-debt .owe b{display:inline-block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:3.3rem;line-height:.95;color:var(--red);white-space:nowrap;padding-bottom:5px;border-bottom:4px double currentColor;text-shadow:.5px .5px 0 rgba(192,24,42,.35)}
+.nd-debt .owe b small{font-size:.48em;font-weight:500;margin-inline-start:.15em}
+.nd-debt .owe span.cap{display:block;margin-top:5px;font-size:.78rem;font-weight:500;letter-spacing:.08em;color:#5c5136}
+.nd-debt .clip{position:absolute;top:-35px;left:31%;width:45px;height:121px;overflow:visible;pointer-events:none;transform:rotate(3deg)}
+
+.nd-debt .inside{display:grid;gap:30px 34px;grid-template-areas:"cal" "main" "acts"}
+@media(min-width:1100px){.nd-debt .inside{grid-template-columns:minmax(0,1fr) 236px;grid-template-rows:auto 1fr;grid-template-areas:"main cal" "main acts"}}
+.nd-debt .calw{grid-area:cal;justify-self:center;width:236px;max-width:100%}
+.nd-debt .main{grid-area:main;min-width:0}
+.nd-debt .acts{grid-area:acts}
+.nd-debt .cap3{margin:0 0 10px;font-size:.8rem;font-weight:700;letter-spacing:.1em;color:#6b5a34}
+
+/* ---------- the tear-off wall calendar ---------- */
+.nd-debt .cal{position:relative;padding:20px 11px 24px;transform:rotate(1.3deg);transform-origin:50% 8px}
+/* grey chipboard backing, hung on a nail */
+.nd-debt .cal::before{content:"";position:absolute;inset:0;border-radius:4px;z-index:-1;background:radial-gradient(circle at 50% 10px,#1a1208 0 3.5px,rgba(0,0,0,.25) 4px,transparent 5.5px),var(--noise),var(--fiber),linear-gradient(#a39a85,#8a816c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(0,0,0,.12),0 1px 0 #6b6352,0 2px 0 #7c7462,0 3px 0 #5d5646,-6px 26px 26px -8px rgba(40,22,4,.6),-2px 6px 8px rgba(40,22,4,.3)}
+.nd-debt .cal::after{content:"";position:absolute;top:5px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:radial-gradient(circle at 62% 32%,#fff,#c3c8cf 30%,#6f747e 70%,#3d4047);box-shadow:-1px 2px 2px rgba(0,0,0,.55)}
+.nd-debt .cal .back{position:relative;border-radius:2px;background:#f4f1e6;box-shadow:-2px 14px 10px -6px rgba(0,0,0,.5)}
+/* the pad: a few hundred page edges */
+.nd-debt .cal .back::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px;border-radius:0 0 2px 2px;background:linear-gradient(90deg,rgba(0,0,0,.14),transparent 6%,transparent 94%,rgba(0,0,0,.2)),repeating-linear-gradient(#fdfbf3 0 1px,#cbc5b3 1px 2px);box-shadow:0 1px 0 #a39d8c,-2px 5px 5px rgba(0,0,0,.4)}
+.nd-debt .cal .hd{position:relative;padding:25px 10px 9px;border-radius:2px 2px 0 0;background:var(--fiber),linear-gradient(#dd3145,#b3172a 70%,#9d1322);color:#fff;text-align:center;font-family:"Frank Ruhl Libre",serif;font-weight:500;font-size:1.08rem;letter-spacing:.06em;text-shadow:-.8px .6px 0 rgba(90,0,10,.55);box-shadow:inset 0 -2px 3px rgba(0,0,0,.22)}
+/* crimped tin binding with two rivets */
+.nd-debt .cal .hd::before{content:"";position:absolute;top:-5px;left:-4px;right:-4px;height:17px;border-radius:2px;
+  background:radial-gradient(circle at 22px 8.5px,#4b4f57 0 1px,#f4f5f7 1.5px 3px,#6f747e 3.6px 4.4px,transparent 5px),radial-gradient(circle at calc(100% - 22px) 8.5px,#4b4f57 0 1px,#f4f5f7 1.5px 3px,#6f747e 3.6px 4.4px,transparent 5px),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 1px,rgba(255,255,255,.35) 1px 2px,transparent 2px 6px),linear-gradient(#fbfbfc,#c3c8cf 34%,#7d828c 62%,#b4b9c1 90%,#6f747e);
+  box-shadow:0 1px 0 rgba(0,0,0,.5),-1px 3px 4px rgba(0,0,0,.45),inset 0 1px 0 #fff}
+/* stubs left by the pages already torn */
+.nd-debt .cal .hd::after{content:"";position:absolute;left:0;right:0;top:100%;height:6px;z-index:2;background:linear-gradient(#e9e4d3,#f8f5ea);clip-path:polygon(0 0,100% 0,100% 55%,96% 80%,91% 45%,86% 90%,80% 60%,74% 100%,67% 50%,61% 85%,55% 40%,48% 95%,42% 55%,36% 90%,29% 45%,23% 100%,17% 60%,11% 85%,5% 40%,0 75%);filter:drop-shadow(0 1px .5px rgba(0,0,0,.25))}
+.nd-debt .page{position:relative;padding:12px 10px 18px;text-align:center;background:var(--fiber),linear-gradient(#fffefa,#f5f2e8);border-radius:0 0 2px 2px}
+.nd-debt .page b{display:block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:6.5rem;line-height:1;letter-spacing:-.02em;color:#1b1a18;text-shadow:0 1px 0 rgba(255,255,255,.8)}
+.nd-debt .page b.long{font-size:4.6rem;line-height:1.41}
+.nd-debt .page>span{display:block;margin-top:2px;padding-top:7px;border-top:1.5px solid #b3172a;margin-inline:16px;font-size:.88rem;font-weight:500;color:#4a463c}
+.nd-debt .page small{display:block;margin-top:2px;font-family:Cousine,monospace;font-size:.74rem;color:#7d7868}
+.nd-debt .page::after{content:"";position:absolute;left:0;bottom:0;width:34px;height:34px;background:linear-gradient(45deg,#c9c4b3 0 46%,rgba(0,0,0,.22) 49%,#fbf9f1 51%,#e9e5d8);border-radius:0 0 2px 0;filter:drop-shadow(2px -2px 2px rgba(0,0,0,.2))}
+
+/* ---------- keys ---------- */
+.nd-debt .key,.nd-debt .sign{position:relative;display:block;width:100%;border:0;border-radius:7px;min-height:44px;padding:11px 16px;font-family:Heebo,sans-serif;font-weight:500;font-size:.94rem;line-height:1.2;text-align:center;text-decoration:none;color:var(--kt);cursor:pointer;list-style:none;
+  --k1:#fbf6e6;--k2:#e6dcc0;--k3:#a3966f;--kh:#fff;--kt:#33250e;
+  background:linear-gradient(var(--k1),var(--k2));box-shadow:inset 0 1px 0 var(--kh),inset 0 -2px 2px rgba(0,0,0,.16),0 3px 0 var(--k3),-1px 8px 9px -2px rgba(40,22,4,.5);transition:transform .09s,box-shadow .09s,filter .2s}
+.nd-debt .folder a.key{color:var(--kt);text-decoration:none}
+.nd-debt summary.key::-webkit-details-marker{display:none}
+.nd-debt summary.key::after{content:"";display:inline-block;width:7px;height:7px;margin-inline-start:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg);transition:transform .2s;opacity:.7}
+.nd-debt details[open]>summary.key::after{transform:translateY(1px) rotate(-135deg)}
+.nd-debt .key:hover,.nd-debt .sign:hover{filter:brightness(1.07);text-decoration:none}
+.nd-debt .key:active,.nd-debt .sign:active,.nd-debt details[open]>summary.key{transform:translateY(3px);box-shadow:inset 0 1px 0 var(--kh),inset 0 2px 4px rgba(0,0,0,.25),0 0 0 var(--k3),0 2px 3px rgba(40,22,4,.4)}
+.nd-debt .key:disabled,.nd-debt .sign:disabled{opacity:.45;cursor:default;filter:none}
+.nd-debt .key.dark{--k1:#55401f;--k2:#33240d;--k3:#1a1105;--kh:rgba(255,236,190,.35);--kt:#f7e6b9}
+.nd-debt .key.green{--k1:#31a568;--k2:#1c7443;--k3:#0f4a29;--kh:rgba(255,255,255,.4);--kt:#fff;font-weight:700;font-size:1rem;min-height:50px;text-shadow:0 -1px 0 rgba(0,0,0,.25)}
+.nd-debt .sign{--k1:#dd3145;--k2:#a8131f;--k3:#6b0b15;--kh:rgba(255,255,255,.4);--kt:#fff;width:auto;font-weight:700;font-size:1rem;padding:12px 22px;text-shadow:0 -1px 0 rgba(0,0,0,.25)}
+.nd-debt .acts{display:flex;flex-direction:column;gap:13px;align-self:start;min-width:0}
+.nd-debt .acts form{margin:0}
+.nd-debt .hint{margin:0;font-size:.82rem;line-height:1.45;color:#5c5136}
+/* a form opens as a sheet of paper under its key */
+.nd-debt .sheet{margin:0}
+.nd-debt .sheet .body{margin-top:12px;padding:14px 14px 16px;border-radius:2px;background:var(--fiber),linear-gradient(var(--slip),var(--slip2));box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 9px 10px -8px rgba(60,35,5,.55)}
+.nd-debt .sheet .body .hint{margin-bottom:12px}
+.nd-debt .field{margin:0 0 12px}
+.nd-debt .field label{display:block;margin:0 0 4px;font-size:.84rem;font-weight:700;color:#3a342a}
+.nd-debt .field input,.nd-debt .field select,.nd-debt .field textarea{display:block;width:100%;min-height:42px;padding:8px 10px;border:1px solid #a89a72;border-radius:3px;background:#fffefa;color:#1b1a18;font:inherit;font-size:1rem;box-shadow:inset 0 2px 3px rgba(60,40,10,.18)}
+.nd-debt .field textarea{min-height:92px;resize:vertical}
+.nd-debt .field input:focus-visible,.nd-debt .field select:focus-visible,.nd-debt .field textarea:focus-visible{outline:3px solid #6d5cff;outline-offset:1px;border-color:#6d5cff;border-radius:3px;box-shadow:inset 0 2px 3px rgba(60,40,10,.18)}
+.nd-debt .unavailable{margin:0;padding:10px 12px;border-inline-start:5px solid var(--amber);border-radius:2px;background:#fff6dc;color:#3a2c08;font-size:.9rem;line-height:1.45;box-shadow:0 1px 0 #d8d0b8}
+.nd-debt .unavailable span{display:block}
+
+/* ---------- the line: a transit map strip ---------- */
+.nd-debt .line{--cs:34px;--lt:76px;--p:0;position:relative;margin:0 0 20px;padding:var(--lt) 0 14px;border-radius:3px;
+  background:linear-gradient(90deg,transparent calc(33.3% - 1px),rgba(0,0,0,.07) 33.3%,rgba(255,255,255,.7) calc(33.3% + 1px),transparent calc(33.3% + 2px),transparent calc(66.6% - 1px),rgba(0,0,0,.07) 66.6%,rgba(255,255,255,.7) calc(66.6% + 1px),transparent calc(66.6% + 2px)),var(--fiber),linear-gradient(#fdfaf0,#f3eedd);
+  box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 10px 12px -8px rgba(60,35,5,.55),-1px 2px 3px rgba(60,35,5,.18)}
+.nd-debt .line.at-1{--p:1}.nd-debt .line.at-2{--p:2}.nd-debt .line.at-3{--p:3}.nd-debt .line.at-4{--p:4}.nd-debt .line.at-5{--p:5}
+.nd-debt .line ol{list-style:none;margin:0;padding:0;display:flex;position:relative;border:0}
+.nd-debt .line ol::before{content:"";position:absolute;top:calc(var(--cs)/2 - 5px);right:8.33%;left:8.33%;height:10px;border-radius:5px;background:repeating-linear-gradient(90deg,#d9b7b3 0 7px,#eddcd6 7px 12px)}
+.nd-debt .line .fill{position:absolute;top:calc(var(--lt) + var(--cs)/2 - 5px);right:8.33%;height:10px;border-radius:5px;background:var(--red);width:calc(var(--p)*16.668%);z-index:1}
+.nd-debt .line li{flex:1;min-width:0;margin:0;text-align:center;position:relative;z-index:1;padding:0 2px;font-size:.82rem;font-weight:500;line-height:1.2;color:#6b6352}
+.nd-debt .line li::before{content:none}
+.nd-debt .line li i{display:block;width:var(--cs);height:var(--cs);margin:0 auto 9px;border-radius:50%;background:#fffdf4;border:5px solid #d9b7b3;font-style:normal;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.74rem;line-height:calc(var(--cs) - 10px);color:#9a8a80}
+.nd-debt .line li:last-child i{border-radius:9px}
+.nd-debt .line li.past{color:#3a342a}
+.nd-debt .line li.past i{border-color:var(--red);color:var(--red)}
+.nd-debt .line li.now{color:#17181d;font-weight:700}
+.nd-debt .line li.now i{background:var(--red);border-color:#fffdf4;color:#fff;box-shadow:0 0 0 3px var(--red),0 0 0 9px rgba(192,24,42,.18);animation:ndd-pulse 2s ease-in-out infinite}
+.nd-debt .line li.block i{background:var(--amber);box-shadow:0 0 0 3px var(--amber),0 0 0 9px rgba(217,138,18,.25);animation-name:ndd-pulse-a}
+.nd-debt .line.frozen li.now i{background:var(--blue);box-shadow:0 0 0 3px var(--blue),0 0 0 9px rgba(47,95,208,.18);animation:none}
+@keyframes ndd-pulse{50%{box-shadow:0 0 0 3px var(--red),0 0 0 14px rgba(192,24,42,0)}}
+@keyframes ndd-pulse-a{50%{box-shadow:0 0 0 3px var(--amber),0 0 0 14px rgba(217,138,18,0)}}
+.nd-debt .line li small{display:block;margin-top:2px;font-family:Cousine,monospace;font-size:.7rem;font-weight:400;color:#8a8170}
+.nd-debt .train{position:absolute;top:calc(var(--lt) - 37px);right:calc(8.33% + var(--p)*16.668%);width:70px;height:33px;margin-right:-35px;z-index:2}
+.nd-debt .train svg{display:block;width:100%;height:100%;overflow:visible}
+.nd-debt .folder.pull .train{animation:ndd-arrive 1.1s cubic-bezier(.45,0,.2,1) both}
+.nd-debt .folder.pull .fill{animation:ndd-fill 1.1s cubic-bezier(.45,0,.2,1) both}
+.nd-debt .folder.pull .train svg{animation:ndd-rock .28s linear 4}
+@keyframes ndd-arrive{from{right:8.33%}}
+@keyframes ndd-fill{from{width:0}}
+@keyframes ndd-rock{25%{transform:translateY(-1px) rotate(-.6deg)}75%{transform:translateY(.6px) rotate(.5deg)}}
+.nd-debt .here{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%) rotate(-2deg);padding:2px 10px 1px;border-radius:3px;background:linear-gradient(#ffd94a,#f2bd1d);color:#1d1a10;font-size:.72rem;font-weight:700;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 0 #a67c00,-1px 4px 5px rgba(0,0,0,.35)}
+.nd-debt .here::after{content:"";position:absolute;top:100%;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#e9b312;border-bottom:0;filter:drop-shadow(0 1px 0 #a67c00)}
+.nd-debt .next,.nd-debt .plan{position:relative;margin:0 0 26px;padding:13px 18px 13px 16px;border-inline-start:6px solid var(--c,var(--red));border-radius:2px;background:var(--fiber),linear-gradient(var(--slip),var(--slip2));box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 9px 10px -8px rgba(60,35,5,.55);font-size:1rem;line-height:1.5;text-wrap:pretty}
+.nd-debt .next strong,.nd-debt .plan strong{font-weight:700}
+.nd-debt .plan{--c:var(--blue);margin-top:-12px}
+.nd-debt .plan ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 22px;font-family:Cousine,monospace;font-size:.86rem}
+.nd-debt .plan li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:3px 0;border-bottom:1px dotted #a89a72}
+
+/* ---------- the post: envelopes ---------- */
+.nd-debt .envs{list-style:none;margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:26px 24px;align-items:flex-start}
+.nd-debt .envs .none{margin:0;padding:0;color:#5c5136}
+.nd-debt .mail{margin:0;padding:0;width:212px}
+.nd-debt .mail::before{content:none}
+.nd-debt .env{--r:-1.2deg;--c:var(--blue);position:relative;width:212px;height:142px;padding:60px 12px 8px;border-radius:2px;text-align:center;color:#2a2418;transform:rotate(var(--r));
+  background:linear-gradient(145.5deg,transparent 49.6%,rgba(90,60,10,.14) 50%,rgba(255,255,255,.6) 50.5%,transparent 51%),linear-gradient(214.5deg,transparent 49.6%,rgba(90,60,10,.14) 50%,rgba(255,255,255,.6) 50.5%,transparent 51%),var(--fiber),linear-gradient(#fbf6e6,#ece4cc);
+  box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(90,60,10,.08),0 1px 0 #cfc5a8,-3px 14px 14px -9px rgba(40,22,4,.65),-1px 3px 4px rgba(40,22,4,.2);transition:transform .35s var(--e),margin-top .5s var(--e)}
+.nd-debt .mail:nth-child(2n) .env{--r:2.1deg}
+.nd-debt .mail:nth-child(3n) .env{--r:-3deg}
+.nd-debt .mail:nth-child(4n) .env{--r:1.2deg}
+.nd-debt .folder.pull .env{animation:ndd-drop .75s cubic-bezier(.3,1,.4,1) both}
+.nd-debt .folder.pull .mail:nth-child(2) .env{animation-delay:.09s}
+.nd-debt .folder.pull .mail:nth-child(3) .env{animation-delay:.18s}
+.nd-debt .folder.pull .mail:nth-child(4) .env{animation-delay:.27s}
+.nd-debt .folder.pull .mail:nth-child(5) .env{animation-delay:.36s}
+.nd-debt .folder.pull .mail:nth-child(n+6) .env{animation-delay:.45s}
+.nd-debt .env:hover{transform:rotate(0) translateY(-5px)}
+@keyframes ndd-drop{from{opacity:0;transform:translateY(-70px) rotate(calc(var(--r) - 16deg))}55%{opacity:1;transform:translateY(5px) rotate(calc(var(--r) + 2deg))}78%{transform:translateY(-2px) rotate(calc(var(--r) - .6deg))}}
+.nd-debt .env.st-notice,.nd-debt .env.st-personal{--c:var(--amber)}
+.nd-debt .env.st-warning_letter,.nd-debt .env.st-claim_ready{--c:var(--red)}
+.nd-debt .env .flap{position:absolute;inset:0 0 auto 0;height:56%;background:var(--fiber),linear-gradient(#f6f0dd,#e6dec6);clip-path:polygon(0 0,100% 0,53% 96%,50% 100%,47% 96%);filter:drop-shadow(0 2px 1.5px rgba(40,22,4,.32));transform-origin:50% 0;transition:transform .6s cubic-bezier(.5,0,.3,1.2)}
+/* the open flap shows the blue security lining */
+.nd-debt .env.open .flap{transform:rotateX(180deg);z-index:-1;filter:none;background:repeating-linear-gradient(45deg,rgba(47,95,208,.3) 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,rgba(47,95,208,.3) 0 1px,transparent 1px 4px),#e9edf5}
+.nd-debt .env.open{margin-top:88px;box-shadow:inset 0 5px 5px -3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(90,60,10,.08),0 1px 0 #cfc5a8,-3px 14px 14px -9px rgba(40,22,4,.65)}
+.nd-debt .env.instant,.nd-debt .env.instant .flap,.nd-debt .env.instant .letter{transition:none}
+/* stamp: perforated edge, a little building, a denomination */
+.nd-debt .env .stmp{position:absolute;top:10px;left:12px;width:32px;height:38.4px;z-index:2;background:radial-gradient(circle,transparent 1.5px,#fdfaf0 1.8px) -3.2px -3.2px/6.4px 6.4px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));transform:rotate(-2deg)}
+.nd-debt .env .stmp::before{content:"";position:absolute;inset:3.6px;
+  background:linear-gradient(var(--c),var(--c)) 50% 45%/7px 2px no-repeat,linear-gradient(var(--c),var(--c)) 50% 60%/7px 2px no-repeat,linear-gradient(var(--c),var(--c)) 50% 80%/3px 5px no-repeat,linear-gradient(#fff,#fff) 50% 92%/74% 1.6px no-repeat,linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.95)) 50% 68%/46% 56% no-repeat,linear-gradient(135deg,rgba(255,255,255,.4),transparent 55%,rgba(0,0,0,.18)),var(--c)}
+.nd-debt .env .stmp::after{content:"₪";position:absolute;right:5px;top:2.5px;font-size:.42rem;line-height:1;color:#fff;font-style:normal;font-weight:700}
+/* postmark: double ring with the date, wavy cancel lines running over the stamp */
+.nd-debt .env .pm{position:absolute;top:5px;left:36px;width:46px;height:46px;border-radius:50%;z-index:3;display:grid;place-items:center;transform:rotate(-12deg);border:1.6px solid rgba(26,26,58,.72);box-shadow:inset 0 0 0 2.6px transparent,inset 0 0 0 3.6px rgba(26,26,58,.4);
+  font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:.56rem;line-height:1;color:rgba(26,26,58,.82);mix-blend-mode:multiply;
+  background:linear-gradient(rgba(26,26,58,.5),rgba(26,26,58,.5)) 50% 31%/62% 1px no-repeat,linear-gradient(rgba(26,26,58,.5),rgba(26,26,58,.5)) 50% 69%/62% 1px no-repeat}
+.nd-debt .folder.pull .env .pm,.nd-debt .env.stamped .pm{animation:ndd-pmk .4s cubic-bezier(.3,1.7,.4,1) both}
+.nd-debt .folder.pull .env .pm{animation-delay:.5s}
+.nd-debt .env.open .pm{display:none}
+@keyframes ndd-pmk{from{transform:rotate(-12deg) scale(2.2);opacity:0}}
+.nd-debt .env .pm::after{content:"";position:absolute;right:calc(100% - 3px);top:9px;width:42px;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='6.5' viewBox='0 0 42 6.5'%3E%3Cpath d='M0 3.2q5.25-4 10.5 0t10.5 0t10.5 0t10.5 0' fill='none' stroke='rgb(26,26,58)' stroke-opacity='.62' stroke-width='1.1'/%3E%3C/svg%3E") 0 0/42px 6.5px;-webkit-mask:linear-gradient(90deg,transparent,#000 35%);mask:linear-gradient(90deg,transparent,#000 35%)}
+.nd-debt .env b{position:relative;z-index:1;display:block;font-family:"Gveret Levin",Heebo,cursive;font-weight:400;font-size:1.5rem;line-height:1;color:#1d2a52;transform:rotate(-1.5deg);white-space:nowrap}
+.nd-debt .env small{position:relative;z-index:1;display:block;margin-top:1px;font-size:.72rem;font-weight:500;color:#5f563f}
+/* glassine address window */
+.nd-debt .env .win{position:relative;z-index:1;display:block;margin:5px auto 0;padding:3px 10px 2px;width:max-content;max-width:94%;border-radius:4px;text-align:start;font-family:Cousine,monospace;font-size:.66rem;line-height:1.3;color:#26231c;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.75) 38%,transparent 46%,transparent 62%,rgba(255,255,255,.4) 66%,transparent 70%),linear-gradient(#fffefa,#f4f1e6);
+  box-shadow:inset 0 0 0 1px rgba(60,40,10,.3),inset 0 2px 3px rgba(60,40,10,.3),0 1px 0 rgba(255,255,255,.8)}
+.nd-debt .env .win span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd-debt .env.reg-mail{border:6px solid transparent;border-image:repeating-linear-gradient(135deg,#c0182a 0 9px,#fbf6e6 9px 18px,#2f5fd0 18px 27px,#fbf6e6 27px 36px) 6;padding:54px 6px 2px}
+.nd-debt .env.reg-mail .flap{inset:-6px -6px auto -6px;height:calc(56% + 6px);clip-path:polygon(6px 6px,calc(100% - 6px) 6px,53% 96%,50% 100%,47% 96%)}
+.nd-debt .env.reg-mail .stmp{top:4px;left:6px}
+.nd-debt .env.reg-mail .pm{top:-1px;left:30px}
+/* the letter waits half out of the open envelope; it is clipped at the envelope's mouth */
+.nd-debt .env .slot{display:none;position:absolute;left:22px;right:22px;bottom:calc(100% - 2px);height:84px;overflow:hidden;z-index:0;pointer-events:none}
+.nd-debt .env.open .slot{display:block}
+.nd-debt .env.reg-mail .slot{left:16px;right:16px;bottom:calc(100% + 4px)}
+.nd-debt .env .letter{position:absolute;inset:4px 4px auto 4px;height:130px;padding:8px 10px;background:var(--fiber),linear-gradient(#fff,#f6f4ee);box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 5px rgba(0,0,0,.35);text-align:start;font-family:"Frank Ruhl Libre",serif;font-size:.58rem;line-height:1.4;color:#333;transition:transform .55s cubic-bezier(.5,0,.6,1)}
+.nd-debt .env .letter strong{display:block;font-weight:900;font-size:.68rem;color:#111;border-bottom:1px solid #b3172a;padding-bottom:1px;margin-bottom:2px}
+.nd-debt .env .letter .sg{position:absolute;left:8px;top:36px;width:66px;height:32px;overflow:visible}
+.nd-debt .env .letter .sg path{fill:none;stroke:#1d3fae;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:240;stroke-dashoffset:240}
+.nd-debt .env.signing .letter .sg path{stroke-dashoffset:0;transition:stroke-dashoffset .45s cubic-bezier(.4,0,.5,1)}
+.nd-debt .env .letter .sl{position:absolute;left:8px;top:64px;width:72px;border-top:1px dotted #777;font-family:Heebo,sans-serif;font-size:.46rem;color:#777;text-align:center}
+.nd-debt .env.sealed .letter{transform:translateY(100px)}
+.nd-debt .env.thump{animation:ndd-thump .26s ease-out}
+@keyframes ndd-thump{30%{transform:rotate(var(--r)) scale(.965)}}
+/* the record of each envelope, typed on a strip under it */
+.nd-debt .tag{margin:14px 0 0;padding:0;font-size:.78rem;line-height:1.45;color:#4a4130}
+.nd-debt .tag>*{display:block}
+.nd-debt .tag .what{font-weight:700;color:#2a2418}
+.nd-debt .tag time{font-family:Cousine,monospace;font-size:.72rem;color:#5c5136}
+.nd-debt .tag .who-did{color:#2a2418}
+.nd-debt .tag a{display:inline-block;margin-top:2px;padding:4px 0;font-weight:700}
+/* the letter that waits for a committee member */
+.nd-debt .mail.pend{order:-1;width:100%;display:grid;grid-template-columns:212px minmax(0,1fr);grid-template-areas:"env approve" "tag approve";gap:0 26px;align-items:end;padding:0 0 22px;border-bottom:2px dashed rgba(120,80,20,.35)}
+.nd-debt .mail.pend .env{grid-area:env}
+.nd-debt .mail.pend .tag{grid-area:tag}
+.nd-debt .approve{grid-area:approve;align-self:center;padding:14px 16px 16px;border-inline-start:6px solid var(--amber);border-radius:2px;background:var(--fiber),linear-gradient(var(--slip),var(--slip2));box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 9px 10px -8px rgba(60,35,5,.55)}
+.nd-debt .approve p{margin:0 0 10px;line-height:1.5}
+.nd-debt .approve .read{display:inline-block;margin:0 0 14px;padding:4px 0;font-weight:700}
+.nd-debt .approve form{margin:0}
+/* phone-message slips for the personal talks */
+.nd-debt .talks{margin-top:30px}
+.nd-debt .talks ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px 20px}
+.nd-debt .talks li{margin:0;padding:10px 14px 14px;border-radius:1px;background:linear-gradient(rgba(0,0,0,.05),transparent 12px),linear-gradient(#fff3a6,#f7e684);color:#2a2418;font-size:.92rem;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 1px 0 #cdbb55,-2px 10px 10px -7px rgba(40,22,4,.55);transform:rotate(-.6deg)}
+.nd-debt .talks li:nth-child(2n){transform:rotate(.7deg)}
+.nd-debt .talks .when{display:block;margin-bottom:4px;font-family:Cousine,monospace;font-size:.7rem;color:#6b5a1c}
+
+/* ---------- units in arrears with no case yet: a list on a clipboard sheet ---------- */
+.nd-debt .others{max-width:1180px;filter:var(--sheetf);margin:34px auto 0;padding:18px 22px 16px;border-radius:2px;color:#2a2418;background:var(--fiber),linear-gradient(var(--slip),var(--slip2));box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-3px 16px 18px -12px rgba(46,28,10,.6),-1px 3px 4px rgba(46,28,10,.2)}
+.nd-debt .others h2{margin:0 0 4px;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:1.35rem;color:#2a2418}
+.nd-debt .others p{margin:0 0 10px;font-size:.9rem;color:#5c5136}
+.nd-debt .others ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 28px;font-family:Cousine,monospace;font-size:.92rem}
+.nd-debt .others li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:9px 0;border-bottom:1px solid rgba(70,120,190,.3)}
+.nd-debt .others a{color:#1d3fae;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.nd-debt .conf{max-width:1180px;margin:22px auto 0;font-size:.82rem;color:var(--mut)}
+
+@media(max-width:1099px){
+  .nd-debt .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start}
+  .nd-debt .acts .hint{grid-column:1/-1}
+}
+@media(max-width:720px){
+  .nd-debt{--shade:linear-gradient(#fff 0,#fff 80%,#d9d0c2 96%,#b3a999);padding:22px 12px 30px;border-radius:10px}
+  .nd-debt .head{margin-bottom:20px}
+  .nd-debt .sum{width:100%}
+  .nd-debt .sum div:first-child{border:0;padding-inline-start:0}
+  .nd-debt .sum b{font-size:2.1rem}
+  .nd-debt .drawer{padding:62px 12px 0}
+  .nd-debt .drawer::before{inset:7px 7px 0}
+  .nd-debt .tabs{right:20px;left:20px;top:4px}
+  .nd-debt .tab{padding:0 13px 4px}
+  .nd-debt .tab .lbl{font-size:.8rem;padding:3px 7px 3px 10px;box-shadow:0 0 0 .5px rgba(0,0,0,.28),0 1px 1.5px rgba(0,0,0,.35),inset 4px 0 0 var(--c)}
+  .nd-debt .tab .lbl small{display:none}
+  .nd-debt .back1,.nd-debt .back2{right:12px;left:12px}
+  .nd-debt .back1{top:48px}
+  .nd-debt .back2{top:55px}
+  .nd-debt .front{margin:0 -12px;height:118px;gap:17px}
+  .nd-debt .hnd{width:180px}
+  .nd-debt .lab{font-size:.8rem;padding-inline:14px}
+  .nd-debt .plate{padding-inline:28px}
+  .nd-debt .folder{padding:36px 14px 34px}
+  .nd-debt .folder::before{width:132px;margin-left:-66px;background:radial-gradient(circle at 16px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),radial-gradient(circle at 116px 8.5px,#1d1408 0 3.6px,rgba(255,255,255,.7) 4px,transparent 5px),linear-gradient(#fbfbfc,#c3c8cf 38%,#878d97 62%,#b9bec6)}
+  .nd-debt .ftop{padding:40px 16px 15px;margin-bottom:30px;gap:10px}
+  .nd-debt .ftop::before{right:16px}
+  .nd-debt .ftop h2{font-size:2.05rem}
+  .nd-debt .meta{font-size:.8rem;gap:0 14px}
+  .nd-debt .meta li+li::before{margin-inline-end:14px;margin-inline-start:-7px}
+  .nd-debt .owe{width:100%;display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:flex-end;text-align:start}
+  .nd-debt .owe b{font-size:2.5rem}
+  .nd-debt .owe span.cap{margin:0 0 9px}
+  .nd-debt .clip{left:22px;top:-28px;width:36px;height:97px}
+  .nd-debt .cal{transform:rotate(.8deg)}
+  .nd-debt .line{--cs:30px;--lt:72px;margin-inline:-4px}
+  .nd-debt .line li{font-size:.68rem;padding:0 1px;line-height:1.15}
+  .nd-debt .line li i{border-width:4px;line-height:calc(var(--cs) - 8px);font-size:.68rem;margin-bottom:7px}
+  .nd-debt .line li small{font-size:.62rem}
+  .nd-debt .train{width:60px;height:28px;margin-right:-30px;top:calc(var(--lt) - 32px)}
+  .nd-debt .next,.nd-debt .plan{font-size:.96rem;padding:12px 14px}
+  .nd-debt .envs{display:grid;grid-template-columns:1fr 1fr;gap:22px 12px}
+  .nd-debt .mail{width:auto;min-width:0}
+  .nd-debt .env{width:auto;height:136px;padding-top:58px;padding-inline:6px}
+  .nd-debt .env b{font-size:1.28rem}
+  .nd-debt .env small{font-size:.66rem}
+  .nd-debt .env .win{font-size:.62rem;padding-inline:7px}
+  .nd-debt .env.reg-mail{padding:52px 2px 2px}
+  .nd-debt .mail.pend{grid-column:1/-1;grid-template-columns:minmax(0,1fr);grid-template-areas:"env" "tag" "approve";justify-items:center;gap:0}
+  .nd-debt .mail.pend .env{width:212px}
+  .nd-debt .mail.pend .tag{text-align:center;margin-bottom:16px}
+  .nd-debt .approve{justify-self:stretch}
+  .nd-debt .sign{width:100%}
+  .nd-debt .others{padding:16px 14px}
+}
+@media (max-width:720px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-debt{--shade:radial-gradient(ellipse 150% 1300px at 55% 420px,#fff0cf 0,#fbd9a4 30%,#c79a66 66%,#8a6642 100%)}}
+@media (max-width:720px){:root[data-theme="dark"] .nd-debt{--shade:radial-gradient(ellipse 150% 1300px at 55% 420px,#fff0cf 0,#fbd9a4 30%,#c79a66 66%,#8a6642 100%)}}
+@media (max-width:720px) and (prefers-color-scheme:dark){:root[data-theme="light"] .nd-debt{--shade:linear-gradient(#fff 0,#fff 80%,#d9d0c2 96%,#b3a999)}}
+@media(prefers-reduced-motion:reduce){.nd-debt *,.nd-debt *::before,.nd-debt *::after{animation:none!important;transition:none!important}}
