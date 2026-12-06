@@ -191,3 +191,45 @@ def test_unexpected_failure_shows_the_error_page_and_nothing_about_the_failure()
             assert large.status_code == 413 and "הקובץ גדול מדי" in large.text and "Request Entity Too Large" not in large.text
     finally:
         app.router.routes[:] = [r for r in app.router.routes if getattr(r, "path", "") not in ("/login/__boom", "/login/__large")]
+
+
+# ---- the frame rule, print, and the form memory --------------------------------------------------
+def test_the_scene_fills_the_frame_and_the_clipboard_is_an_object_on_its_wall():
+    css = (ND / "other.css").read_text(encoding="utf-8")
+    root = re.search(r"\n\.nd-other\{(.*?)\n\}", css, flags=re.S).group(1)
+    for needed in ("margin:0", "max-width:none", "border:0", "border-radius:0", "box-shadow:none",
+                   "padding:var(--nd-top,16px) var(--o-side) var(--nd-foot,40px)", "var(--nd-gutter,14px)", "--o-wall1"):
+        assert needed in root, needed
+    board = re.search(r"\n\.nd-other--setup::before\{(.*?)\}", css, flags=re.S).group(1)
+    assert "background:var(--o-board)" in board and "inset:var(--o-btop) var(--o-side) var(--nd-foot,40px)" in board
+    setup_root = re.search(r"\n\.nd-other--setup\{(.*?)\}", css, flags=re.S).group(1)
+    assert "background:" not in setup_root.replace("--o-board:", ""), "the root keeps the wall; only the board is wood"
+    assert "position:fixed" not in css and "position:sticky" not in css, "nothing of the area is fixed to the window"
+
+
+def test_print_rules_drop_the_scenery_in_both_sheets():
+    for name in ("other.css", "other-gate.css"):
+        css = (ND / name).read_text(encoding="utf-8")
+        printed = css[css.index("@media print{"):]
+        assert "background:none" in printed and "color:#000" in printed and "display:none" in printed, name
+    printed = (ND / "other.css").read_text(encoding="utf-8")
+    printed = printed[printed.index("@media print{"):]
+    for scenery in (".nd-other--setup::before", ".nd-other--setup::after", ".nd-other .btn", ".ow-peep", ".kr-rail", ".aj-lamp"):
+        assert scenery in printed, scenery
+
+
+def test_no_text_of_the_area_is_set_under_12px():
+    for name in ("other.css", "other-gate.css"):
+        css = re.sub(r"url\([^)]*\)", "", (ND / name).read_text(encoding="utf-8"))
+        sizes = [float(v) for v in re.findall(r"font-size:(\d*\.?\d+)rem", css)]
+        sizes += [float(v) for v in re.findall(r"font:(?:[\w-]+ )*?(\d*\.?\d+)rem", css)]
+        assert sizes and min(sizes) >= 0.75, f"{name}: {min(sizes)}rem"
+        assert not re.findall(r"font(?:-size)?:[^;}]*?\b(?:[0-9]|1[01])px", css), name
+
+
+def test_the_form_memory_never_keeps_secrets_and_only_acts_in_the_area():
+    js = (ND / "other.js").read_text(encoding="utf-8")
+    for needed in ('"hidden"', '"password"', '"file"', 'el.name !== "confirm"', "sessionStorage.removeItem(KEY)", '.closest(".nd-other")',
+                   ".notice.bad", "htmx:afterSwap", "DOMContentLoaded"):
+        assert needed in js, needed
+    assert "localStorage" not in js and "innerHTML" not in js and "eval(" not in js

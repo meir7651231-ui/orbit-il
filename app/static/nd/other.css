@@ -506,3 +506,6 @@
 }
 /* leads: the status box is as wide as a status, not as the card */
 .nd-other--leads .al-box form.inline>.field:not(.grow,.al-dnc){flex:0 1 260px}
+.nd-other--users details.o-confirm>form{max-width:330px}
+/* three punch holes need a sheet tall enough to keep them apart */
+.nd-other .o-binder{min-height:150px}
