@@ -1,41 +1,130 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{# The dispatcher's wall: a cork board with one pinned note per open ticket, the wall planner with
+   the scheduled visits, the register of closed tickets and the clipboard (new ticket form, or a
+   short work order of the note that was picked). Everything comes from the template context. #}
+{% macro tone(t) %}{% if t.urgency in ('urgent', 'emergency') %}urg{% elif t.status in ('awaiting_approval', 'escalated') %}wait{% elif t.status in ('assigned', 'scheduled', 'in_progress', 'done_by_vendor', 'verified') %}go{% else %}new{% endif %}{% endmacro %}
 {% block content %}
-<div class="page-head"><div><h1>קריאות שירות</h1><p>{{ overview.open }} פתוחות{% if overview.overdue %} · {{ overview.overdue }} חורגות מיעד הטיפול{% endif %}{% if overview.awaiting_approval %} · {{ overview.awaiting_approval }} ממתינות לאישור{% endif %}</p></div></div>
-<section class="card" aria-labelledby="open-h">
-  <h2 id="open-h">פתוחות</h2>
-  {% if overview.tickets %}
-  <ul class="items">
-    {% for t in overview.tickets %}
-    <li><div class="row"><a class="grow" href="{{ base }}/tickets/{{ t.ticket_id }}"><strong>{{ t.ticket_id }}. {{ t.summary }}</strong></a>
-      <span>{{ ui.ticket_chip(t.status, t.overdue) }} {{ ui.urgency_chip(t.urgency) }}</span></div>
-      <span class="muted">{{ t.category|category }}{% if t.vendor_name %} · {{ t.vendor_name }}{% endif %} · נפתחה {{ t.opened_at|d }} · יעד {{ t.deadline|d }}{% if t.scheduled_for %} · ביקור {{ t.scheduled_for|dt }}{% endif %}</span></li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="empty">אין קריאות פתוחות.</p>{% endif %}
-</section>
-<details class="more"><summary>פתיחת קריאה חדשה</summary><div class="body">
-  <p class="muted">גם בשם דייר שאין לו וואטסאפ. מקרה חירום (הצפה, מעלית תקועה עם אנשים, ריח גז) מדווחים בוואטסאפ או בטלפון, לא כאן.</p>
-  <form method="post" action="{{ base }}/tickets">{{ ui.csrf() }}
-    <div class="fields">
-      <div class="field"><label for="t-cat">תחום</label><select id="t-cat" name="category">{% for t in trades %}<option value="{{ t }}">{{ t|category }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="t-urg">דחיפות</label><select id="t-urg" name="urgency"><option value="normal">רגילה</option><option value="urgent">דחופה</option></select></div>
-      <div class="field"><label for="t-loc">מיקום</label><input id="t-loc" name="location" type="text" maxlength="300" placeholder="לובי, חדר מדרגות קומה 2"></div>
-      <div class="field"><label for="t-unit">נוגעת לדירה אחת? <span class="hint">רשות</span></label><select id="t-unit" name="unit_id"><option value="">לא, רכוש משותף</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="t-est">אומדן עלות בשקלים <span class="hint">רשות</span></label><input class="ltr" id="t-est" name="estimate" type="text" inputmode="decimal"></div>
+<div class="nd-calls" data-nd-calls="wall">
+  <header class="cl-head">
+    <div class="cl-plaque"><i class="cl-screw" aria-hidden="true"></i><i class="cl-screw" aria-hidden="true"></i><i class="cl-screw" aria-hidden="true"></i>
+      <h1>קריאות שירות</h1>
+      <p><b><span class="num">{{ overview.open }}</span> פתוחות</b>{% if overview.overdue %} · <span class="num">{{ overview.overdue }}</span> חורגות מיעד הטיפול{% endif %}{% if overview.awaiting_approval %} · <span class="num">{{ overview.awaiting_approval }}</span> ממתינות לאישור{% endif %}. כל פתק בלוח הוא קריאה אחת.</p>
     </div>
-    <div class="field"><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5"></textarea></div>
-    <button class="btn" type="submit">פתיחת הקריאה</button>
-  </form></div></details>
-<section class="card" aria-labelledby="closed-h">
-  <h2 id="closed-h">נסגרו לאחרונה</h2>
-  {% if closed %}
-  <ul class="items">
-    {% for t in closed %}
-    <li><div class="row"><a class="grow" href="{{ base }}/tickets/{{ t.id }}">{{ t.id }}. {{ t.description or t.location or '' }}</a>{{ ui.ticket_chip(t.status.value) }}</div>
-      <span class="muted">{{ t.category|category }}{% if vendors.get(t.assigned_vendor_id) %} · {{ vendors.get(t.assigned_vendor_id) }}{% endif %} · נפתחה {{ t.opened_at|d }}{% if t.closed_at %} · נסגרה {{ t.closed_at|d }}{% endif %}</span></li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="empty">עוד לא נסגרו קריאות.</p>{% endif %}
-</section>
+    <div class="cl-clock" role="group" aria-label="היום והשעה"><i class="cl-screw" aria-hidden="true"></i><i class="cl-screw" aria-hidden="true"></i>
+      <div class="cl-flip" data-cl-clock hidden><span class="sr-only" data-cl-clock-text></span><span class="cl-digits" aria-hidden="true"><i>0</i><i>0</i><u></u><i>0</i><i>0</i></span></div>
+      <div class="cl-datecard"><b>יום {{ planner|selectattr('is_today')|map(attribute='weekday')|first }}</b><small class="num">{{ today|d }}</small></div>
+    </div>
+  </header>
+
+  <div class="cl-grid">
+    <section class="cl-cork" aria-labelledby="open-h">
+      <i class="cl-fr t" aria-hidden="true"></i><i class="cl-fr b" aria-hidden="true"></i><i class="cl-fr l" aria-hidden="true"></i><i class="cl-fr r" aria-hidden="true"></i>
+      <div class="cl-cork-in">
+        <h2 class="cl-strip" id="open-h">ועד הבית · קריאות פתוחות</h2>
+        {% if overview.tickets %}
+        <ul class="cl-notes">
+          {% for t in overview.tickets %}
+          <li><a class="cl-note {{ tone(t) }}" href="{{ base }}/tickets/{{ t.ticket_id }}" data-cl-pick="cl-order-{{ t.ticket_id }}">
+            <i class="cl-pin" aria-hidden="true"></i>{% if loop.index % 3 == 2 %}<i class="cl-tape" aria-hidden="true"></i>{% endif %}
+            <small>קריאה <span class="num">{{ t.ticket_id }}</span> · {{ t.category|category }}</small>
+            <b>{{ t.summary }}</b>
+            <span class="cl-line">{% if t.vendor_name %}{{ t.vendor_name }}{% else %}עוד לא שובץ בעל מקצוע{% endif %}{% if t.scheduled_for %} · ביקור <span class="num">{{ t.scheduled_for|dt }}</span>{% else %} · יעד <span class="num">{{ t.deadline|d }}</span>{% endif %}</span>
+            <span class="cl-stamps"><em class="cl-stamp">{{ t.status|ticket_status }}</em>{% if t.urgency == 'emergency' %}<em class="cl-stamp red">חירום</em>{% elif t.urgency == 'urgent' %}<em class="cl-stamp red">דחופה</em>{% endif %}{% if t.overdue %}<em class="cl-stamp red">חריגה מיעד הטיפול</em>{% endif %}</span>
+          </a></li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="cl-note cl-blank new"><i class="cl-pin" aria-hidden="true"></i><b class="empty">אין קריאות פתוחות.</b></p>
+        {% endif %}
+        <div class="cl-cork-foot">
+          <a class="cl-add" href="#cl-new" data-cl-pick="cl-new">+ פתק חדש</a>
+          <p class="cl-key"><span class="wait"><i aria-hidden="true"></i>מחכה לאישור</span><span class="urg"><i aria-hidden="true"></i>דחופה</span><span class="go"><i aria-hidden="true"></i>בטיפול</span><span class="new"><i aria-hidden="true"></i>חדשה</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cl-diary" aria-labelledby="plan-h">
+      <svg class="cl-hang" viewBox="0 0 96 58" aria-hidden="true"><path class="s" d="M16 56 Q20 30 48 12 Q76 30 80 56" transform="translate(2.5 3)"/><path class="w" d="M16 56 Q20 30 48 12 Q76 30 80 56"/><circle class="ns" cx="50.5" cy="13.5" r="6"/><circle class="n" cx="48" cy="10" r="6"/><circle class="nh" cx="46.6" cy="8.4" r="2.6"/></svg>
+      <div class="cl-page">
+        <h2 id="plan-h">יומן הביקורים<small>מי מגיע ומתי</small></h2>
+        {% for day in planner %}
+        <div class="cl-day{% if day.is_today %} today{% endif %}{% if day.past %} past{% endif %}">
+          <div class="cl-dhead"><b class="num">{{ day.date.day }}</b><span>יום {{ day.weekday }}{% if day.is_today %} · היום{% endif %}<small class="num">{{ day.date|d }}</small></span>{% if day.past %}<em>המועד עבר, הקריאה עוד פתוחה</em>{% endif %}</div>
+          {% if day.visits %}
+          <ul class="cl-visits">
+            {% for v in day.visits %}
+            <li><a class="cl-visit {{ tone(v) }}" href="{{ base }}/tickets/{{ v.ticket_id }}" data-cl-pick="cl-order-{{ v.ticket_id }}">
+              <time class="num" datetime="{{ v.at.isoformat() }}">{{ v.time }}</time>
+              <b>{{ v.summary }}</b>
+              <span>קריאה <span class="num">{{ v.ticket_id }}</span> · {{ v.vendor_name or 'עוד לא שובץ בעל מקצוע' }} · {{ v.status|ticket_status }}</span>
+            </a></li>
+            {% endfor %}
+          </ul>
+          {% else %}<p class="cl-free empty">אין ביקורים שנקבעו להיום.</p>{% endif %}
+        </div>
+        {% endfor %}
+        {% if planner|length == 1 and not planner[0].visits %}<p class="cl-free">ביקור מופיע כאן כשבעל מקצוע קובע מועד לקריאה פתוחה.</p>{% endif %}
+      </div>
+      <i class="cl-ribbon" aria-hidden="true"></i>
+    </section>
+
+    <section class="cl-register" aria-labelledby="closed-h">
+      <i class="cl-tape a" aria-hidden="true"></i><i class="cl-tape b" aria-hidden="true"></i>
+      <h2 id="closed-h">נסגרו לאחרונה</h2>
+      {% if closed %}
+      <ol class="cl-rows">
+        {% for t in closed %}
+        <li><a href="{{ base }}/tickets/{{ t.id }}">
+          <span class="cl-no num">{{ t.id }}</span>
+          <span class="cl-what"><b>{{ t.description or t.location or '' }}</b>
+            <small>{{ t.category|category }}{% if vendors.get(t.assigned_vendor_id) %} · {{ vendors.get(t.assigned_vendor_id) }}{% endif %} · נפתחה <span class="num">{{ t.opened_at|d }}</span>{% if t.closed_at %} · נסגרה <span class="num">{{ t.closed_at|d }}</span>{% endif %}</small></span>
+          <em class="cl-stamp {{ 'grey' if t.status.value == 'cancelled' else 'green' }}">{{ t.status.value|ticket_status }}</em>
+        </a></li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="empty">עוד לא נסגרו קריאות.</p>{% endif %}
+    </section>
+
+    <section class="cl-clip" aria-label="לוח הכתיבה: קריאה חדשה או הקריאה שנבחרה" data-cl-clip>
+      <div class="cl-clamp" aria-hidden="true"><i class="lever"></i><i class="nail"></i><i class="barrel"></i><i class="plate"></i><b>ועד הבית</b></div>
+      <i class="cl-under" aria-hidden="true"></i>
+
+      {% for t in overview.tickets %}
+      <article class="cl-sheet {{ tone(t) }}" id="cl-order-{{ t.ticket_id }}" data-cl-sheet hidden tabindex="-1" aria-labelledby="cl-order-h-{{ t.ticket_id }}">
+        <div class="cl-fh"><span class="cl-ft">הזמנת עבודה<small>תקציר</small></span><span class="cl-num num">מס׳ {{ '%04d'|format(t.ticket_id) }}</span></div>
+        <h3 id="cl-order-h-{{ t.ticket_id }}">{{ t.summary }}</h3>
+        <p class="cl-tags"><span class="cl-st">{{ t.status|ticket_status }}</span>{% if t.urgency == 'emergency' %}<span class="cl-st urg">חירום</span>{% elif t.urgency == 'urgent' %}<span class="cl-st urg">דחופה</span>{% endif %}{% if t.overdue %}<span class="cl-st urg">חריגה מיעד הטיפול</span>{% endif %}</p>
+        <dl>
+          <dt>תחום</dt><dd>{{ t.category|category }}</dd>
+          <dt>בעל מקצוע</dt><dd>{{ t.vendor_name or 'עוד לא שובץ' }}</dd>
+          <dt>נפתחה</dt><dd class="num">{{ t.opened_at|d }}</dd>
+          <dt>יעד הטיפול</dt><dd class="num">{{ t.deadline|d }}</dd>
+          {% if t.scheduled_for %}<dt>מועד הביקור</dt><dd class="num">{{ t.scheduled_for|dt }}</dd>{% endif %}
+        </dl>
+        {% if t.status == 'awaiting_approval' %}<p class="cl-hint">הצעות המחיר והאישור נמצאים בהזמנה המלאה.</p>{% endif %}
+        <p class="cl-acts"><a class="cl-btn go" href="{{ base }}/tickets/{{ t.ticket_id }}">להזמנת העבודה המלאה</a>
+          <a class="cl-btn quiet" href="#cl-new" data-cl-pick="cl-new">חזרה לטופס קריאה חדשה</a></p>
+      </article>
+      {% endfor %}
+
+      <div class="cl-sheet cl-form" id="cl-new" data-cl-sheet data-cl-default tabindex="-1">
+        <div class="cl-fh"><span class="cl-ft">טופס קריאה<small>חדשה</small></span><span class="cl-num">ועד הבית</span></div>
+        <h3>פתיחת קריאה חדשה</h3>
+        <p class="cl-small">גם בשם דייר שאין לו וואטסאפ. מקרה חירום (הצפה, מעלית תקועה עם אנשים, ריח גז) מדווחים בוואטסאפ או בטלפון, לא כאן.</p>
+        <form method="post" action="{{ base }}/tickets">{{ ui.csrf() }}
+          <div class="cl-fields">
+            <div class="cl-field"><label for="t-cat">תחום</label><select id="t-cat" name="category">{% for t in trades %}<option value="{{ t }}">{{ t|category }}</option>{% endfor %}</select></div>
+            <div class="cl-field"><label for="t-urg">דחיפות</label><select id="t-urg" name="urgency"><option value="normal">רגילה</option><option value="urgent">דחופה</option></select></div>
+            <div class="cl-field wide"><label for="t-loc">מיקום</label><input id="t-loc" name="location" type="text" maxlength="300" placeholder="לובי, חדר מדרגות קומה 2"></div>
+            <div class="cl-field"><label for="t-unit">נוגעת לדירה אחת? <span class="hint">רשות</span></label><select id="t-unit" name="unit_id"><option value="">לא, רכוש משותף</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
+            <div class="cl-field"><label for="t-est">אומדן עלות בשקלים <span class="hint">רשות</span></label><input class="ltr" id="t-est" name="estimate" type="text" inputmode="decimal"></div>
+            <div class="cl-field wide"><label for="t-desc">תיאור התקלה</label><textarea id="t-desc" name="description" required minlength="5" rows="3"></textarea></div>
+          </div>
+          <button class="cl-btn go" type="submit">פתיחת הקריאה</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
 {% endblock %}

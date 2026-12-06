@@ -556,14 +556,33 @@ def ticket_of(db: Session, ticket_id: int, building_id: int) -> Ticket:
     return own(db, Ticket, ticket_id, building_id, "הקריאה")
 
 
+WEEKDAY_HE = ("שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון")       # date.weekday(): Monday is 0
+
+
+def visit_planner(rows: list[dict], today: date | None = None) -> list[dict]:
+    """The scheduled visits of the open tickets (rows of sla.overview), grouped by local day for the
+    wall planner. Today always comes first in its place, also when nobody is due; a visit whose time
+    has passed while the ticket is still open stays, on its own day, marked `past`."""
+    today = today or local_today()
+    days: dict[date, list[dict]] = {today: []}
+    for row in rows:
+        if row["scheduled_for"] is None:
+            continue
+        at = to_local(row["scheduled_for"])
+        days.setdefault(at.date(), []).append({**row, "time": f"{at:%H:%M}", "at": at})
+    return [{"date": day, "weekday": WEEKDAY_HE[day.weekday()], "is_today": day == today, "past": day < today,
+             "visits": sorted(days[day], key=lambda v: (v["at"], v["ticket_id"]))} for day in sorted(days)]
+
+
 @router.get("/tickets", response_class=HTMLResponse)
 def tickets_list(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
                  db: Session = Depends(get_db)) -> HTMLResponse:
     closed = list(db.scalars(select(Ticket).where(Ticket.building_id == building.id, Ticket.status.in_(tickets.FINAL),
                                                   Ticket.parent_ticket_id.is_(None))
                              .order_by(Ticket.id.desc()).limit(30)))
+    overview = sla.overview(db, building.id)
     return page(request, "committee/tickets.html", user, building, db, title="קריאות שירות",
-                overview=sla.overview(db, building.id), closed=closed,
+                overview=overview, closed=closed, today=local_today(), planner=visit_planner(overview["tickets"]),
                 vendors=alerts.vendor_names(db, {t.assigned_vendor_id for t in closed}),
                 units=charges.building_units(db, building.id), trades=[t.value for t in Trade])
 
