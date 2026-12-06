@@ -55,7 +55,7 @@ from app.core.models import (
     Unit,
     Vendor,
 )
-from app.core.timeutil import local_today, period_of, to_local
+from app.core.timeutil import format_datetime, local_today, period_of, to_local
 from app.dashboard import alerts, home_board, reports, units_view, web
 from app.dashboard.web import redirect, render
 from app.dispatch import approvals, completion, emergency, quotes, sla, tickets, vendor_quality
@@ -508,6 +508,31 @@ def action_delivery(db: Session, action: DebtAction) -> str:
     return "failed" if lost else "recorded"
 
 
+def letter_reason(delivery: debt.LetterDelivery) -> str:
+    """Why an approved warning letter did not reach the owner, in plain Hebrew (one sentence,
+    no full stop). The provider's own error text is technical and is added as it was recorded."""
+    if delivery.state == debt.QUEUED:
+        when = f" הוא יישלח לא לפני {format_datetime(delivery.not_before)}" if delivery.not_before else ""
+        tried = " ניסיון שליחה קודם נכשל, והמערכת תנסה שוב." if delivery.error else ""
+        return ("המכתב עדיין ממתין בתור לשליחה בוואטסאפ (הודעות יוצאות רק בשעות המותרות)." + when + tried).rstrip(".")
+    if delivery.state == debt.FAILED:
+        return "שליחת המכתב בוואטסאפ נכשלה" + (f" (פירוט השגיאה: ⁦{delivery.error[:160]}⁩)" if delivery.error else "")   # an isolated LTR run
+    if delivery.state == debt.REJECTED:
+        return "המכתב נשלח, אבל וואטסאפ דיווח שהוא לא נמסר לבעל הדירה"
+    if delivery.state == debt.NO_PHONE:
+        return "לבעל הדירה אין מספר טלפון רשום, ולכן המכתב לא נשלח"
+    return ""
+
+
+def letter_hold_view(db: Session, case: DebtCase) -> dict | None:
+    """Why the case waits at the warning letter although the letter was approved (the ladder
+    does not go on to the claim file while the letter has not reached the owner)."""
+    delivery = debt.letter_hold(db, case)
+    if delivery is None:
+        return None
+    return {"state": delivery.state, "reason": letter_reason(delivery), "waiting": delivery.state == debt.QUEUED}
+
+
 def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
     unit = db.get(Unit, case.unit_id)
     today = local_today()
@@ -523,6 +548,8 @@ def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
             "days": (today - (to_local(case.opened_at).date() - timedelta(days=10))).days,
             "since": to_local(case.opened_at).date() - timedelta(days=10),
             "pending_letter": pending_letter, "plan": plan, "contacts": contacts,
+            "hold": letter_hold_view(db, case),
+            "broken_plan": debt.broken_plan(db, case.id) if plan is None else None,
             "delivery": {a.id: action_delivery(db, a) for a in actions},
             "block": alerts.unit_approval_block(db, user, case.building_id, unit.id),
             "names": alerts.person_names(db, {a.approved_by_person_id for a in actions} | {plan.approved_by_person_id if plan else None})}
@@ -558,12 +585,20 @@ def approve_letter(building_id: int, action_id: int, user: CurrentUser = Depends
     if block:
         return redirect(target, err=block)
     try:
-        debt.approve_warning_letter(db, action.id, user.person_id)
+        approved = debt.approve_warning_letter(db, action.id, user.person_id)
+        delivery = debt.letter_delivery(db, case, approved)
     except ACTION_ERRORS as exc:
         db.rollback()
         return redirect(target, err=explain(exc))
     db.commit()
-    return redirect(target, ok="המכתב אושר ונשלח לבעל הדירה בוואטסאפ. נא לשלוח אותו גם בדואר רשום ולהעלות את אישור המשלוח.")
+    registered = "נא לשלוח אותו גם בדואר רשום ולהעלות את אישור המסירה בדף המסמכים."
+    if delivery.delivered:
+        return redirect(target, ok=f"המכתב אושר ונשלח לבעל הדירה בוואטסאפ. {registered}")
+    if delivery.state == debt.QUEUED:
+        return redirect(target, ok=f"המכתב אושר, אבל עוד לא נשלח: {letter_reason(delivery)}. {registered}")
+    return redirect(target, err=f"המכתב אושר אבל לא נשלח לבעל הדירה: {letter_reason(delivery)}. "
+                                "התיק לא יתקדם לתיק תביעה עד שהמכתב יימסר: שלחו אותו בדואר רשום "
+                                "והעלו את אישור המסירה בדף המסמכים.")
 
 
 @router.post("/debtors/{case_id}/plan")

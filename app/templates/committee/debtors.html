@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
-{# The committee's filing drawer: one manila folder per open debt case. Everything shown is the
-   case's real record. The ladder (stages and days) comes from the collection logic itself. #}
+{# The committee's desk: one manila folder per open debt case lies on the wood, with index tabs
+   above it. Everything shown is the case's real record. The ladder (stages and days) comes from
+   the collection logic itself. #}
 {% set short = {'reminder1': 'תזכורת ראשונה', 'reminder2': 'תזכורת שנייה', 'notice': 'הודעה רשמית',
                 'personal': 'שיחה אישית', 'warning_letter': 'מכתב התראה', 'claim_ready': 'תיק לתביעה'} %}
 {% set stage_keys = ladder|map('first')|list %}
@@ -38,18 +39,18 @@
 
   <header class="head">
     <div><h1>חייבים</h1>
-      <p>מגירת התיקים של הנציגות. תיק לכל חייב: הימים שעברו, התחנות בדרך, והמכתבים שנשלחו. מכתב התראה יוצא רק באישור של חבר נציגות.</p></div>
+      <p>תיקי החוב של הנציגות. תיק לכל חייב: הימים שעברו, התחנות בדרך, והמכתבים שנשלחו. מכתב התראה יוצא רק באישור של חבר נציגות.</p></div>
     <div class="sum">
       <div class="r"><b><span class="num">{{ total|ils }}</span> <small>₪</small></b><span class="cap">סך החוב בפיגור</span></div>
       <div><b class="num">{{ cases|length }}</b><span class="cap">{{ 'תיק פתוח' if cases|length == 1 else 'תיקים פתוחים' }}</span></div>
     </div>
   </header>
 
-  <section class="drawer{% if not cases %} is-empty{% endif %}" aria-label="מגירת תיקי החוב">
+  <section class="drawer{% if not cases %} is-empty{% endif %}" aria-label="תיקי החוב">
     {% if cases %}
     <nav class="tabs" aria-label="תיקי החייבים">
       {% for c in cases %}{% set si = stage_keys.index(c.case.stage.value) if c.case.stage.value in stage_keys else -1 %}
-      <a class="tab {{ 'c-plan' if c.plan else ('c-red' if si >= 4 else 'c-amber') }}" href="#case-{{ c.case.id }}" data-case="case-{{ c.case.id }}"><span class="lbl">דירה {{ c.unit.number }} <small>יום <span class="num">{{ c.days }}</span></small></span></a>
+      <a class="tab {{ 'c-plan' if c.plan else ('c-red' if si >= 4 or c.broken_plan else 'c-amber') }}" href="#case-{{ c.case.id }}" data-case="case-{{ c.case.id }}"><span class="lbl">דירה {{ c.unit.number }} <small>יום <span class="num">{{ c.days }}</span></small></span></a>
       {% endfor %}
     </nav>
     <i class="back1"></i><i class="back2"></i>
@@ -59,7 +60,7 @@
       {% set owners = c.people|selectattr('role', 'equalto', 'owner')|list %}
       {% set tenants = c.people|selectattr('role', 'equalto', 'tenant')|list %}
       {% set payers = c.people|selectattr('is_payer')|list or owners %}
-      <section class="folder {{ 'c-plan' if c.plan else ('c-red' if si >= 4 else 'c-amber') }}" id="case-{{ c.case.id }}" aria-labelledby="case-h-{{ c.case.id }}">
+      <section class="folder {{ 'c-plan' if c.plan else ('c-red' if si >= 4 or c.broken_plan else 'c-amber') }}" id="case-{{ c.case.id }}" aria-labelledby="case-h-{{ c.case.id }}">
         <div class="ftop">
           <div class="holder">
             <h2 id="case-h-{{ c.case.id }}">{% for p in owners %}{{ p.name }}{% if not loop.last %}, {% endif %}{% else %}דירה {{ c.unit.number }}{% endfor %}</h2>
@@ -89,13 +90,38 @@
               <div class="fill"></div>
               <ol>
                 {% for key, day in ladder %}
-                <li class="{% if loop.index0 < si %}past{% elif loop.index0 == si %}now{% if c.pending_letter %} block{% endif %}{% endif %}"{% if loop.index0 == si %} aria-current="step"{% endif %}><i>{{ loop.index }}</i>{{ short.get(key, key|debt_stage) }}<small>יום <span class="num">{{ day }}</span></small></li>
+                <li class="{% if loop.index0 < si %}past{% elif loop.index0 == si %}now{% if c.pending_letter or c.hold %} block{% endif %}{% endif %}"{% if loop.index0 == si %} aria-current="step"{% endif %}><i>{{ loop.index }}</i>{{ short.get(key, key|debt_stage) }}<small>יום <span class="num">{{ day }}</span></small></li>
                 {% endfor %}
               </ol>
             </div>
 
             <p class="next"><strong>הפעולה הבאה:</strong>
-              {% if c.plan %}מוקפא: הסדר תשלומים פעיל{% elif c.pending_letter %}אישור מכתב ההתראה בידי חבר נציגות{% else %}{{ c.case.stage|debt_next }}{% if c.case.stage_due_at %} · לא לפני <span class="num">{{ c.case.stage_due_at|d }}</span>{% endif %}{% endif %}</p>
+              {% if c.plan %}מוקפא: הסדר תשלומים פעיל{% elif c.pending_letter %}אישור מכתב ההתראה בידי חבר נציגות{% elif c.hold and c.hold.waiting %}המתנה לשליחת מכתב ההתראה{% elif c.hold %}מסירת מכתב ההתראה לבעל הדירה, בדואר רשום{% else %}{{ c.case.stage|debt_next }}{% if c.case.stage_due_at %} · לא לפני <span class="num">{{ c.case.stage_due_at|d }}</span>{% endif %}{% endif %}</p>
+
+            {% if c.hold %}
+            {# the ladder does not go on to the claim file on a letter that did not reach the owner #}
+            <div class="hold{% if c.hold.waiting %} wait{% endif %}" data-hold="{{ c.hold.state }}" role="note">
+              <span class="rts" aria-hidden="true">{{ 'ממתין למשלוח' if c.hold.waiting else 'לא נמסר' }}</span>
+              <strong>התיק מוחזק בשלב מכתב ההתראה.</strong>
+              <p>{{ c.hold.reason }}.</p>
+              <p>התיק לא יתקדם לתיק תביעה על סמך מכתב שלא הגיע לבעל הדירה.
+                {% if c.hold.waiting %}אין צורך לעשות דבר: כשהמכתב יישלח, התיק ימשיך לבד.
+                {% else %}כדי להמשיך: שלחו את המכתב בדואר רשום, והעלו את אישור המסירה ב<a href="{{ base }}/documents">דף המסמכים</a> (סוג המסמך: אישור מסירה, דירה {{ c.unit.number }}).{% endif %}</p>
+            </div>
+            {% endif %}
+
+            {% if c.broken_plan %}{% set bp = c.broken_plan %}
+            <div class="plan broken" data-plan="broken">
+              <span class="void" aria-hidden="true">הופר</span>
+              <strong>הסדר התשלומים הופר{% if bp.broken_on %} ב-<span class="num">{{ bp.broken_on|d }}</span>{% endif %}.</strong>
+              {% if bp.missing_agorot is not none %}
+              <p>עד אותו יום היו אמורים להתקבל <span class="num">{{ bp.required_agorot|ils }} ₪</span> (תשלומי ההסדר שמועדם עבר, והתשלום החודשי השוטף), והתקבלו <span class="num">{{ bp.paid_agorot|ils }} ₪</span>.
+                <b class="miss">חסרים <span class="num">{{ bp.missing_agorot|ils }} ₪</span>.</b></p>
+              {% endif %}
+              <p>ההקפאה בוטלה, והטיפול בחוב ממשיך מהשלב שבו נעצר. ההסדר אושר בידי {{ c.names.get(bp.plan.approved_by_person_id, 'חבר נציגות') }}.</p>
+              <ul>{% for i in bp.installments %}<li{% if i.was_due %} class="due"{% endif %}><span class="num">{{ i.due_date|d }}</span><span class="num">{{ i.amount_agorot|ils }} ₪</span><span class="st">{{ 'מועדו עבר' if i.was_due else 'בוטל עם ההסדר' }}</span></li>{% endfor %}</ul>
+            </div>
+            {% endif %}
 
             {% if c.plan %}
             <div class="plan"><strong>הסדר תשלומים {{ c.plan.status|plan_status }}.</strong>
@@ -121,7 +147,7 @@
                 <li class="mail{% if pending %} pend{% endif %}">
                   <div class="env st-{{ stage }}{% if is_letter %} reg-mail{% endif %}{% if pending %} open{% endif %}{% if lost %} lost{% endif %}" data-delivery="{{ 'draft' if draft else dl }}"{% if is_letter %} data-letter="{{ a.id }}"{% if a.approved_by_person_id %} data-approved{% endif %}{% endif %}>
                     {% if is_letter and (pending or a.approved_by_person_id) %}
-                    <div class="slot" aria-hidden="true"><div class="letter"><strong>התראה לפני תביעה</strong>לכבוד {% for p in owners %}{{ p.name }}{% if not loop.last %}, {% endif %}{% else %}בעל/ת הדירה{% endfor %}, דירה {{ c.unit.number }}. יתרת החוב: <span class="num">{{ c.overdue|ils }} ₪</span>. לתשלום בתוך {{ days_to_pay }} יום.
+                    <div class="slot" aria-hidden="true"><div class="letter"><strong>התראה לפני תביעה</strong>לכבוד {% for p in owners %}{{ p.name }}{% if not loop.last %}, {% endif %}{% else %}בעל/ת הדירה{% endfor %}, דירה {{ c.unit.number }}. יתרת החוב: <span class="num">{{ c.overdue|ils }} ₪</span>.
                       <svg class="sg" viewBox="0 0 70 34" focusable="false"><path d="M4 24c5-9 9-18 12-17s-5 20-2 20 6-12 9-12 0 9 3 9 5-11 8-11-1 10 2 10 5-7 8-7 1 6 5 5 6-5 9-9M10 30c16-4 34-6 54-5"/></svg>
                       <span class="sl">אישור חבר נציגות</span></div></div>
                     {% endif %}
@@ -143,6 +169,7 @@
                       {%- elif dl == 'none' and stage == 'personal' %}נכנס לרשימת החייבים לטיפול. לא נשלחה הודעה לנציגות: אין מספר טלפון רשום
                       {%- elif dl == 'none' and stage == 'claim_ready' %}תיק המסמכים הוכן. לא נשלחה הודעה לנציגות: אין מספר טלפון רשום
                       {%- elif dl == 'none' and is_letter %}המכתב אושר אבל לא נשלח: לבעל הדירה אין מספר טלפון רשום
+                      {%- elif is_letter and c.hold and c.hold.state == 'rejected' and a.id == (c.actions|last).id %}וואטסאפ לבעל הדירה · נשלח, אבל וואטסאפ דיווח שלא נמסר
                       {%- elif dl == 'none' %}לא נשלח: אין מספר טלפון רשום
                       {%- else %}
                         {%- if stage == 'personal' %}הודעת וואטסאפ לחברי הנציגות
@@ -210,9 +237,8 @@
     {% endfor %}
     </div>
     {% else %}
-    <div class="nothing"><p class="empty">אין תיקי חוב פתוחים.</p><p>המגירה ריקה. תיק נפתח אוטומטית ביום ה-{{ ladder[0][1] }} לפיגור, עם התזכורת הראשונה.</p></div>
+    <div class="nothing"><p class="empty">אין תיקי חוב פתוחים.</p><p>השולחן ריק. תיק נפתח אוטומטית ביום ה-{{ ladder[0][1] }} לפיגור, עם התזכורת הראשונה.</p></div>
     {% endif %}
-    <div class="front"><span class="plate"><span class="lab">חייבים · <span class="num">{{ today.year }}</span> · חסוי</span></span><span class="hnd"></span></div>
   </section>
 
   {% if others %}
