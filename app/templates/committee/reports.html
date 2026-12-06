@@ -1,27 +1,34 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
+{# More than six months: the newest stay as bound covers, the older ones move to a dense index sheet. #}
+{% set compact = rows|length > 6 %}
+{% set covers = rows[:3] if compact else rows %}
+{% set older = rows[3:] if compact else [] %}
+{% set nsent = rows|selectattr('status.value', 'equalto', 'sent')|list|length %}
+{% set nblocked = rows|selectattr('status.value', 'equalto', 'blocked')|list|length %}
 <div class="nd-rest nd-rest--reports">
 <header class="nr-head">
   <div class="nr-title"><h1>דוחות</h1><p>דוח חודשי אחרי סגירת כל חודש, דין וחשבון כספי כל חצי שנה, וחומר לאסיפה השנתית.</p></div>
   {% if rows %}<div class="nr-sum">
-    <div class="g"><b class="num">{{ rows|selectattr('status.value', 'equalto', 'sent')|list|length }}</b><span>דוחות שנשלחו</span></div>
-    {% set nblocked = rows|selectattr('status.value', 'equalto', 'blocked')|list|length %}
-    {% if nblocked %}<div class="r"><b class="num">{{ nblocked }}</b><span>חודשים חסומים</span></div>{% endif %}
+    <div class="g"><b class="num">{{ nsent }}</b><span>{{ rest.w(nsent, 'דוח שנשלח', 'דוחות שנשלחו') }}</span></div>
+    {% if nblocked %}<div class="r"><b class="num">{{ nblocked }}</b><span>{{ rest.w(nblocked, 'חודש חסום', 'חודשים חסומים') }}</span></div>{% endif %}
   </div>{% endif %}
 </header>
-<section class="nr-scene nr-rack" aria-labelledby="m-h">
+<section class="nr-rack" aria-labelledby="m-h">
   <h2 id="m-h">דוחות חודשיים</h2>
   {% if rows %}
   <ul class="nr-covers">
-    {% for r in rows %}
-    <li class="nr-cover {{ r.status.value }}">
+    {% for r in covers %}
+    {% set gaps = (r.totals_json or {}).get('gaps', []) %}
+    <li class="nr-scene nr-cover {{ r.status.value }}">
       <div class="nr-cover-win"><span class="nr-cover-kicker">דוח חודשי · {{ building.name }}</span><strong>{{ r.period|period }}</strong></div>
       <p class="nr-cover-status">{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}{% if r.sent_at %} <span class="muted num">{{ r.sent_at|d }}</span>{% endif %}</p>
       {% if r.status.value == 'blocked' %}
         <div class="nr-memo">
-        <p>אי אפשר לסגור את החודש עד שהפערים האלה ייסגרו:</p>
-        <ul>{% for gap in (r.totals_json or {}).get('gaps', []) %}<li>{{ gap.text }}</li>{% endfor %}</ul>
+        <p>אי אפשר לסגור את החודש עד {{ rest.w(gaps|length, 'שהפער הזה ייסגר', 'שהפערים האלה ייסגרו') }}:</p>
+        <ul>{% for gap in gaps %}<li>{{ gap.text }}</li>{% endfor %}</ul>
         <p><a href="{{ base }}/bank">לדף הבנק: העלאה וזיהוי תנועות</a></p>
         </div>
       {% elif r.committee_pdf_path %}
@@ -35,6 +42,36 @@
     </li>
     {% endfor %}
   </ul>
+  {% if older %}
+  <div class="nr-scene nr-index">
+    <h3 id="old-h">חודשים קודמים <span class="muted">(<span class="num">{{ older|length }}</span>)</span></h3>
+    <div class="nr-scroll">
+    <table class="nr-table nr-compact" aria-labelledby="old-h">
+      <thead><tr><th>חודש</th><th>מצב</th><th class="num">הכנסות</th><th class="num">הוצאות</th><th class="num">יתרת בנק</th><th>הדוח</th></tr></thead>
+      <tbody>
+      {% for r in older %}
+      {% set gaps = (r.totals_json or {}).get('gaps', []) %}
+      {% set done = r.status.value != 'blocked' and r.committee_pdf_path %}
+      <tr class="{{ r.status.value }}">
+        <td class="lead" data-label="חודש">{{ r.period|period }}</td>
+        <td class="nolabel end st" data-label="מצב">{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}{% if r.sent_at %} <span class="muted num">{{ r.sent_at|d }}</span>{% endif %}</td>
+        {% if done and r.totals_json %}
+        <td class="num nr-amt" data-label="הכנסות">{{ r.totals_json.income_agorot|ils }}</td>
+        <td class="num nr-amt end" data-label="הוצאות">{{ r.totals_json.expenses_agorot|ils }}</td>
+        <td class="num nr-amt" data-label="יתרת בנק">{{ r.totals_json.bank_closing_agorot|ils }}</td>
+        {% else %}<td></td><td></td><td></td>{% endif %}
+        <td class="full">{% if r.status.value == 'blocked' %}
+          <details class="nr-why"><summary>{{ rest.n(gaps|length, 'פער אחד מונע את הסגירה', 'פערים מונעים את הסגירה') }}</summary>
+            <ul>{% for gap in gaps %}<li>{{ gap.text }}</li>{% endfor %}</ul>
+            <p><a href="{{ base }}/bank">לדף הבנק: העלאה וזיהוי תנועות</a></p></details>
+          {% elif r.committee_pdf_path %}<a class="nr-doc conf" href="{{ base }}/reports/{{ r.id }}/committee.pdf">נציגות (חסוי)</a> <a class="nr-doc" href="{{ base }}/reports/{{ r.id }}/residents.pdf">בעלי הדירות</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endif %}
   {% else %}<p class="nr-empty nr-note">עוד לא נסגר חודש.</p>{% endif %}
 </section>
 <section class="nr-scene nr-close" aria-labelledby="c-h">

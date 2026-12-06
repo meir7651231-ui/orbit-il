@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
+{% set fpad = form.pad if form else '' %}
+{% set fe = form.data if fpad == 'expense' else {} %}
 <div class="nd-rest nd-rest--expenses">
+{{ rest.failed(form) }}
 <header class="nr-head">
   <div class="nr-title"><h1>הוצאות וחשבוניות</h1><p>כל הוצאה נרשמת עם חשבונית, מאושרת בידי חבר נציגות, ורק אז נכנסת לרשימת התשלומים.</p></div>
   <div class="nr-sum">
     <div class="nr-spike{% if summary.pending %} has{% endif %}" aria-hidden="true">{% for _ in range([summary.pending, 5]|min) %}<i></i>{% endfor %}</div>
-    <div class="{{ 'a' if summary.pending else 'g' }}"><b class="num">{{ summary.pending }}</b><span>ממתינות לאישור</span></div>
-    {% if summary.pending %}<div><b class="num">{{ summary.pending_agorot|ils }} <small>₪</small></b><span>סכום הממתינות</span></div>{% endif %}
+    <div class="{{ 'a' if summary.pending else 'g' }}"><b class="num">{{ summary.pending }}</b><span>{{ rest.w(summary.pending, 'ממתינה לאישור', 'ממתינות לאישור') }}</span></div>
+    {% if summary.pending %}<div><b class="num">{{ summary.pending_agorot|ils }} <small>₪</small></b><span>{{ rest.w(summary.pending, 'סכום הממתינה', 'סכום הממתינות') }}</span></div>{% endif %}
     {% if summary.no_invoice %}<div class="r"><b class="num">{{ summary.no_invoice }}</b><span>בלי חשבונית</span></div>{% endif %}
   </div>
 </header>
@@ -17,7 +21,7 @@
   <h2 id="ex-h" class="sr-only">רשימת ההוצאות</h2>
   <div class="nr-scroll">
   <table class="nr-table">
-    <thead><tr><th>מספר</th><th>קטגוריה וספק</th><th>חשבונית</th><th class="num">סכום</th><th>מצב</th><th></th></tr></thead>
+    <thead><tr><th>מספר</th><th>קטגוריה וספק</th><th>חשבונית</th><th class="num">סכום</th><th>מצב</th><th><span class="sr-only">פעולות</span></th></tr></thead>
     <tbody>
     {% for r in pager['items'] %}
     {% set e = r.expense %}
@@ -38,17 +42,18 @@
   {{ ui.pager(pager, base ~ '/expenses?page=', 'הוצאות') }}
   </div>
 </section>
-<details class="nr-pull nr-voucher"><summary><span>רישום הוצאה חדשה</span></summary><div class="nr-pull-body">
+<details class="nr-pull nr-voucher" id="pad-expense"{% if fpad == 'expense' %} open{% endif %}><summary><span>רישום הוצאה חדשה</span></summary><div class="nr-pull-body">
   <p class="nr-form-title" aria-hidden="true">שובר הוצאה</p>
   <p class="muted">להוצאות שלא נולדו מקריאת שירות, למשל חשבון חשמל או ביטוח. הוצאה מקריאה נרשמת אוטומטית כשבעל המקצוע שולח חשבונית.</p>
+  {{ rest.pad_error(form, 'expense') }}
   <form method="post" action="{{ base }}/expenses" enctype="multipart/form-data">{{ ui.csrf() }}
     <div class="nr-fields">
-      <div class="nr-field"><label for="e-cat">קטגוריה</label><input id="e-cat" name="category" type="text" maxlength="60" list="cats" required>
+      <div class="nr-field"><label for="e-cat">קטגוריה</label><input id="e-cat" name="category" type="text" maxlength="60" list="cats" required value="{{ fe.get('category', '') }}"{% if fpad == 'expense' %} aria-describedby="err-expense" autofocus{% endif %}>
         <datalist id="cats"><option value="חשמל"><option value="מים"><option value="ביטוח"><option value="ניקיון"><option value="גינון"><option value="מעלית"><option value="תיקונים"></datalist></div>
-      <div class="nr-field"><label for="e-vendor">ספק <span class="hint">רשות</span></label><select id="e-vendor" name="vendor_id"><option value="">בלי ספק מהרשימה</option>{% for v in vendors %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</select></div>
-      <div class="nr-field"><label for="e-amount">סכום בשקלים, כולל מע"מ</label><input class="ltr" id="e-amount" name="amount" type="text" inputmode="decimal" required></div>
-      <div class="nr-field"><label for="e-num">מספר החשבונית</label><input class="ltr" id="e-num" name="invoice_number" type="text" maxlength="60"></div>
-      <div class="nr-field"><label for="e-date">תאריך החשבונית</label><input id="e-date" name="invoice_date" type="date" value="{{ today.isoformat() }}"></div>
+      <div class="nr-field"><label for="e-vendor">ספק <span class="hint">רשות</span></label><select id="e-vendor" name="vendor_id"><option value="">בלי ספק מהרשימה</option>{% for v in vendors %}<option value="{{ v.id }}"{% if fe.get('vendor_id') == v.id|string %} selected{% endif %}>{{ v.name }}</option>{% endfor %}</select></div>
+      <div class="nr-field"><label for="e-amount">סכום בשקלים, כולל מע"מ</label><input class="ltr" id="e-amount" name="amount" type="text" inputmode="decimal" required value="{{ fe.get('amount', '') }}"></div>
+      <div class="nr-field"><label for="e-num">מספר החשבונית</label><input class="ltr" id="e-num" name="invoice_number" type="text" maxlength="60" value="{{ fe.get('invoice_number', '') }}"></div>
+      <div class="nr-field"><label for="e-date">תאריך החשבונית</label><input id="e-date" name="invoice_date" type="date" value="{{ fe.get('invoice_date') or today.isoformat() }}"></div>
       <div class="nr-field"><label for="e-file">קובץ החשבונית <span class="hint">PDF או תמונה, עד 15MB</span></label><input id="e-file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"></div>
     </div>
     <button class="btn" type="submit">רישום ההוצאה</button>

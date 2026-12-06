@@ -1,0 +1,16 @@
+{# Helpers of the "rest" pages (billing, expenses, payment lists, vendors, documents, reports, export). #}
+
+{# A count with its noun: one item reads in the singular ("הוצאה אחת"), anything else as "<n> <plural>". #}
+{% macro n(count, one, many) -%}{% if count == 1 %}{{ one }}{% else %}{{ count }} {{ many }}{% endif %}{%- endmacro %}
+
+{# The word beside a figure that is printed on its own: singular for exactly one. #}
+{% macro w(count, one, many) -%}{{ one if count == 1 else many }}{%- endmacro %}
+
+{# A form that was not accepted: the reason at the top of the page, with a link down to the form
+   (the form itself is drawn open, with what was typed). `form` comes from routes_committee.pad_form. #}
+{% macro failed(form) %}{% if form %}
+<div class="notice bad nr-failed" role="alert"><strong>הטופס לא נשלח, ודבר לא נשמר.</strong> {{ form.error }} <a href="#pad-{{ form.pad }}">לטופס</a></div>
+{% endif %}{% endmacro %}
+
+{# The same reason inside the form it belongs to. #}
+{% macro pad_error(form, pad) %}{% if form and form.pad == pad %}<p class="nr-pad-error" id="err-{{ pad }}">{{ form.error }}</p>{% endif %}{% endmacro %}

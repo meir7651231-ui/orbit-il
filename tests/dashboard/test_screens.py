@@ -241,7 +241,9 @@ def test_open_a_ticket_record_a_payment_and_upload_a_document_from_the_screens(c
     assert receipt.status_code == 200 and receipt.content[:5] == b"%PDF-"
     reversed_ = post(client, f"{base}/billing/payments/{payment.id}/reverse", {"reason": "הצ'ק חזר"})
     assert flash_of(client, reversed_).startswith("good: התשלום בוטל")
-    assert "bad: " in flash_of(client, post(client, f"{base}/billing/special-charge", {"description": "גג", "per_unit": "100", "period": "2026-12"}))
+    # without the assembly's decision the form is refused and drawn again, open, with the reason (tests/dashboard/test_nd_rest.py)
+    unconfirmed = post(client, f"{base}/billing/special-charge", {"description": "גג", "per_unit": "100", "period": "2026-12"})
+    assert unconfirmed.status_code == 422 and "חיוב מיוחד דורש החלטת אסיפה כללית." in unconfirmed.text
     special = post(client, f"{base}/billing/special-charge", {"description": "תיקון גג", "per_unit": "100", "period": "2026-12", "confirm": "yes"})
     assert flash_of(client, special).startswith("good: נוצר חיוב מיוחד ל-6 דירות")
 

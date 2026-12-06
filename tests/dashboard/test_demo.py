@@ -62,7 +62,8 @@ def crawl(client, start: str, prefix: str, routes: str | None = None, extra: tup
             text = response.text
             assert '<html lang="he" dir="rtl">' in text, url                              # criterion 2
             assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in text, url
-            external = [target for target in RESOURCE.findall(text) if not target.startswith(("/", "#"))]
+            # a tel: link (the vendor's phone number dials) loads nothing: it is not an outside asset
+            external = [target for target in RESOURCE.findall(text) if not target.startswith(("/", "#", "tel:"))]
             assert not external, f"{url}: links or assets outside the application: {external}"       # no CDN, no network
             assert "<h1" in text, url
             queue.extend(HREF.findall(text.replace("&amp;", "&")))
