@@ -1,71 +1,187 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
-<div class="page-head">
-  <div><h1>דירה {{ unit.number }}</h1><p><a href="{{ base }}/units">כל הדירות</a>{% if unit.floor is not none %} · קומה {{ unit.floor }}{% endif %}{% if unit.area_sqm %} · {{ unit.area_sqm|round|int }} מ"ר{% endif %}</p></div>
-  <div class="actions">
-    <a class="btn secondary small" href="{{ base }}/setup/units/{{ unit.id }}">עריכת הדירה והדיירים</a>
-    <a class="btn secondary small" href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת ב-PDF</a>
-    <a class="btn secondary small" href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
+{# One unit: the ride to its floor, the corridor with the real units of that floor, the section
+   of the building on a blueprint sheet, and the unit's ledger on a clipboard with every action. #}
+{% set here = floor.here %}
+{% set bal = unit_statement.balance_agorot %}
+{% macro state_text(r) %}{% if r.balance > 0 %}{{ state_he[r.state] }}{% elif r.balance < 0 %}ביתרת זכות{% else %}מאוזנת{% endif %}{% endmacro %}
+<div class="nd-units" data-nd-units="unit" data-building="{{ building.id }}" data-unit="{{ unit.id }}"
+     data-floor="{{ unit.floor if unit.floor is not none else '' }}">
+  <header class="u-head">
+    <div class="u-ttl">
+      <div class="u-addr{% if not plate.number %} u-nonum{% endif %}" aria-hidden="true"><div>{% if plate.number %}<b class="num">{{ plate.number }}</b>{% endif %}<span>{{ plate.street }}</span></div></div>
+      <div><h1>דירה <span class="num">{{ unit.number }}</span></h1>
+        <p><a href="{{ base }}/units">כל הדירות</a>{% if unit.floor is not none %} · קומה <span class="num">{{ unit.floor }}</span>{% endif %}{% if unit.area_sqm %} · <span class="num">{{ unit.area_sqm|round|int }}</span> מ"ר{% endif %}{% if not unit.active %} · לא בשימוש{% endif %}</p></div>
+    </div>
+    <div class="u-side actions">
+      <a class="u-btn" href="{{ base }}/setup/units/{{ unit.id }}">עריכת הדירה והדיירים</a>
+      <a class="u-btn" href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת ב-PDF</a>
+      <a class="u-btn" href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
+    </div>
+  </header>
+  <p class="confidential u-conf">חסוי: כרטסת הדירה מיועדת לחברי הנציגות ולבעל הדירה בלבד.</p>
+
+  <p class="u-place">הקומה</p>
+  <div class="u-floorhead">
+    <div class="u-fsign"><span class="u-fnum num" aria-hidden="true">{{ unit.floor if unit.floor is not none else '?' }}</span>
+      <div><h2>{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span>{% else %}הקומה לא רשומה{% endif %}</h2>
+        <ol class="u-trail" aria-label="הדרך אל הכרטסת"><li class="u-on">תיבת הדואר</li><li class="u-on">מעלית</li><li class="u-on">דלת</li><li class="u-on">כרטסת</li></ol></div></div>
+    {% if floor.above or floor.below %}
+    <nav class="u-lift" aria-label="מעלית: מעבר בין הקומות">
+      {% if floor.above %}{% set to = floor.above.units[0].unit %}<a href="{{ base }}/units/{{ to.id }}" aria-label="למעלה, לקומה {{ floor.above.floor }}, דירה {{ to.number }}">▲</a>
+      {% else %}<span class="u-off" aria-hidden="true">▲</span>{% endif %}
+      <span class="u-liftn num" aria-hidden="true">{{ unit.floor }}</span>
+      {% if floor.below %}{% set to = floor.below.units[0].unit %}<a href="{{ base }}/units/{{ to.id }}" aria-label="למטה, לקומה {{ floor.below.floor }}, דירה {{ to.number }}">▼</a>
+      {% else %}<span class="u-off" aria-hidden="true">▼</span>{% endif %}
+    </nav>
+    {% endif %}
   </div>
-</div>
-<p class="confidential">חסוי: כרטסת הדירה מיועדת לחברי הנציגות ולבעל הדירה בלבד.</p>
-<div class="grid">
-  <section class="card tile"><span class="label">יתרה</span>
-    <span class="value">{{ ui.balance(unit_statement.balance_agorot) }}</span>
-    <span class="note">{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}{% if case %} · בטיפול: {{ case.stage|debt_stage }}{% endif %}</span></section>
-  <section class="card">
-    <h2>מי בדירה</h2>
-    <ul class="items">
-      {% for p in people %}<li><strong>{{ p.name }}</strong> <span class="muted">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span><br><span class="num">{{ p.phone|phone }}</span></li>{% else %}<li class="empty">לא רשומים אנשים לדירה.</li>{% endfor %}
-    </ul>
-  </section>
-</div>
-<section class="card" aria-labelledby="st-h">
-  <div class="card-head"><h2 id="st-h">כרטסת</h2><span class="muted">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></span></div>
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="num">חיוב</th><th class="num">תשלום</th><th class="num">יתרה</th></tr></thead>
-    <tbody>
-    {% for line in unit_statement.lines %}
-    <tr>
-      <td data-label="תאריך">{{ line.date|d }}</td>
-      <td class="lead" data-label="פירוט">{{ line.description }}</td>
-      <td data-label="אסמכתה">{{ line.reference }}</td>
-      <td class="num" data-label="חיוב">{% if line.debit_agorot %}{{ line.debit_agorot|ils }}{% endif %}</td>
-      <td class="num" data-label="תשלום">{% if line.credit_agorot %}{{ line.credit_agorot|ils }}{% endif %}</td>
-      <td class="num" data-label="יתרה">{{ line.balance_agorot|ils }}</td>
-    </tr>
-    {% else %}<tr><td class="full empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-  </div>
-</section>
-<div class="cols">
-  <section class="card" aria-labelledby="rc-h">
-    <h2 id="rc-h">קבלות</h2>
-    {% if receipts %}
-    <ul class="items">
-      {% for receipt, payment in receipts %}
-      <li class="row"><span>קבלה {{ receipt.number }} · {{ payment.received_at|d }} · {{ ui.money(payment.amount_agorot) }} · {{ payment.method|method }}</span>
-        <a href="{{ base }}/receipts/{{ receipt.id }}.pdf">הורדה</a></li>
-      {% endfor %}
-    </ul>
-    {% else %}<p class="empty">אין קבלות.</p>{% endif %}
-  </section>
-  <section class="card" aria-labelledby="pay-h">
-    <h2 id="pay-h">רישום תשלום שהתקבל</h2>
-    <p class="muted">מזומן או צ'ק שהנציגות הפקידה בחשבון הבניין, או העברה שזוהתה. נרשם תשלום ומופקת קבלה ממוספרת.</p>
-    <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
-      <input type="hidden" name="unit_id" value="{{ unit.id }}"><input type="hidden" name="back" value="unit">
-      <div class="fields">
-        <div class="field"><label for="amount">סכום בשקלים</label><input class="ltr" id="amount" name="amount" type="text" inputmode="decimal" required></div>
-        <div class="field"><label for="method">אמצעי התשלום</label>
-          <select id="method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
-        <div class="field"><label for="received_on">תאריך קבלת התשלום</label><input id="received_on" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+
+  <div class="u-cq">
+  <section class="u-level" aria-label="הקומה והבניין">
+    <div class="u-stage">
+      <div class="u-corr" tabindex="0" role="group" aria-label="המסדרון: {{ here.units|length }} דירות{% if unit.floor is not none %} בקומה {{ unit.floor }}{% endif %}">
+        <div class="u-hall">
+          {% for r in here.units %}
+          <div class="u-frame u-{{ r.state }}{% if r.current %} u-sel u-open{% endif %}">
+            <i class="u-cone"></i><i class="u-lamp"></i><i class="u-lens"></i><i class="u-hinge u-h1"></i><i class="u-hinge u-h2"></i><i class="u-hinge u-h3"></i><i class="u-spill"></i><i class="u-mat"></i>
+            <div class="u-hole">
+              <div class="u-in" aria-hidden="true"><i class="u-win"></i>
+                <div class="u-tag"><small>{{ r.name or 'ללא שם' }}</small><b class="num">{% if r.balance > 0 %}{{ r.balance|ils }} ₪{% elif r.balance < 0 %}זכות {{ (-r.balance)|ils }} ₪{% else %}מאוזנת{% endif %}</b>{% if r.unit.area_sqm %}<small><span class="num">{{ r.unit.area_sqm|round|int }}</span> מ"ר</small>{% endif %}</div></div>
+              {% if r.current %}
+              <button type="button" class="u-door" aria-expanded="true" aria-controls="st-h" aria-label="דלת דירה {{ r.unit.number }}{% if r.name %}, {{ r.name }}{% endif %}, {{ state_text(r) }}. הדירה שהכרטסת שלה פתוחה">
+              {% else %}
+              <a class="u-door" href="{{ base }}/units/{{ r.unit.id }}" aria-label="דלת דירה {{ r.unit.number }}{% if r.name %}, {{ r.name }}{% endif %}, {{ state_text(r) }}">
+              {% endif %}
+                <i class="u-peep"></i><b class="num">{{ r.unit.number }}</b><span class="u-nm">{{ r.name or 'ללא שם' }}</span><i class="u-hdl"></i><i class="u-cyl"></i>{% if r.state == 'debt' %}<em>הודעת חוב</em>{% endif %}
+              {% if r.current %}</button>{% else %}</a>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
       </div>
-      <button class="btn" type="submit">רישום התשלום</button>
-    </form>
+      <div class="u-elev" aria-hidden="true"><div class="u-e-top"><div class="u-e-disp"><i class="u-e-ar"></i><b class="u-elev-n"></b></div></div><div class="u-e-door"><s></s><s></s><i class="u-e-seam"></i></div><div class="u-e-sill"></div></div>
+    </div>
+
+    <div class="u-plan"><i class="u-tape u-a"></i><i class="u-tape u-b"></i>
+      <div class="u-sheet-in">
+        <h3 class="u-bp-cap">חתך הבניין: {{ floor.floors|length }} קומות</h3>
+        <ol class="u-sect">
+          {% for f in floor.floors %}
+          <li class="u-sfl{% if f.floor == unit.floor %} u-here{% endif %}">
+            <span class="u-sfl-n">{% if f.floor is not none %}<small>קומה</small> <b class="num">{{ f.floor }}</b>{% else %}<small>לא רשומה</small>{% endif %}</span>
+            <span class="u-cells">
+              {% for r in f.units %}<a class="u-cell u-{{ r.state }}{% if r.current %} u-sel{% endif %}" href="{{ base }}/units/{{ r.unit.id }}"{% if r.current %} aria-current="page"{% endif %} aria-label="דירה {{ r.unit.number }}{% if r.name %}, {{ r.name }}{% endif %}, {{ state_text(r) }}" title="דירה {{ r.unit.number }}{% if r.name %} · {{ r.name }}{% endif %}"><b class="num">{{ r.unit.number }}</b></a>{% endfor %}
+            </span>
+          </li>
+          {% endfor %}
+        </ol>
+        <h3 class="u-bp-cap">{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span>{% else %}דירות שהקומה שלהן לא רשומה{% endif %}: {{ here.units|length }} דירות</h3>
+        <ul class="u-fplan">
+          {% for r in here.units %}
+          <li class="u-bay u-{{ r.state }}{% if r.current %} u-sel{% endif %}">
+            <span class="u-tagc num">{{ r.unit.number }}</span>
+            <span class="u-sm">{{ r.name or 'ללא שם' }}</span>
+            <span class="u-xs">{% if r.unit.area_sqm %}<span class="num">{{ r.unit.area_sqm|round|int }}</span> מ"ר · {% endif %}{{ state_text(r) }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="u-hand">מיקום הדירות בתוך הקומה לא רשום במערכת. הסדר כאן לפי מספר הדירה.</p>
+        <p class="u-tb"><span><small>פרויקט</small>{{ building.address }}, {{ building.city }}</span><span><small>גיליון</small>{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span>{% else %}קומה לא רשומה{% endif %}</span><span><small>דירות בבניין</small><span class="num">{{ floor.total }}</span></span></p>
+      </div>
+    </div>
   </section>
+  </div>
+
+  <div class="u-ledgerbox">
+    <section class="u-ledger u-{{ unit_state }}" aria-labelledby="st-h">
+      <i class="u-clip" aria-hidden="true"></i>
+      <div class="u-page">
+        <div class="u-lh">
+          <div><h2 id="st-h">כרטסת · דירה <span class="num">{{ unit.number }}</span></h2>
+            <p>{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span> · {% endif %}{% if unit.area_sqm %}<span class="num">{{ unit.area_sqm|round|int }}</span> מ"ר · {% endif %}תשלום חודשי <span class="num">{{ unit.monthly_fee_agorot|ils }} ₪</span></p></div>
+          <div class="u-bal">
+            <span class="u-ballabel">יתרה</span>
+            <b class="num" data-count="{{ bal|abs }}">{{ bal|abs|ils }} ₪</b>
+            <span>{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}{% if case %} · בטיפול: {{ case.stage|debt_stage }}{% endif %}</span>
+            <strong class="u-stamp">{% if bal > 0 %}{{ 'חוב בפיגור' if overdue > 0 else 'חוב, טרם בפיגור' }}{% elif bal < 0 %}זכות{% else %}מאוזן{% endif %}</strong>
+          </div>
+        </div>
+
+        <div class="u-who">
+          <h3>מי בדירה</h3>
+          <ul>
+            {% for p in people %}<li><strong>{{ p.name }}</strong> <span class="u-mut">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span> <span class="num">{{ p.phone|phone }}</span></li>{% else %}<li class="u-empty">לא רשומים אנשים לדירה.</li>{% endfor %}
+          </ul>
+        </div>
+
+        {% for msg in messages %}
+        <p class="u-note"><small>מחכה לתשובה מאז {{ msg.opened_at|dt }} · {{ msg.topic|handoff_topic }}</small>{{ msg.name }}{% if msg.summary %}: ״{{ msg.summary|truncate(300) }}״{% endif %}{% if msg.can_open %} <a href="/admin/handoff/{{ msg.conversation_id }}">לשיחה</a>{% endif %}</p>
+        {% endfor %}
+
+        <p class="u-sum">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></p>
+        <table class="u-stt">
+          <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="u-n">חיוב</th><th class="u-n">תשלום</th><th class="u-n">יתרה</th></tr></thead>
+          <tbody>
+          {% for line in unit_statement.lines %}
+          <tr>
+            <td class="u-d num">{{ line.date|d }}</td>
+            <td class="u-what{% if line.credit_agorot %} u-pay{% endif %}">{{ line.description }}{% if line.reference %}<small class="u-refm"> · {{ line.reference }}</small>{% endif %}</td>
+            <td class="u-ref">{{ line.reference }}</td>
+            <td class="u-n">{% if line.debit_agorot %}<span class="num">{{ line.debit_agorot|ils }}</span>{% endif %}</td>
+            <td class="u-n u-pay">{% if line.credit_agorot %}<span class="num">{{ line.credit_agorot|ils }}</span>{% endif %}</td>
+            <td class="u-n u-run"><span class="num">{{ line.balance_agorot|ils }}</span></td>
+          </tr>
+          {% else %}<tr><td class="u-empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+
+        <h3 class="u-yearh">שנת <span class="num">{{ today.year }}</span>, חודש אחר חודש</h3>
+        <ol class="u-year">
+          {% for cell in year %}<li class="{{ {'paid': 'u-paid', 'part': 'u-due', 'debt': 'u-debt', 'wait': 'u-wait', 'none': 'u-future'}[cell.state] }}"><span aria-hidden="true">{{ cell.label }}</span><span class="sr-only">{{ cell.label }}: {{ cell.state_he }}{% if cell.charged %}, שולמו {{ cell.paid|ils }} מתוך {{ cell.charged|ils }} שקלים{% endif %}</span></li>{% endfor %}
+        </ol>
+        <p class="u-yearcap">חותמת ירוקה: החיוב של החודש שולם. כתומה: שולם חלק. אדומה: לא שולם והמועד עבר. מסגרת מקווקוות: המועד עוד לא הגיע. ריק: אין חיוב לחודש הזה.</p>
+
+        <div class="u-acts">
+          <a class="u-main" href="#pay-h">רישום תשלום</a>
+          <a href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת להדפסה (PDF)</a>
+          <a href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="u-cq">
+  <div class="u-desk">
+    <section class="u-slips" aria-labelledby="rc-h">
+      <h2 id="rc-h">קבלות</h2>
+      {% if receipts %}
+      <ul>
+        {% for receipt, payment in receipts %}
+        <li><span class="u-rn">קבלה <span class="num">{{ receipt.number }}</span></span>
+          <span class="u-rd"><span class="num">{{ payment.received_at|d }}</span> · {{ payment.method|method }}</span>
+          <span class="u-ra">{{ ui.money(payment.amount_agorot) }}</span>
+          <a href="{{ base }}/receipts/{{ receipt.id }}.pdf" aria-label="הורדת קבלה {{ receipt.number }}">הורדה</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="u-empty">אין קבלות.</p>{% endif %}
+    </section>
+    <section class="u-book" aria-labelledby="pay-h">
+      <h2 id="pay-h" tabindex="-1">רישום תשלום שהתקבל</h2>
+      <p class="u-mut">מזומן או צ'ק שהנציגות הפקידה בחשבון הבניין, או העברה שזוהתה. נרשם תשלום ומופקת קבלה ממוספרת.</p>
+      <form method="post" action="{{ base }}/billing/payments">{{ ui.csrf() }}
+        <input type="hidden" name="unit_id" value="{{ unit.id }}"><input type="hidden" name="back" value="unit">
+        <div class="u-fields">
+          <div class="u-field"><label for="amount">סכום בשקלים</label><input class="ltr" id="amount" name="amount" type="text" inputmode="decimal" required></div>
+          <div class="u-field"><label for="method">אמצעי התשלום</label>
+            <select id="method" name="method"><option value="cheque">צ'ק</option><option value="cash_reported">מזומן</option><option value="bank_transfer">העברה בנקאית</option></select></div>
+          <div class="u-field"><label for="received_on">תאריך קבלת התשלום</label><input id="received_on" name="received_on" type="date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+        </div>
+        <button class="u-main" type="submit">רישום התשלום</button>
+      </form>
+    </section>
+  </div>
+  </div>
 </div>
 {% endblock %}
