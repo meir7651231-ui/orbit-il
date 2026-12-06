@@ -233,3 +233,7 @@ def test_the_form_memory_never_keeps_secrets_and_only_acts_in_the_area():
                    ".notice.bad", "htmx:afterSwap", "DOMContentLoaded"):
         assert needed in js, needed
     assert "localStorage" not in js and "innerHTML" not in js and "eval(" not in js
+    # the copy is taken out by the next page whatever that page is: before the area check, not after it
+    init = js[js.index("function init()"):]
+    assert init.index("take()") < init.index("if (!roots.length) return;")
+    assert "pageshow" in js

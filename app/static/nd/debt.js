@@ -5,7 +5,7 @@
 //  - replays the signing of a warning letter, and only after the server really approved it.
 (function () {
   "use strict";
-  var TAB_KEY = "nd-debt-tab", SIGN_KEY = "nd-debt-signed", FORM_KEY = "nd-debt-form";
+  var TAB_KEY = "nd-debt-tab", SIGN_KEY = "nd-debt-signed";
 
   function store(key, value) {
     try {
@@ -94,34 +94,13 @@
       });
     }
 
-    // A form that the server refused comes back as a fresh page with an error message. What the
-    // user typed is kept for that one page, so it does not have to be typed again: the values are
-    // remembered on submit and put back only if the next page reports an error.
-    [].forEach.call(root.querySelectorAll(".sheet form"), function (form) {
-      form.addEventListener("submit", function () {
-        var kept = {};
-        [].forEach.call(form.querySelectorAll("input[name]:not([type=hidden]),select[name],textarea[name]"), function (f) { kept[f.name] = f.value; });
-        store(FORM_KEY, JSON.stringify({ action: form.getAttribute("action"), at: Date.now(), values: kept }));
-      });
-    });
-    var draft = null;
-    try { draft = JSON.parse(store(FORM_KEY) || "null"); } catch (e) { draft = null; }
-    if (draft) {
-      store(FORM_KEY, null);
-      var refused = document.querySelector(".nd-notes .notice.bad");
-      var back = refused && Date.now() - draft.at < 60000 ? [].filter.call(root.querySelectorAll(".sheet form"), function (f) {
-        return f.getAttribute("action") === draft.action;
-      })[0] : null;
-      if (back) {
-        Object.keys(draft.values).forEach(function (name) {
-          var field = back.querySelector('[name="' + name + '"]');
-          if (field) field.value = draft.values[name];
-        });
-        var sheet = back.closest("details"), home = back.closest(".folder");
-        if (sheet) sheet.open = true;
-        if (home && home.hidden) select(home.id, {});
-      }
-    }
+    // A sheet the server refused comes back open in the page itself (status 422), with the reason
+    // and what was typed: nothing a person wrote about a debtor is kept in the browser. Only the
+    // folder that holds it has to be the one pulled out.
+    var refusedSheet = root.querySelector(".sheet .refused");
+    var refusedHome = refusedSheet && refusedSheet.closest(".folder");
+    if (refusedHome && refusedHome.hidden) select(refusedHome.id, {});
+    store("nd-debt-form", null);          // a copy an older version of this script may have left in this tab
 
     // Approving a warning letter is a real POST. We only remember which letter was sent for
     // approval; the animation plays on the next page, and only if the server now reports that

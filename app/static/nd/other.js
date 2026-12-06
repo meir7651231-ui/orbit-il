@@ -6,8 +6,10 @@
 // redirect back to the page and an error message, so the page comes back with empty fields. Before a
 // form of the area is sent, its fields are kept in sessionStorage (this tab only); when the next page
 // shows an error and holds the same form, the fields are filled again and the form is opened and
-// focused. The copy is removed on the next page in every case. Hidden fields (the CSRF token), files
-// and passwords are never kept.
+// focused. The copy is removed by the next page that loads, whichever page it is (also one outside
+// this area, and also when the tab is hidden for good). Hidden fields (the CSRF token), files and
+// passwords are never kept. The sign-in page does not load this file, so a phone number or a
+// one-time code typed there is never kept.
 (function () {
   "use strict";
   var KEY = "nd-other-typed", MAX_AGE = 120000;
@@ -31,9 +33,15 @@
     try { window.sessionStorage.setItem(KEY, JSON.stringify({ action: form.getAttribute("action"), at: Date.now(), values: values })); } catch (err) { /* no storage: nothing is kept */ }
   }
 
-  function restore() {
+  // The copy lives for one page only: whatever page comes next (of this area or not, an error or
+  // not) takes it out of the storage before anything else happens.
+  function take() {
     var typed = null;
-    try { typed = JSON.parse(window.sessionStorage.getItem(KEY) || "null"); window.sessionStorage.removeItem(KEY); } catch (err) { return; }
+    try { typed = JSON.parse(window.sessionStorage.getItem(KEY) || "null"); window.sessionStorage.removeItem(KEY); } catch (err) { return null; }
+    return typed;
+  }
+
+  function restore(typed) {
     if (!typed || !typed.values || Date.now() - typed.at > MAX_AGE || !document.querySelector(".nd-other")) return;
     // only when the page says the action was refused
     if (!document.querySelector(".nd-notes .notice.bad, .nd-other .notice.bad[role=alert]")) return;
@@ -58,12 +66,15 @@
   }
 
   function init() {
+    var typed = take();
     var roots = document.querySelectorAll(".nd-other:not([data-nd-other-ready])");
     if (!roots.length) return;
     for (var i = 0; i < roots.length; i++) roots[i].setAttribute("data-nd-other-ready", "");
-    restore();
+    restore(typed);
   }
   document.addEventListener("submit", remember, true);
+  // a page restored from the back/forward cache runs no script again: clear there as well
+  window.addEventListener("pageshow", function (e) { if (e.persisted) take(); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
   document.addEventListener("htmx:afterSwap", init);

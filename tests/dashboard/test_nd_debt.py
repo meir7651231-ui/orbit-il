@@ -341,3 +341,44 @@ def test_broken_plan_is_shown_on_the_case_with_what_was_missed(client, db, demo)
     again = (local_today() + timedelta(days=3)).isoformat()
     assert flash_of(client, post(client, f"{base}/debtors/{case.id}/plan", {"installments": "1", "first_date": again})).startswith("good:")
     assert 'data-plan="broken"' not in debtors_page(client, demo)
+
+
+# ---- a refused sheet comes back from the server; nothing typed about a debtor is kept in the browser ----
+def test_a_refused_contact_note_comes_back_open_with_the_reason(client, db, demo):
+    base = f"/dashboard/{demo.id}"
+    login(client, CHAIR_PHONE)
+    case = debt.open_cases(db, demo.id)[0]
+    response = post(client, f"{base}/debtors/{case.id}/contact", {"note": "   ", "channel": "meeting"})
+    assert response.status_code == 422 and 'class="nd-debt"' in response.text
+    assert response.headers["cache-control"] == "private, no-store"
+    page = response.text
+    assert f'id="err-contact-{case.id}" role="alert">צריך לכתוב מה סוכם בשיחה.</p>' in page
+    assert page.count('<details class="sheet" open>') == 1 and page.count('role="alert">צריך לכתוב') == 1
+    assert '<option value="meeting" selected>' in page
+    fresh(db)
+    assert db.scalar(select(m.AuditLog).where(m.AuditLog.action == "debt_contact")) is None
+
+
+def test_a_refused_payment_plan_comes_back_open_with_what_was_typed(client, db, demo):
+    base = f"/dashboard/{demo.id}"
+    login(client, CHAIR_PHONE)
+    case = debt.open_cases(db, demo.id)[0]
+    for sent, reason in (({"installments": "40", "first_date": "2031-05-04"}, "מספר התשלומים צריך להיות בין 1 ל-24."),
+                         ({"installments": "٣", "first_date": "2031-05-04"}, "מספר התשלומים צריך להיות בין 1 ל-24."),
+                         ({"installments": "4", "first_date": "soon"}, "מועד התשלום הראשון אינו תקין.")):
+        response = post(client, f"{base}/debtors/{case.id}/plan", sent)
+        assert response.status_code == 422, sent
+        page = response.text
+        assert f'id="err-plan-{case.id}" role="alert">{reason}</p>' in page
+        assert page.count('<details class="sheet" open>') == 1
+        if sent["installments"].isascii():
+            assert f'name="installments" type="number" min="1" max="24" value="{sent["installments"]}"' in page
+    fresh(db)
+    assert db.scalar(select(m.PaymentPlan).where(m.PaymentPlan.debt_case_id == case.id)) is None
+
+
+def test_the_debt_script_keeps_no_form_field_in_the_browser():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[2] / "app" / "static" / "nd" / "debt.js").read_text(encoding="utf-8")
+    assert "values" not in js and "f.value" not in js and "localStorage" not in js
+    assert js.count("sessionStorage.setItem") == 1          # the open tab and the signed-letter mark: ids only

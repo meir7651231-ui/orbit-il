@@ -209,19 +209,23 @@
 
           <div class="acts">
             <a class="key" href="{{ base }}/units/{{ c.unit.id }}">כרטסת דירה {{ c.unit.number }}</a>
-            <details class="sheet"><summary class="key">רישום שיחה אישית</summary><div class="body">
+            {% set cpad = 'contact-%d' % c.case.id %}{% set cf = form.data if form and form.pad == cpad else {} %}
+            <details class="sheet"{% if form and form.pad == cpad %} open{% endif %}><summary class="key">רישום שיחה אישית</summary><div class="body">
               <form method="post" action="{{ base }}/debtors/{{ c.case.id }}/contact">{{ ui.csrf() }}
-                <div class="field"><label for="note-{{ c.case.id }}">מה סוכם בשיחה</label><textarea id="note-{{ c.case.id }}" name="note" required></textarea></div>
-                <div class="field"><label for="ch-{{ c.case.id }}">איך</label><select id="ch-{{ c.case.id }}" name="channel"><option value="phone">טלפון</option><option value="meeting">פגישה</option><option value="whatsapp">וואטסאפ</option></select></div>
+                {% if form and form.pad == cpad %}<p class="refused" id="err-{{ cpad }}" role="alert">{{ form.error }}</p>{% endif %}
+                <div class="field"><label for="note-{{ c.case.id }}">מה סוכם בשיחה</label><textarea id="note-{{ c.case.id }}" name="note" required{% if form and form.pad == cpad %} aria-describedby="err-{{ cpad }}" autofocus{% endif %}>{{ cf.get('note', '') }}</textarea></div>
+                <div class="field"><label for="ch-{{ c.case.id }}">איך</label><select id="ch-{{ c.case.id }}" name="channel">{% for value, name in (('phone', 'טלפון'), ('meeting', 'פגישה'), ('whatsapp', 'וואטסאפ')) %}<option value="{{ value }}"{% if cf.get('channel') == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
                 <button class="key dark" type="submit">שמירה בתיק</button></form></div></details>
 
             {% if not c.plan %}
-            <details class="sheet"><summary class="key">הסדר תשלומים</summary><div class="body">
+            {% set ppad = 'plan-%d' % c.case.id %}{% set pf = form.data if form and form.pad == ppad else {} %}
+            <details class="sheet"{% if form and form.pad == ppad %} open{% endif %}><summary class="key">הסדר תשלומים</summary><div class="body">
               <p class="hint">הסדר מחלק את החוב שבפיגור ({{ ui.money(c.overdue) }}) לתשלומים חודשיים שווים ומקפיא את הטיפול כל עוד הוא מקוים. הדירה ממשיכה לשלם גם את התשלום החודשי השוטף.</p>
               {% if c.block %}{{ ui.unavailable(c.block) }}{% else %}
               <form method="post" action="{{ base }}/debtors/{{ c.case.id }}/plan">{{ ui.csrf() }}
-                <div class="field"><label for="n-{{ c.case.id }}">מספר התשלומים</label><input id="n-{{ c.case.id }}" name="installments" type="number" min="1" max="24" value="3" required></div>
-                <div class="field"><label for="f-{{ c.case.id }}">מועד התשלום הראשון</label><input id="f-{{ c.case.id }}" name="first_date" type="date" value="{{ first_instalment }}" min="{{ today.isoformat() }}" required></div>
+                {% if form and form.pad == ppad %}<p class="refused" id="err-{{ ppad }}" role="alert">{{ form.error }}</p>{% endif %}
+                <div class="field"><label for="n-{{ c.case.id }}">מספר התשלומים</label><input id="n-{{ c.case.id }}" name="installments" type="number" min="1" max="24" value="{{ pf.get('installments', '3') }}" required{% if form and form.pad == ppad %} aria-describedby="err-{{ ppad }}" autofocus{% endif %}></div>
+                <div class="field"><label for="f-{{ c.case.id }}">מועד התשלום הראשון</label><input id="f-{{ c.case.id }}" name="first_date" type="date" value="{{ pf.get('first_date', first_instalment) }}" min="{{ today.isoformat() }}" required></div>
                 <button class="key green" type="submit">אישור ההסדר</button></form>{% endif %}
             </div></details>
             {% endif %}

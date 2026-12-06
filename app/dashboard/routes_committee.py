@@ -620,6 +620,14 @@ def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
 @router.get("/debtors", response_class=HTMLResponse)
 def debtors(request: Request, building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
             db: Session = Depends(get_db)) -> HTMLResponse:
+    return debtors_page(request, building, user, db)
+
+
+def debtors_page(request: Request, building: Building, user: CurrentUser, db: Session, form: dict | None = None,
+                 status: int = 200) -> HTMLResponse:
+    """The debtors screen. `form` is a sheet of a case that was not accepted (see pad_form): the page
+    comes back with that sheet open, the reason beside it and what was typed, so nothing a person
+    wrote about a debtor has to be kept in the browser."""
     cases = [case_view(db, user, case) for case in debt.open_cases(db, building.id)]
     with_case = {c["unit"].id for c in cases}
     others = [{"unit": unit, "overdue": overdue} for unit, overdue in ledger.overdue_by_unit(db, building.id)
@@ -630,7 +638,7 @@ def debtors(request: Request, building: Building = Depends(building_of), user: C
                 total=ledger.total_debt(db, building.id), today=local_today(),
                 ladder=[(stage.value, day) for stage, day in debt.STAGE_DAYS.items()],
                 days_to_pay=debt.WARNING_LETTER_DAYS_TO_PAY,
-                first_instalment=(local_today() + timedelta(days=7)).isoformat())
+                first_instalment=(local_today() + timedelta(days=7)).isoformat(), form=form, status=status)
 
 
 @router.post("/debtors/letters/{action_id}/approve")
@@ -664,38 +672,51 @@ def approve_letter(building_id: int, action_id: int, user: CurrentUser = Depends
 
 
 @router.post("/debtors/{case_id}/plan")
-def create_plan(building_id: int, case_id: int, installments: int = Form(...), first_date: str = Form(...),
-                user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
-    """A payment plan of equal monthly instalments over the unit's overdue debt."""
+def create_plan(request: Request, building_id: int, case_id: int, installments: str = Form(""), first_date: str = Form(""),
+                building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> Response:
+    """A payment plan of equal monthly instalments over the unit's overdue debt. A form that is not
+    accepted comes back open on the same page (422), with the reason and what was typed."""
     target = url(building_id, "/debtors")
     case = case_of(db, case_id, building_id)
+
+    def fail(message: str) -> Response:
+        db.rollback()
+        return debtors_page(request, building, user, db, status=422, form=pad_form(
+            f"plan-{case_id}", message, installments=installments[:10], first_date=first_date[:20]))
+
     block = alerts.unit_approval_block(db, user, building_id, case.unit_id)
     if block:
         return redirect(target, err=block)
-    if not 1 <= installments <= 24:
-        return redirect(target, err="מספר התשלומים צריך להיות בין 1 ל-24.")
-    first = parse_date(first_date, "מועד התשלום הראשון")
+    count = int(installments) if installments.strip().isascii() and installments.strip().isdigit() else 0
+    if not 1 <= count <= 24:
+        return fail("מספר התשלומים צריך להיות בין 1 ל-24.")
+    try:
+        first = parse_date(first_date, "מועד התשלום הראשון")
+    except HTTPException as exc:
+        return fail(str(exc.detail))
     total = debt.overdue_total(db, case.unit_id, local_today())
     if total <= 0:
         return redirect(target, err="לדירה אין חוב בפיגור.")
-    amounts = common.split_by_weights(total, {i: 1 for i in range(installments)})
-    plan_rows = [{"due_date": same_day_in(first, i).isoformat(), "amount_agorot": amounts[i]} for i in range(installments)]
+    amounts = common.split_by_weights(total, {i: 1 for i in range(count)})
+    plan_rows = [{"due_date": same_day_in(first, i).isoformat(), "amount_agorot": amounts[i]} for i in range(count)]
     try:
         debt.create_payment_plan(db, case.id, plan_rows, user.person_id)
     except ACTION_ERRORS as exc:
-        db.rollback()
-        return redirect(target, err=explain(exc))
+        return fail(explain(exc))
     db.commit()
     return redirect(target, ok="הסדר התשלומים נרשם. הטיפול בחוב מוקפא כל עוד ההסדר מקוים.")
 
 
 @router.post("/debtors/{case_id}/contact")
-def record_contact(building_id: int, case_id: int, note: str = Form(""), channel: str = Form("phone"),
-                   user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def record_contact(request: Request, building_id: int, case_id: int, note: str = Form(""), channel: str = Form("phone"),
+                   building: Building = Depends(building_of), user: CurrentUser = Depends(get_current_user),
+                   db: Session = Depends(get_db)) -> Response:
     target = url(building_id, "/debtors")
     case = case_of(db, case_id, building_id)
     if not note.strip():
-        return redirect(target, err="צריך לכתוב מה סוכם בשיחה.")
+        return debtors_page(request, building, user, db, status=422, form=pad_form(
+            f"contact-{case_id}", "צריך לכתוב מה סוכם בשיחה.", note="", channel=channel[:20]))
     debt.record_contact(db, case.id, user.person_id, note.strip()[:1000], channel if channel in ("phone", "meeting", "whatsapp") else "phone")
     db.commit()
     return redirect(target, ok="השיחה נרשמה בתיק.")

@@ -173,6 +173,7 @@
 .nd-debt .sheet{margin:0}
 .nd-debt .sheet .body{margin-top:12px;padding:14px 14px 16px;border-radius:2px;background:var(--fiber),linear-gradient(var(--slip),var(--slip2));box-shadow:inset 0 1px 0 #fff,0 1px 0 #d8d0b8,-2px 9px 10px -8px rgba(60,35,5,.55)}
 .nd-debt .sheet .body .hint{margin-bottom:12px}
+.nd-debt .sheet .refused{margin:0 0 12px;padding:8px 10px;border-inline-start:4px solid #a3261c;background:#fbeae6;color:#6e1710;font-weight:600;border-radius:2px}
 .nd-debt .field{margin:0 0 12px}
 .nd-debt .field label{display:block;margin:0 0 4px;font-size:.84rem;font-weight:700;color:#3a342a}
 .nd-debt .field input,.nd-debt .field select,.nd-debt .field textarea{display:block;width:100%;min-height:42px;padding:8px 10px;border:1px solid #a89a72;border-radius:3px;background:#fffefa;color:#1b1a18;font:inherit;font-size:1rem;box-shadow:inset 0 2px 3px rgba(60,40,10,.18)}
