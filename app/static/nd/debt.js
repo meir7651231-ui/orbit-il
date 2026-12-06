@@ -17,8 +17,10 @@
   function calm() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
 
   function init(root) {
-    if (root.getAttribute("data-nd-ready")) return;
-    root.setAttribute("data-nd-ready", "1");
+    // The mark lives on the element object, not in an attribute: a page that HTMX restores from
+    // its history snapshot is new markup, and it must be wired again.
+    if (root.ndDebtReady) return;
+    root.ndDebtReady = true;
     var tabs = [].slice.call(root.querySelectorAll(".tabs .tab"));
     var folders = [].slice.call(root.querySelectorAll(".folders .folder"));
     var strip = root.querySelector(".tabs");
@@ -44,6 +46,13 @@
 
     if (tabs.length && folders.length) {
       strip.setAttribute("role", "tablist");
+      // the strip has no scrollbar: a mouse wheel over it moves along the tabs
+      strip.addEventListener("wheel", function (e) {
+        if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        var before = strip.scrollLeft;
+        strip.scrollLeft -= e.deltaY;                                                    // RTL: forward is negative
+        if (strip.scrollLeft !== before) e.preventDefault();
+      }, { passive: false });
       tabs.forEach(function (t, i) {
         var id = t.getAttribute("data-case");
         t.setAttribute("role", "tab");
@@ -89,14 +98,16 @@
     // approval; the animation plays on the next page, and only if the server now reports that
     // very letter as approved. A refused approval comes back unapproved, so nothing plays.
     [].forEach.call(root.querySelectorAll("form[data-approve]"), function (form) {
-      form.addEventListener("submit", function () { store(SIGN_KEY, form.getAttribute("data-approve")); });
+      form.addEventListener("submit", function () { store(SIGN_KEY, form.getAttribute("data-approve") + "@" + Date.now()); });
     });
-    var asked = store(SIGN_KEY);
-    if (asked) {
+    var asked = (store(SIGN_KEY) || "").split("@");
+    if (asked[0]) {
       store(SIGN_KEY, null);
-      var env = null;
+      var env = null, fresh = Date.now() - Number(asked[1]) < 60000;        // only the page right after the approval
       [].forEach.call(root.querySelectorAll(".env[data-letter]"), function (e) {
-        if (e.getAttribute("data-letter") === asked && e.hasAttribute("data-approved")) env = e;
+        var gone = e.getAttribute("data-delivery");                          // approved, but did it leave?
+        if (fresh && e.getAttribute("data-letter") === asked[0] && e.hasAttribute("data-approved") &&
+            gone !== "none" && gone !== "failed") env = e;
       });
       if (env && !calm()) sign(env);
     }

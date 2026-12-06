@@ -111,21 +111,27 @@
                 {% set is_letter = stage == 'warning_letter' %}
                 {% set pending = c.pending_letter and a.id == c.pending_letter.id %}
                 {% set unsent = is_letter and not a.approved_by_person_id %}
-                {% set proof = a.delivery_proof or '' %}
+                {# what really happened to the messages: see action_delivery in the handler #}
+                {% set dl = c.delivery.get(a.id, 'recorded') %}
+                {% set draft = pending or unsent %}
+                {% set lost = not draft and dl in ('none', 'failed') %}
+                {% set posted = not draft and dl in ('sent', 'partial', 'recorded') %}
+                {% set to_committee = stage in ('personal', 'claim_ready') %}
+                {% set addressees = owners if is_letter else (payers + (owners|rejectattr('person_id', 'in', payers|map(attribute='person_id')|list)|list) if stage == 'notice' else payers) %}
                 <li class="mail{% if pending %} pend{% endif %}">
-                  <div class="env st-{{ stage }}{% if is_letter %} reg-mail{% endif %}{% if pending %} open{% endif %}"{% if is_letter %} data-letter="{{ a.id }}"{% if a.approved_by_person_id %} data-approved{% endif %}{% endif %}>
+                  <div class="env st-{{ stage }}{% if is_letter %} reg-mail{% endif %}{% if pending %} open{% endif %}{% if lost %} lost{% endif %}" data-delivery="{{ 'draft' if draft else dl }}"{% if is_letter %} data-letter="{{ a.id }}"{% if a.approved_by_person_id %} data-approved{% endif %}{% endif %}>
                     {% if is_letter and (pending or a.approved_by_person_id) %}
                     <div class="slot" aria-hidden="true"><div class="letter"><strong>התראה לפני תביעה</strong>לכבוד {% for p in owners %}{{ p.name }}{% if not loop.last %}, {% endif %}{% else %}בעל/ת הדירה{% endfor %}, דירה {{ c.unit.number }}. יתרת החוב: <span class="num">{{ c.overdue|ils }} ₪</span>. לתשלום בתוך {{ days_to_pay }} יום.
                       <svg class="sg" viewBox="0 0 70 34" focusable="false"><path d="M4 24c5-9 9-18 12-17s-5 20-2 20 6-12 9-12 0 9 3 9 5-11 8-11-1 10 2 10 5-7 8-7 1 6 5 5 6-5 9-9M10 30c16-4 34-6 54-5"/></svg>
                       <span class="sl">אישור חבר נציגות</span></div></div>
                     {% endif %}
                     <div class="flap"></div><i class="stmp"></i>
-                    {% if not unsent %}<span class="pm num" aria-hidden="true">{{ (a.at|d).rsplit('.', 1)[0] }}</span>{% endif %}
+                    {% if posted %}<span class="pm num" aria-hidden="true">{{ (a.at|d).rsplit('.', 1)[0] }}</span>{% endif %}
                     <b>{{ short.get(stage, a.stage|debt_stage) }}</b>
-                    <small>{% if pending %}ממתין לאישור{% elif unsent %}לא נשלח{% else %}<span class="num">{{ a.at|d }}</span>{% endif %}</small>
+                    <small>{% if pending %}ממתין לאישור{% elif unsent or lost %}לא נשלח{% elif dl == 'waiting' %}בתור לשליחה{% else %}<span class="num">{{ a.at|d }}</span>{% endif %}</small>
                     <span class="win">
-                      {% if stage in ('personal', 'claim_ready') %}<span>לכבוד הנציגות</span><span>בעניין דירה {{ c.unit.number }}</span>
-                      {% else %}<span>לכבוד {% for p in (owners if is_letter else payers) %}{{ p.name }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</span><span>דירה {{ c.unit.number }}</span>{% endif %}
+                      {% if to_committee %}<span>לכבוד הנציגות</span><span>בעניין דירה {{ c.unit.number }}</span>
+                      {% else %}<span>לכבוד {% for p in addressees %}{{ p.name }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</span><span>דירה {{ c.unit.number }}</span>{% endif %}
                     </span>
                   </div>
                   <p class="tag">
@@ -134,12 +140,18 @@
                     <span class="how">
                       {%- if pending %}טיוטה. עוד לא נשלח דבר לבעל הדירה
                       {%- elif unsent %}טיוטה שלא נשלחה
-                      {%- elif proof.startswith('undeliverable') %}לא נמסר: אין מספר טלפון רשום
-                      {%- elif stage == 'personal' %}הודעת וואטסאפ לחברי הנציגות
-                      {%- elif stage == 'claim_ready' %}תיק המסמכים הוכן · הודעת וואטסאפ לנציגות
-                      {%- elif stage == 'notice' %}וואטסאפ, עם ההודעה כקובץ PDF
-                      {%- elif is_letter %}וואטסאפ לבעל הדירה, עם המכתב כקובץ PDF
-                      {%- else %}וואטסאפ{% endif %}</span>
+                      {%- elif dl == 'none' and stage == 'personal' %}נכנס לרשימת החייבים לטיפול. לא נשלחה הודעה לנציגות: אין מספר טלפון רשום
+                      {%- elif dl == 'none' and stage == 'claim_ready' %}תיק המסמכים הוכן. לא נשלחה הודעה לנציגות: אין מספר טלפון רשום
+                      {%- elif dl == 'none' and is_letter %}המכתב אושר אבל לא נשלח: לבעל הדירה אין מספר טלפון רשום
+                      {%- elif dl == 'none' %}לא נשלח: אין מספר טלפון רשום
+                      {%- else %}
+                        {%- if stage == 'personal' %}הודעת וואטסאפ לחברי הנציגות
+                        {%- elif stage == 'claim_ready' %}תיק המסמכים הוכן · הודעת וואטסאפ לנציגות
+                        {%- elif stage == 'notice' %}וואטסאפ, עם ההודעה כקובץ PDF
+                        {%- elif is_letter %}וואטסאפ לבעל הדירה, עם המכתב כקובץ PDF
+                        {%- else %}וואטסאפ{% endif %}
+                        {%- if dl == 'sent' %} · נשלח{% elif dl == 'waiting' %} · ממתין בתור לשליחה, עוד לא נשלח{% elif dl == 'failed' %} · השליחה נכשלה{% elif dl == 'partial' %} · חלק מההודעות לא נשלחו{% endif %}
+                      {%- endif %}</span>
                     {% if a.approved_by_person_id %}<span class="who-did">אושר בידי {{ c.names.get(a.approved_by_person_id, '') }}</span>{% endif %}
                     {% if a.document_file_path and not pending %}<a href="{{ base }}/debtors/actions/{{ a.id }}/document">המסמך</a>{% endif %}
                   </p>
@@ -148,7 +160,8 @@
                     <p><strong>מכתב התראה לפני תביעה ממתין לאישור.</strong>
                       המכתב ממוען לבעל הדירה, נותן {{ days_to_pay }} יום לתשלום, ולא יישלח בלי אישור של חבר נציגות.</p>
                     {% if a.document_file_path %}<a class="read" href="{{ base }}/debtors/actions/{{ a.id }}/document">קריאת טיוטת המכתב</a>{% endif %}
-                    {% if c.block %}{{ ui.unavailable(c.block) }}{% else %}
+                    {% if c.block %}{{ ui.unavailable(c.block) }}
+                    {% elif c.plan %}<p class="unavailable">אי אפשר לאשר את המכתב כל עוד הסדר התשלומים פעיל. ההסדר מקפיא את הטיפול בחוב.</p>{% else %}
                     <form method="post" action="{{ base }}/debtors/letters/{{ a.id }}/approve" data-approve="{{ a.id }}">{{ ui.csrf() }}
                       <button class="sign" type="submit">קראתי, לאשר ולשלוח את המכתב</button></form>{% endif %}
                   </div>

@@ -41,6 +41,8 @@ from app.core.models import (
     Expense,
     ExpenseStatus,
     MonthlyReport,
+    Outbox,
+    OutboxStatus,
     Payment,
     PaymentBatch,
     PaymentBatchStatus,
@@ -433,6 +435,26 @@ def special_charge(building_id: int, description: str = Form(""), per_unit: str 
 # =============================================================================================
 # Debtors (plan 4.6). Visible to the committee (and the company owner) only: plan 2.6.
 # =============================================================================================
+def action_delivery(db: Session, action: DebtAction) -> str:
+    """What really happened to the messages of one debt action, from its delivery_proof and the
+    outbox rows it names: "none" (nobody had a phone, nothing was queued), "failed", "waiting"
+    (still queued), "sent", "partial" (some sent, some failed), or "recorded" (an older proof that names no outbox rows)."""
+    proof = action.delivery_proof or ""
+    if not proof or proof.startswith("undeliverable"):
+        return "none"
+    listed = re.search(r"whatsapp:outbox:([\d,]+)", proof)
+    if listed is None:
+        return "none" if proof.rstrip(";") in ("committee", "committee_list") else "recorded"
+    ids = [int(part) for part in listed.group(1).split(",") if part]
+    statuses = set(db.scalars(select(Outbox.status).where(Outbox.id.in_(ids))))
+    lost = statuses & {OutboxStatus.FAILED, OutboxStatus.SUPPRESSED}
+    if OutboxStatus.QUEUED in statuses:
+        return "waiting"
+    if OutboxStatus.SENT in statuses:
+        return "partial" if lost else "sent"
+    return "failed" if lost else "recorded"
+
+
 def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
     unit = db.get(Unit, case.unit_id)
     today = local_today()
@@ -448,6 +470,7 @@ def case_view(db: Session, user: CurrentUser, case: DebtCase) -> dict:
             "days": (today - (to_local(case.opened_at).date() - timedelta(days=10))).days,
             "since": to_local(case.opened_at).date() - timedelta(days=10),
             "pending_letter": pending_letter, "plan": plan, "contacts": contacts,
+            "delivery": {a.id: action_delivery(db, a) for a in actions},
             "block": alerts.unit_approval_block(db, user, case.building_id, unit.id),
             "names": alerts.person_names(db, {a.approved_by_person_id for a in actions} | {plan.approved_by_person_id if plan else None})}
 
