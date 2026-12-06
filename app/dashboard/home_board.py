@@ -9,9 +9,12 @@ with the row for screen readers and for the key card.
 """
 from __future__ import annotations
 
+import hashlib
+import threading
+import time as monotonic
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.agent.texts import CATEGORY_HE
@@ -19,24 +22,35 @@ from app.billing.common import ils
 from app.core.models import (
     Agreement,
     AssemblyResolution,
+    AuditLog,
+    BankTransaction,
     Building,
     BuildingVendor,
+    Charge,
+    CommitteeMember,
+    DebtAction,
+    DebtCase,
     Document,
     Expense,
     ExpenseStatus,
     MonthlyReport,
     Payment,
+    PaymentAllocation,
+    PaymentBatch,
+    PaymentPlan,
+    Quote,
     RecurringTask,
     Ticket,
     TicketEvent,
     TicketStatus,
     Unit,
+    UnitPerson,
     Vendor,
 )
 from app.core.timeutil import ensure_utc, format_period, local_to_utc, to_local, utcnow
 
 TIME_W, TEXT_W, STATE_W = 5, 17, 8           # flap cells per column
-TEXT_W_PHONE = 15                            # a phone shows this many cells of the text
+TEXT_W_PHONE, STATE_W_PHONE = 13, 6          # a phone shows one line per row: no hour, and this many cells
 MAX_ROWS, MIN_ROWS = 8, 6
 RED, YELLOW, GREEN, PLAIN = "r", "y", "g", ""
 _RANK = {RED: 0, YELLOW: 1, PLAIN: 2, GREEN: 3}
@@ -55,6 +69,17 @@ _TICKET_STATE = {
     TicketStatus.VERIFIED.value: ("אומתה", PLAIN),            # the work was confirmed; the ticket waits for its invoice
 }
 FIRST, NORMAL = 0, 1                         # within one colour: an emergency leads, whatever its hour
+_STATE_PHONE = {"אצל מנהל": "מנהל"}          # the one status word that is longer than a phone's status column
+
+# Rows of one kind that lead to the same page with the same status are shown as one row with a
+# count: (words on the board, words on a phone's board, how the full sentence starts). Service
+# calls and periodic tasks are never merged: each has its own name, day and page.
+K_REPORTS = ("דוחות", "דוחות", "דוחות חודשיים חסומים")
+K_LETTERS = ("מכתבי התראה", "מכתבים", "מכתבי התראה מחכים לאישור")
+K_EXPENSES = ("הוצאות", "הוצאות", "הוצאות מחכות לאישור")
+K_BATCHES = ("רשימות תשלומים", "רשימות", "רשימות תשלומים מחכות לביצוע")
+K_LADDER = ("טיפול בחייבים", "חייבים", "שלבים בטיפול בחייבים לא בוצעו")
+K_PAID = ("תשלומים", "תשלומים", "תשלומים התקבלו היום")
 
 
 def fit(text: str, width: int) -> str:
@@ -84,9 +109,46 @@ def _when(moment: datetime | None, today: date) -> str:
 
 
 def _row(when: str, text: str, state: str, colour: str, key: str, href: str, label: str, order: datetime | date | None = None,
-         priority: int = NORMAL) -> dict:
-    return {"time": when, "text": fit(text, TEXT_W), "short": fit(text, TEXT_W_PHONE), "state": fit(state, STATE_W), "colour": colour, "key": key,
-            "href": href, "label": label, "_order": order, "_priority": priority}
+         priority: int = NORMAL, kind: tuple[str, str, str] | None = None) -> dict:
+    return {"time": when, "text": fit(text, TEXT_W), "short": fit(text, TEXT_W_PHONE), "state": fit(state, STATE_W),
+            "state_short": fit(_STATE_PHONE.get(state, state), STATE_W_PHONE), "colour": colour, "key": key,
+            "href": href, "label": label, "count": 1, "_order": order, "_priority": priority, "_kind": kind}
+
+
+def _counted(words: str, count: int, width: int) -> str:
+    """The words with "×3" after them, the words cut so that the count always fits."""
+    mark = f" ×{count}"
+    return fit(words, width - len(mark)) + mark
+
+
+def group(rows: list[dict]) -> list[dict]:
+    """Rows of one kind with the same status, colour and destination become one row with a count,
+    at the place of the first of them. A row that is alone stays as it is."""
+    out: list[dict] = []
+    first: dict[tuple, dict] = {}
+    members: dict[int, list[dict]] = {}
+    for row in rows:
+        kind = row["_kind"]
+        same = (kind, row["state"], row["colour"], row["key"], row["href"])
+        if kind is None or same not in first:
+            if kind is not None:
+                first[same] = row
+                members[id(row)] = [row]
+            out.append(row)
+        else:
+            members[id(first[same])].append(row)
+    for row in out:
+        rest = members.get(id(row), [])
+        if len(rest) < 2:
+            continue
+        words, phone, sentence = row["_kind"]
+        count = len(rest)
+        labels = [r["label"] for r in rest]
+        more = f"; ועוד {count - 3}" if count > 3 else ""
+        row.update(time=row["time"] if len({r["time"] for r in rest}) == 1 else "", count=count,
+                   text=_counted(words, count, TEXT_W), short=_counted(phone, count, TEXT_W_PHONE),
+                   label=f"{count} {sentence}: " + "; ".join(labels[:3]) + more)
+    return out
 
 
 def _key(key_id: str, name: str, href: str, state: str, level: str = "", lines: list[str] | None = None) -> dict:
@@ -174,11 +236,17 @@ def build(db: Session, building: Building, base: str, *, reconciliation, collect
     for report in blocked_reports:
         period = format_period(report.period)
         rows.append(_row("", f"דוח {period}", "חסום", RED, "reports", f"{base}/reports",
-                         f"סגירת {period} חסומה: יש פער בין הפנקס לבנק"))
+                         f"סגירת {period} חסומה: יש פער בין הפנקס לבנק", kind=K_REPORTS))
     for letter in waiting["letters"]:
         number = letter["unit"].number
         rows.append(_row(_when(letter["action"].at, today), f"מכתב לדירה {number}", "לחתימה", RED, "debt",
-                         f"{base}/debtors", f"מכתב התראה לפני תביעה לדירה {number} מחכה לאישור", letter["action"].at))
+                         f"{base}/debtors", f"מכתב התראה לפני תביעה לדירה {number} מחכה לאישור", letter["action"].at, kind=K_LETTERS))
+    # a debt-ladder step that could not be done (app.dashboard.alerts.ladder_errors): the debt stays untreated
+    for error in ladder_errors:
+        where = f" (דירה {error['unit'].number})" if error.get("unit") else ""
+        rows.append(_row(_when(error.get("at"), today), "טיפול בחייבים", "נחסם", RED, "debt", f"{base}/debtors",
+                         f"שלב בטיפול בחייבים לא בוצע{where}. {error.get('hint') or ''}".strip().rstrip("."), error.get("at"),
+                         kind=K_LADDER))
     waiting_ticket_ids = set()
     emergencies = sum(1 for t in tickets["tickets"] if t["urgency"] == "emergency")
     for item in waiting["tickets"]:
@@ -189,10 +257,11 @@ def build(db: Session, building: Building, base: str, *, reconciliation, collect
     for expense in waiting["expenses"]:
         rows.append(_row(_day(expense.invoice_date) if expense.invoice_date else "", f"הוצאה {expense.category}", "לאישור",
                          RED, "expenses", f"{base}/expenses",
-                         f"הוצאה {expense.id}, {expense.category}, {ils(expense.amount_agorot)} ₪, מחכה לאישור", expense.invoice_date))
+                         f"הוצאה {expense.id}, {expense.category}, {ils(expense.amount_agorot)} ₪, מחכה לאישור", expense.invoice_date,
+                         kind=K_EXPENSES))
     for batch in waiting["batches"]:
         rows.append(_row("", f"רשימת תשלומים {batch.id}", "לביצוע", RED, "batches", f"{base}/payment-batches",
-                         f"רשימת תשלומים {batch.id}, {ils(batch.total_agorot)} ₪, מחכה לביצוע בבנק"))
+                         f"רשימת תשלומים {batch.id}, {ils(batch.total_agorot)} ₪, מחכה לביצוע בבנק", kind=K_BATCHES))
     unlisted = approved_unlisted(db, building.id)
     if unlisted:
         many = len(unlisted) != 1
@@ -236,7 +305,7 @@ def build(db: Session, building: Building, base: str, *, reconciliation, collect
         rows.append(_row(_day(task["next_due"]), task["title"], "באיחור" if late else "מתוכנן", YELLOW if late else PLAIN,
                          "setup", f"{base}/setup/tasks",
                          f"משימה תקופתית: {task['title']}, {'הייתה אמורה להתבצע' if late else 'מתוכננת'} ב־{_day(task['next_due'])}",
-                         task["next_due"]))
+                         task["next_due"]))     # each task keeps its own name and day
 
     # ---- what already happened today -----------------------------------------------------------
     paid = payments_today(db, building.id, today)
@@ -245,7 +314,7 @@ def build(db: Session, building: Building, base: str, *, reconciliation, collect
         # a transfer found in a bank statement is dated noon of its day: no hour is shown before that hour comes
         clock = _clock(to_local(payment["at"])) if ensure_utc(payment["at"]) <= now else ""
         rows.append(_row(clock, f"{who} שילמה" if payment["unit_number"] else who, "התקבל", GREEN,
-                         "billing", f"{base}/billing", f"{who}: התקבל תשלום של {ils(payment['amount_agorot'])} ₪", payment["at"]))
+                         "billing", f"{base}/billing", f"{who}: התקבל תשלום של {ils(payment['amount_agorot'])} ₪", payment["at"], kind=K_PAID))
     closed = closed_today(db, building.id, today)
     for ticket in closed:
         category = CATEGORY_HE.get(ticket.category, ticket.category)
@@ -259,8 +328,9 @@ def build(db: Session, building: Building, base: str, *, reconciliation, collect
         return datetime.combine(value, time(0, 0)) if isinstance(value, date) else datetime.min
 
     rows.sort(key=lambda r: (_RANK[r["colour"]], r["_priority"], moment(r["_order"])))
+    rows = group(rows)
     for row in rows:
-        del row["_order"], row["_priority"]
+        del row["_order"], row["_priority"], row["_kind"]
     shown = rows[:MAX_ROWS]
 
     # ---- the keys ------------------------------------------------------------------------------
@@ -325,3 +395,62 @@ def build(db: Session, building: Building, base: str, *, reconciliation, collect
     return {"rows": shown, "hidden_rows": len(rows) - len(shown), "blank_rows": max(0, MIN_ROWS - len(shown)),
             "all_rows": rows, "keys": keys, "waiting_keys": sum(1 for key in keys if key["level"] == ALERT),
             "clock": _clock(local), "timezone": str(local.tzinfo), "widths": {"time": TIME_W, "text": TEXT_W, "state": STATE_W}}
+
+
+# ---- the once-a-minute refresh ------------------------------------------------------------------
+# Every open tab of the home screen asks for the board once a minute. Building it reads the whole
+# ledger of the building, so the rendered board is kept per building for a short while and given
+# again as long as nothing it is made of has changed. "Changed" is one cheap statement: the number
+# of rows and the latest updated_at of every table the board reads (every table has updated_at,
+# plan 5.3). What changes with the clock alone (a ticket that passes its deadline, a new day) is
+# covered by the short life of an entry. The store is per process: with several processes each one
+# keeps its own and each one is correct by itself.
+CACHE_SECONDS = 180
+_CACHE_MAX = 256
+_cache: dict[tuple, tuple[float, str, str, str]] = {}      # key -> (expires, fingerprint, etag, html)
+_cache_lock = threading.Lock()
+_BY_BUILDING = (Charge, Payment, BankTransaction, Expense, PaymentBatch, BuildingVendor, Ticket, RecurringTask, DebtCase,
+                MonthlyReport, Document, AssemblyResolution, CommitteeMember, Unit)
+_WHOLE = (PaymentAllocation, TicketEvent, Quote, DebtAction, PaymentPlan, Agreement, Vendor, UnitPerson, AuditLog)
+
+
+def fingerprint(db: Session, building_id: int, today: date | None = None) -> str:
+    """A value that changes whenever a record the board is built from is added, changed or removed.
+    One SQL statement, whatever the size of the building."""
+    parts = [select(literal(model.__tablename__), func.count(), func.max(model.updated_at)).where(model.building_id == building_id)
+             for model in _BY_BUILDING]
+    parts += [select(literal(model.__tablename__), func.count(), func.max(model.updated_at)) for model in _WHOLE]
+    parts.append(select(literal("building"), func.count(), func.max(Building.updated_at)).where(Building.id == building_id))
+    seen = sorted(f"{name}:{count}:{latest}" for name, count, latest in db.execute(union_all(*parts)))
+    seen.append(str(today or to_local(utcnow()).date()))
+    return hashlib.sha256("|".join(seen).encode()).hexdigest()
+
+
+def cached(db: Session, building_id: int, variant: str, make, *, now: float | None = None) -> tuple[str, str, bool]:
+    """(html, etag, was it kept) of the board of a building. `make()` renders it afresh; `variant`
+    separates what differs between the people who look at the same building."""
+    now = monotonic.monotonic() if now is None else now
+    key, mark = (building_id, variant), fingerprint(db, building_id)
+    with _cache_lock:
+        entry = _cache.get(key)
+    if entry and entry[0] > now and entry[1] == mark:
+        return entry[3], entry[2], True
+    html = make()
+    return html, store(building_id, variant, html, mark, now=now), False
+
+
+def store(building_id: int, variant: str, html: str, mark: str, *, now: float | None = None) -> str:
+    """Keep a freshly rendered board; returns its ETag."""
+    now = monotonic.monotonic() if now is None else now
+    etag = '"' + hashlib.sha256(html.encode()).hexdigest()[:32] + '"'
+    with _cache_lock:
+        if len(_cache) >= _CACHE_MAX:
+            for old in [k for k, v in _cache.items() if v[0] <= now] or list(_cache)[:_CACHE_MAX // 2]:
+                _cache.pop(old, None)
+        _cache[(building_id, variant)] = (now + CACHE_SECONDS, mark, etag, html)
+    return etag
+
+
+def cache_clear() -> None:
+    with _cache_lock:
+        _cache.clear()

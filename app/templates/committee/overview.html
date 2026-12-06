@@ -1,10 +1,13 @@
-{% extends "base.html" %}
+{% extends layout|default("base.html") %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
 {# The home screen: the "today in the building" split-flap board and the steel key cabinet.
    Every row and every key comes from `home` (app/dashboard/home_board.py); the cards under the
-   cabinet carry everything the overview shows, and are plain readable sections without scripts. #}
-<div class="nd-home" data-nd-home data-self="{{ base }}" data-tz="{{ home.timezone }}">
+   cabinet carry everything the overview shows, and are plain readable sections without scripts.
+   The root paints the wall of the lobby edge to edge; everything hangs on it, in one column.
+   `{{ base }}/board` gives this same block without the frame and the 3D model (`fragment`): the
+   script re-reads it once a minute. #}
+<div class="nd-home" data-nd-home data-self="{{ base }}" data-board="{{ base }}/board" data-tz="{{ home.timezone }}">
 <svg class="nd-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
 <linearGradient id="ndh-gB" gradientUnits="userSpaceOnUse" x1="2" x2="32"><stop offset="0" stop-color="#8a651a"/><stop offset=".3" stop-color="#d6ae4a"/><stop offset=".5" stop-color="#f3dc8c"/><stop offset=".72" stop-color="#c79a35"/><stop offset="1" stop-color="#8c6a1e"/></linearGradient>
 <linearGradient id="ndh-gN" gradientUnits="userSpaceOnUse" x1="2" x2="32"><stop offset="0" stop-color="#6f757d"/><stop offset=".3" stop-color="#c7ccd2"/><stop offset=".5" stop-color="#f4f5f7"/><stop offset=".72" stop-color="#aeb4bb"/><stop offset="1" stop-color="#70767e"/></linearGradient>
@@ -17,8 +20,9 @@
  <feComposite in="s" in2="m" operator="arithmetic" k2="1" k3="1" result="o"/><feComposite in="o" in2="SourceAlpha" operator="in"/>
 </filter></defs></svg>
 
-<header class="head">
-  <div><h1>{{ building.name }}</h1>
+<div class="col">
+<div class="head">
+  <div class="sign"><h1>{{ building.name }}</h1>
     <p>{{ building.address }}, {{ building.city }} · {{ building.units_count }} דירות · {{ building.status|building_status }}</p>
     <p class="lede">הלוח מראה מה קורה היום בבניין, והמפתחות מובילים לכל תחום. מפתח עם תג אדום או צהוב מחכה לך.</p></div>
   <dl class="stats">
@@ -26,7 +30,7 @@
     <div class="{{ 'w' if home.waiting_keys }}" data-stat-box="alert"><dt>מפתחות אדומים</dt><dd class="num" data-stat="alert">{{ home.waiting_keys }}</dd></div>
     <div class="{{ 'w' if waiting.count }}" data-stat-box="waiting"><dt>ממתין לאישור הנציגות</dt><dd class="num" data-stat="waiting">{{ waiting.count }}</dd></div>
   </dl>
-</header>
+</div>
 
 <div class="notes" data-live="notes">
 {% for report in blocked_reports %}
@@ -55,12 +59,12 @@
    <div class="cols" aria-hidden="true"><span>מתי</span><span>מה קורה</span><span>מצב</span></div>
    <ol class="rows" data-rows>
     {% for r in home.rows %}
-    <li><a class="rw{{ ' c' ~ r.colour if r.colour }}" href="{{ r.href }}" data-key="{{ r.key }}" data-t="{{ r.time }}" data-x="{{ r.text }}" data-xs="{{ r.short }}" data-s="{{ r.state }}" data-label="{{ r.label }}">
+    <li><a class="rw{{ ' c' ~ r.colour if r.colour }}" href="{{ r.href }}" data-key="{{ r.key }}" data-t="{{ r.time }}" data-x="{{ r.text }}" data-xs="{{ r.short }}" data-s="{{ r.state }}" data-ss="{{ r.state_short }}" data-n="{{ r.count }}" data-label="{{ r.label }}">
       <i class="lamp"></i><span class="g t num" aria-hidden="true">{{ r.time }}</span><span class="g x" aria-hidden="true">{{ r.text }}</span><span class="g s" aria-hidden="true">{{ r.state }}</span>
       <span class="sr-only">{% if r.time %}<span class="num">{{ r.time }}</span> {% endif %}{{ r.label }}. {{ r.state }}</span></a></li>
     {% else %}
-    <li><a class="rw cg" href="{{ base }}/tickets" data-key="calls" data-t="" data-x="אין אירועים פתוחים" data-s="שקט" data-label="אין כרגע אירועים פתוחים בבניין">
-      <i class="lamp"></i><span class="g t num" aria-hidden="true"></span><span class="g x" aria-hidden="true">אין אירועים פתוחים</span><span class="g s" aria-hidden="true">שקט</span>
+    <li><a class="rw cg" href="{{ base }}/tickets" data-key="calls" data-t="" data-x="אין אירועים" data-xs="אין אירועים" data-s="שקט" data-ss="שקט" data-n="1" data-label="אין כרגע אירועים פתוחים בבניין">
+      <i class="lamp"></i><span class="g t num" aria-hidden="true"></span><span class="g x" aria-hidden="true">אין אירועים</span><span class="g s" aria-hidden="true">שקט</span>
       <span class="sr-only">אין כרגע אירועים פתוחים בבניין</span></a></li>
     {% endfor %}
     {% for n in range(home.blank_rows - (0 if home.rows else 1)) %}
@@ -169,9 +173,9 @@
   </article>
   {% endfor %}
  </div>
- <div class="skirt"></div>
 </div>
 
+{% if not fragment %}
 <section class="model" aria-labelledby="ndh-model-h">
 <h2 id="ndh-model-h">מודל הבניין</h2>
 <div class="b3d" data-b3d="{{ base }}/model.json" data-base="{{ base }}" aria-label="הבניין בתלת־ממד">
@@ -184,5 +188,8 @@
   <div class="card b3d-sheet" aria-live="polite"><p class="b3d-fallback">טוען את מודל הבניין…</p></div>
 </div>
 </section>
+{% endif %}
+</div>
+<div class="skirt" aria-hidden="true"></div>
 </div>
 {% endblock %}
