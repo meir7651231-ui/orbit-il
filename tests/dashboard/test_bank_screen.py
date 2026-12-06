@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -133,3 +134,98 @@ def test_bank_page_shows_the_real_account_and_keeps_every_form(client, db, house
     page = client.get(f"{base}/bank", headers=HTML).text
     assert f'action="{base}/bank/transactions/{credit.id}/match-unit"' in page and "שיוך לדירה" in page
     assert "2 תנועות ממתינות לזיהוי" in page
+
+
+def test_bank_view_agrees_with_the_reconciliation_to_the_agora(db, house):
+    """One line, a refund, a line that does not belong to the books, an unidentified line, sums of
+    hundreds of millions and a single agora: the balance after the newest line is the computed bank
+    balance of the reconciliation, and every sum is the exact integer sum of the lines."""
+    from app.billing import ledger
+
+    building = house["building"]
+    add_line(db, building, date(2026, 12, 1), -1, "אגורה אחת")
+    db.commit()
+    view = routes_committee.bank_view(db, building.id)
+    assert (view["rows"], view["in_agorot"], view["out_agorot"], view["net_agorot"]) == (1, 0, 1, -1)
+    assert view["months"][0]["rows"][0]["balance_agorot"] == ledger.reconcile(db, building.id).bank_balance_agorot == 999_999
+    assert view["spending"] == [{"label": "אגורה אחת", "agorot": 1, "percent": 100}]
+
+    amounts = [(date(2026, 12, 2), 98_765_432_109, "העברה גדולה", "auto"), (date(2026, 12, 2), -123_456_789_011, "תשלום גדול", "auto"),
+               (date(2026, 12, 3), 4_999, "החזר מספק", "manual"), (date(2026, 12, 3), -7, "עמלה", "ignored"),
+               (date(2026, 12, 4), -1, "לא ידוע", "unmatched"), (date(2026, 12, 4), 33, "לא ידוע", "unmatched")]
+    for day, amount, description, status in amounts:
+        add_line(db, building, day, amount, description, status=status)
+    db.commit()
+    view = routes_committee.bank_view(db, building.id)
+    rec = ledger.reconcile(db, building.id)
+    total = 1_000_000 - 1 + sum(amount for _, amount, _, _ in amounts)
+    assert total < 0 and rec.bank_balance_agorot == total
+    rows = [row for month in view["months"] for row in month["rows"]]
+    assert rows[0]["balance_agorot"] == total
+    # each balance is the one before it and the line itself, with no rounding anywhere
+    for newer, older in zip(rows, rows[1:], strict=False):
+        assert newer["balance_agorot"] - newer["tx"].amount_agorot == older["balance_agorot"]
+    assert view["in_agorot"] == 98_765_432_109 + 4_999 + 33 and view["in_count"] == 3
+    assert view["out_agorot"] == 1 + 123_456_789_011 + 7 + 1 and view["out_count"] == 4
+    assert view["net_agorot"] == view["in_agorot"] - view["out_agorot"] == total - 1_000_000
+    # identified: every line but the two nobody identified; they are the queue of the page
+    assert (view["rows"], view["identified"]) == (7, 5)
+    assert sum(group["agorot"] for group in view["spending"]) == view["out_agorot"]
+    assert all(isinstance(value, int) for group in view["spending"] for value in (group["agorot"], group["percent"]))
+
+
+def test_bank_view_percent_rounds_half_up(db, house):
+    building = house["building"]
+    add_line(db, building, date(2026, 12, 1), -1_000, "א")
+    add_line(db, building, date(2026, 12, 1), -7_000, "ב")
+    db.commit()
+    # 12.5% and 87.5%: a half goes up, as a person rounds
+    assert [(g["label"], g["percent"]) for g in routes_committee.bank_view(db, building.id)["spending"]] == [("ב", 88), ("א", 13)]
+
+
+def test_bank_view_without_an_opening_balance_starts_from_the_first_line(db, house):
+    from app.billing import ledger
+
+    building = house["building"]
+    building.opening_bank_balance_agorot = None
+    add_line(db, building, date(2026, 12, 1), 500, "ראשונה", balance=10_500)
+    add_line(db, building, date(2026, 12, 2), -250, "שנייה")
+    db.commit()
+    view = routes_committee.bank_view(db, building.id)
+    assert [row["balance_agorot"] for row in view["months"][0]["rows"]] == [10_250, 10_500]
+    assert ledger.reconcile(db, building.id).bank_balance_agorot == 10_250
+
+
+def test_bank_page_sets_a_long_sum_smaller_instead_of_cutting_it(client, db, house):
+    building, base = house["building"], house["base"]
+    add_line(db, building, date(2026, 12, 1), 150_000_000, "גבייה")
+    add_line(db, building, date(2026, 12, 2), -3_456_789_012_345, "תשלום")
+    db.commit()
+    login(client, "0" + house["user"].person.phone_e164[4:])
+    page = client.get(f"{base}/bank", headers=HTML).text
+    # the whole sum is on the page, and it carries its length so the stylesheet can fit it
+    assert 'class="num up n13">+1,500,000<span class="bk-ag">.00</span>' in page
+    assert 'class="num down n18">−34,567,890,123<span class="bk-ag">.45</span>' in page
+    assert 'class="num bk-c-amt n19">₪-34,566,380,123.45' in page
+    assert 'class="bk-bal xlong"' in page and 'data-bk-balance="-3456638012345"' in page
+    css = (Path(routes_committee.__file__).parents[1] / "static" / "nd" / "bank.css").read_text(encoding="utf-8")
+    assert all(f".nd-bank .n{length}{{" in css for length in range(9, 25))
+
+
+def test_bank_account_number_stays_inside_its_own_building(client, db, house):
+    base = house["base"]
+    other = m.Building(name="הברוש 3", address="הברוש 3", city="חולון", units_count=1, status=m.BuildingStatus.ACTIVE,
+                       bank_name="בנק אחר", bank_branch="777", bank_account="99887766")
+    db.add(other)
+    db.commit()
+    login(client, "0" + house["user"].person.phone_e164[4:])
+    own = client.get(f"{base}/bank", headers=HTML)
+    assert "045 · 000123456" in own.text and "99887766" not in own.text and "777 ·" not in own.text
+    # the number is text on the cards only: never in a link, a form or a data attribute
+    assert not re.search(r'(href|action|data-[a-z-]+|value)="[^"]*000123456', own.text)
+    # a committee member of one building cannot open the bank page of another
+    foreign = client.get(f"/dashboard/{other.id}/bank", headers=HTML)
+    assert foreign.status_code == 403 and "99887766" not in foreign.text
+    client.cookies.clear()
+    anonymous = client.get(f"{base}/bank", headers=HTML, follow_redirects=False)
+    assert anonymous.status_code in (302, 303, 401) and "000123456" not in anonymous.text

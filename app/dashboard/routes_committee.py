@@ -905,7 +905,7 @@ def bank_view(db: Session, building_id: int) -> dict:
     newest = next(iter(months.values()))
     view.update(months=list(months.values()), rows=len(shown), start=start, end=last,
                 net_agorot=view["in_agorot"] - view["out_agorot"],
-                spending=[{"label": label, "agorot": amount, "percent": round(amount * 100 / view["out_agorot"])}
+                spending=[{"label": label, "agorot": amount, "percent": (amount * 200 + view["out_agorot"]) // (2 * view["out_agorot"])}
                           for label, amount in groups],
                 last_month={"name": _MONTHS_HE[last.month - 1], "net_agorot": newest["in_agorot"] - newest["out_agorot"]})
     return view
