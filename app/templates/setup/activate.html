@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-activate">
 <div class="page-head"><div><h1>הפעלת הבניין</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · {{ building.address }}, {{ building.city }}</p></div>
   <span>{{ ui.chip('good' if building.status.value == 'active' else 'warn', building.status|building_status) }}</span></div>
 {% if not can_activate %}
@@ -10,7 +11,7 @@
   <h2 id="ck-h">בדיקת מוכנות</h2>
   <ul class="items checks">
     {% for c in checks %}
-    <li>{% if c.ok %}{{ ui.chip('good', 'תקין') }}{% elif c.blocking %}{{ ui.chip('bad', 'חובה') }}{% else %}{{ ui.chip('warn', 'כדאי להשלים') }}{% endif %} {{ c.text }}</li>
+    <li class="{{ 'is-ok' if c.ok else ('is-block' if c.blocking else 'is-warn') }}"><i class="su-box" aria-hidden="true"></i><span class="su-text">{% if c.ok %}{{ ui.chip('good', 'תקין') }}{% elif c.blocking %}{{ ui.chip('bad', 'חובה') }}{% else %}{{ ui.chip('warn', 'כדאי להשלים') }}{% endif %} {{ c.text }}</span></li>
     {% endfor %}
   </ul>
   <p class="muted">שורה שמסומנת "חובה" עוצרת את ההפעלה. את השאר אפשר להשלים גם אחרי ההפעלה, אבל עדיף לפני.</p>
@@ -28,6 +29,13 @@
   {% if blocked %}
   {{ ui.locked('יש תנאי חובה שלא מולא (מסומן ברשימה למעלה). אחרי שמשלימים אותו אפשר להפעיל.') }}
   {% else %}
+  <div class="su-keys" aria-hidden="true">
+    <svg viewBox="0 0 92 54" focusable="false"><defs><linearGradient id="suk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d929c"/><stop offset=".45" stop-color="#f6f7f8"/><stop offset="1" stop-color="#7d838c"/></linearGradient></defs>
+      <circle cx="18" cy="27" r="14" fill="none" stroke="#c9a548" stroke-width="2.6"/>
+      <g transform="rotate(-12 30 27)"><path d="M28 15a12 12 0 1 1 0 24a12 12 0 0 1 0-24zm0 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z" fill="url(#suk)" fill-rule="evenodd" stroke="#4d5158" stroke-width=".8"/><path d="M39 23.5h44l3 3.5l-3 3.5H39zM50 30.5h4v5h-4zM58 30.5h4v7h-4zM66 30.5h4v4h-4z" fill="url(#suk)" stroke="#4d5158" stroke-width=".8"/></g>
+      <g transform="rotate(9 30 27)"><path d="M28 15a12 12 0 1 1 0 24a12 12 0 0 1 0-24zm0 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z" fill="url(#suk)" fill-rule="evenodd" stroke="#4d5158" stroke-width=".8"/><path d="M39 23.5h40l3 3.5l-3 3.5H39zM48 30.5h4v6h-4zM56 30.5h4v4h-4zM64 30.5h4v7h-4z" fill="url(#suk)" stroke="#4d5158" stroke-width=".8"/></g></svg>
+    <span class="su-keytag">{{ building.name }}</span>
+  </div>
   <form method="post" action="{{ admin_base }}/activate">{{ ui.csrf() }}
     <div class="fields"><div class="field"><label for="start">יום תחילת השירות</label><input id="start" name="start_date" type="date" value="{{ today.isoformat() }}" required></div></div>
     <div class="field"><label class="check" for="confirm"><input id="confirm" name="confirm" type="checkbox" value="1" required> קראתי מה יקרה, והנציגות אישרה את תחילת השירות.</label></div>
@@ -36,4 +44,5 @@
   {% endif %}
 </section>
 {% endif %}
+</div>
 {% endblock %}

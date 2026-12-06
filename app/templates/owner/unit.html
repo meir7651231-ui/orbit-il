@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--owner nd-other--owner-unit">
 <div class="page-head">
   <div><h1>כרטסת דירה {{ unit.number }}</h1><p><a href="/owner">חזרה</a> · {{ building.name }}, {{ building.address }}</p></div>
   <div class="actions"><a class="btn secondary small" href="/owner/units/{{ unit.id }}/statement.pdf">PDF</a><a class="btn secondary small" href="/owner/units/{{ unit.id }}/statement.csv">CSV</a></div>
 </div>
-<div class="grid"><section class="card tile"><span class="label">יתרה</span><span class="value">{{ ui.balance(unit_statement.balance_agorot) }}</span>
+<div class="grid"><section class="card tile ow-total"><span class="label">יתרה</span><span class="value">{{ ui.balance(unit_statement.balance_agorot) }}</span>
   <span class="note">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></span></section></div>
-<section class="card">
+<section class="card ow-ledger">
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="num">חיוב</th><th class="num">תשלום</th><th class="num">יתרה</th></tr></thead>
@@ -22,8 +23,9 @@
   </table>
   </div>
 </section>
-<section class="card"><h2>קבלות</h2>
+<section class="card ow-stubs"><h2>קבלות</h2>
   {% if receipts %}<ul class="items">{% for receipt, payment in receipts %}<li class="row"><span>קבלה {{ receipt.number }} · {{ payment.received_at|d }} · {{ ui.money(payment.amount_agorot) }}</span><a href="/owner/receipts/{{ receipt.id }}.pdf">הורדה</a></li>{% endfor %}</ul>
   {% else %}<p class="empty">אין קבלות.</p>{% endif %}
 </section>
+</div>
 {% endblock %}

@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--buildings">
 <div class="page-head"><div><h1>כל הבניינים</h1><p>{{ rows|length|count_he("בניין אחד", "בניינים") }}</p></div>
   <a class="btn secondary" href="/admin/buildings/new">בניין חדש</a></div>
 {% for r in rows %}
 {% set b = r.building %}
-<section class="card" aria-labelledby="b-{{ b.id }}">
-  <div class="card-head"><h2 id="b-{{ b.id }}"><a href="/dashboard/{{ b.id }}">{{ b.name }}</a></h2>
-    <span>{{ ui.chip('good' if b.status.value == 'active' else ('warn' if b.status.value in ('onboarding', 'offboarding') else 'plain'), b.status|building_status) }} <span class="muted">{{ b.address }}, {{ b.city }} · {{ b.units_count }} דירות</span></span></div>
+<section class="o-folder" aria-labelledby="b-{{ b.id }}">
+  <h2 class="o-tab" id="b-{{ b.id }}"><a href="/dashboard/{{ b.id }}">{{ b.name }}</a></h2>
+  <p class="ab-id">{{ ui.chip('good' if b.status.value == 'active' else ('warn' if b.status.value in ('onboarding', 'offboarding') else 'plain'), b.status|building_status) }} <span class="muted">{{ b.address }}, {{ b.city }} · {{ b.units_count }} דירות</span></p>
   {% if r.collection is defined %}
   <dl class="facts">
     <dt>גבייה, {{ r.collection.period|period }}</dt><dd>{{ r.collection.rate_text }} · חוב בפיגור {{ ui.money(r.collection.total_debt_agorot) }} ({{ r.collection.units_in_debt|count_he("דירה אחת", "דירות") }})</dd>
@@ -32,4 +33,5 @@
   <form method="post" action="/admin/buildings/import-file" enctype="multipart/form-data">{{ ui.csrf() }}
     <div class="field"><label for="imp">קובץ הבניין <span class="hint">xlsx</span></label><input id="imp" name="file" type="file" accept=".xlsx" required></div>
     <button class="btn" type="submit">בדיקה וקליטה</button></form></div></details>
+</div>
 {% endblock %}

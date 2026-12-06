@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--vendors">
 <div class="page-head"><div><h1>ספקים בכל הבניינים</h1><p>רישיון, ביטוח וביצועים. ספק שתוקף הרישיון או הביטוח שלו פג אינו משובץ לעבודה.</p></div>
   <a class="btn secondary" href="/admin/vendors/new">ספק חדש</a></div>
-<section class="card">
+<section class="card o-binder">
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>ספק</th><th>תחום</th><th>כשירות</th><th>רישיון</th><th>ביטוח</th><th>דירוג</th><th>קריאות</th><th>בניינים</th></tr></thead>
@@ -25,4 +26,5 @@
   </table>
   </div>
 </section>
+</div>
 {% endblock %}

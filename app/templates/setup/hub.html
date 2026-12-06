@@ -1,23 +1,24 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-hub">
 <div class="page-head"><div><h1>ניהול הבניין</h1><p>כאן מעדכנים את נתוני היסוד של הבניין: דירות, דיירים, משימות קבועות{% if user.is_admin %}, נציגות, ספקים והגדרות{% endif %}. כל שינוי נרשם ביומן הביקורת.</p></div>
   <span>{{ ui.chip('good' if building.status.value == 'active' else ('warn' if building.status.value in ('onboarding', 'offboarding') else 'plain'), building.status|building_status) }}</span></div>
 <div class="tiles">
-  <a class="card tile link" href="{{ base }}/setup/units"><span class="label">דירות ואנשים</span>
+  <a class="o-folder tile link" href="{{ base }}/setup/units"><span class="label o-tab">דירות ואנשים</span>
     <span class="value">{{ units_in_use }} <small>דירות בשימוש</small></span>
     <span class="note">הוספת דייר, החלפת שוכר, שינוי תשלום חודשי{% if units_out %} · {{ units_out }} לא בשימוש{% endif %}</span></a>
-  <a class="card tile link" href="{{ base }}/setup/people"><span class="label">אנשים</span>
+  <a class="o-folder tile link" href="{{ base }}/setup/people"><span class="label o-tab">אנשים</span>
     <span class="value">{{ people_count }} <small>רשומים</small></span>
     <span class="note">שם, טלפון, דואר אלקטרוני וסוג ההודעות</span></a>
-  <a class="card tile link" href="{{ base }}/setup/tasks"><span class="label">משימות תקופתיות</span>
+  <a class="o-folder tile link" href="{{ base }}/setup/tasks"><span class="label o-tab">משימות תקופתיות</span>
     <span class="value">{{ tasks_count }} <small>משימות</small></span>
     <span class="note">ניקיון, גינון, בדיקות{% if tasks_paused %} · {{ tasks_paused }} מושהות{% endif %}</span></a>
 </div>
 {% if user.is_admin %}
 <section class="card" aria-labelledby="adm-h">
   <h2 id="adm-h">פעולות של מנהל החברה</h2>
-  <ul class="items">
+  <ul class="items su-links">
     <li class="row"><span class="grow"><a href="/admin/buildings/{{ building.id }}"><strong>פרטי הבניין והגדרות</strong></a><br><span class="muted">כתובת, חשבון בנק, שיטת החיוב, תקרות האישור, מספרי חירום</span></span></li>
     <li class="row"><span class="grow"><a href="/admin/buildings/{{ building.id }}/committee"><strong>חברי הנציגות</strong></a><br><span class="muted">{{ committee|length|count_he('חבר אחד', 'חברים') }}: תפקידים, הרשאת אישור, מורשי חתימה</span></span></li>
     <li class="row"><span class="grow"><a href="/admin/buildings/{{ building.id }}/vendors"><strong>ספקים וכוננים</strong></a><br><span class="muted">{{ vendor_links|count_he('שיוך אחד', 'שיוכים') }}{% if on_call_gaps %} · {{ ui.chip('warn', 'חסרים כוננים') }}{% endif %}</span></span></li>
@@ -40,4 +41,5 @@
   <p class="muted">שינוי בהרכב הנציגות, בפרטי הבניין או בספקים נעשה בידי מנהל החברה, לפי החלטת האסיפה. אפשר לפנות אליו בוואטסאפ.</p>
 </section>
 {% endif %}
+</div>
 {% endblock %}

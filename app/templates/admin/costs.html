@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--costs">
 <div class="page-head">
   <div><h1>עלויות הודעות ו-LLM</h1><p>{{ period|period }}</p></div>
   <form class="inline" method="get" action="/admin/costs"><div class="field"><label for="cp">חודש</label><select id="cp" name="period">{% for p in periods %}<option value="{{ p }}"{% if p == period %} selected{% endif %}>{{ p|period }}</option>{% endfor %}</select></div><button class="btn secondary" type="submit">הצגה</button></form>
 </div>
 <div class="notice info"><strong>אומדן, לא חשבונית.</strong> הספירה מדויקת (לפי ההודעות שנשלחו והתשובות האוטומטיות שנרשמו). המחיר ליחידה הוא הערכה שנקבעת בהגדרות:
   <span class="num">{{ settings.COST_PER_TEMPLATE_MESSAGE_AGOROT|ils }} ₪</span> להודעה יזומה, <span class="num">{{ settings.COST_PER_LLM_REPLY_AGOROT|ils }} ₪</span> לתשובה אוטומטית. את העלות בפועל יש לקחת מחשבונות Meta ו-Anthropic. התראה מופיעה כשהודעות של בניין עוברות <span class="num">{{ settings.MESSAGE_COST_ALERT_AGOROT|ils }} ₪</span> בחודש.</div>
-<section class="card">
+<section class="card ac-print">
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>בניין</th><th class="num">הודעות יזומות</th><th class="num">מסמכים</th><th class="num">תשובות בשיחה</th><th class="num">נכשלו</th><th class="num">אומדן הודעות</th><th class="num">תשובות אוטומטיות</th><th class="num">אומדן LLM</th></tr></thead>
@@ -25,4 +26,5 @@
   </table>
   </div>
 </section>
+</div>
 {% endblock %}

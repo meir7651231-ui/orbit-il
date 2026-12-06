@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-vendor-form">
 {% set v = values %}
 <div class="page-head"><div><h1>{{ vendor.name if vendor else 'ספק חדש' }}</h1><p><a href="/admin/vendors">כל הספקים</a> · כרטיס הספק משותף לכל הבניינים שהוא עובד איתם.</p></div>
   {% if vendor %}<span>{% if vendor.active %}{{ ui.chip('good', 'פעיל') }}{% else %}{{ ui.chip('bad', 'לא פעיל') }}{% endif %}</span>{% endif %}</div>
@@ -41,4 +42,5 @@
   </form>
 </section>
 {% endif %}
+</div>
 {% endblock %}
