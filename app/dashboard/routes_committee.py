@@ -487,7 +487,7 @@ def letter_reason(delivery: debt.LetterDelivery) -> str:
         tried = " ניסיון שליחה קודם נכשל, והמערכת תנסה שוב." if delivery.error else ""
         return ("המכתב עדיין ממתין בתור לשליחה בוואטסאפ (הודעות יוצאות רק בשעות המותרות)." + when + tried).rstrip(".")
     if delivery.state == debt.FAILED:
-        return "שליחת המכתב בוואטסאפ נכשלה" + (f" (פירוט השגיאה: {delivery.error[:160]})" if delivery.error else "")
+        return "שליחת המכתב בוואטסאפ נכשלה" + (f" (פירוט השגיאה: ⁦{delivery.error[:160]}⁩)" if delivery.error else "")   # an isolated LTR run
     if delivery.state == debt.REJECTED:
         return "המכתב נשלח, אבל וואטסאפ דיווח שהוא לא נמסר לבעל הדירה"
     if delivery.state == debt.NO_PHONE:

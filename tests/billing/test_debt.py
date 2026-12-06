@@ -10,9 +10,9 @@ import pytest
 from pypdf import PdfReader
 from sqlalchemy import func, select
 
+from app.adapters import factory
 from app.billing import charges, common, debt, payments
 from app.billing.common import BillingError
-from app.adapters import factory
 from app.core import documents, files, messaging, scheduler, timeutil, webhooks
 from app.core import models as m
 from tests.billing.conftest import FEE, make_billing_building, outbox_texts, unit_by_number, units_of

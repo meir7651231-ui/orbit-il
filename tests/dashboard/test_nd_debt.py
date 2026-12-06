@@ -1,14 +1,26 @@
 """The debtors page in the new design: the filing drawer shows the real case record only."""
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 
+from app.adapters import factory
 from app.billing import debt
+from app.billing.common import ils
+from app.core import messaging
 from app.core import models as m
-from app.core.timeutil import format_date, local_today, to_local
-from app.dashboard.routes_committee import action_delivery
-from tests.dashboard.conftest import CHAIR_PHONE, HTML, flash_of, login, post
+from app.core.auth import CurrentUser
+from app.core.timeutil import format_date, frozen_time, local_today, to_local, utcnow
+from app.dashboard.routes_committee import action_delivery, case_view
+from tests.conftest import fresh
+from tests.dashboard.conftest import CHAIR_PHONE, HTML, csrf, flash_of, login, person_by_phone, post
+
+
+def chair_user(db, demo) -> CurrentUser:
+    person = person_by_phone(db, CHAIR_PHONE)
+    user = db.scalar(select(m.User).where(m.User.person_id == person.id))
+    return CurrentUser(user_id=user.id, person_id=person.id, role=user.role, full_name=person.full_name,
+                       committee_building_ids={demo.id})
 
 
 def debtors_page(client, demo) -> str:
@@ -193,3 +205,139 @@ def test_empty_drawer_keeps_its_message_and_the_real_first_day(client, db, demo)
     page = debtors_page(client, demo)
     assert "אין תיקי חוב פתוחים." in page and 'class="folder' not in page and 'class="tab ' not in page
     assert f"ביום ה-{debt.STAGE_DAYS[m.DebtStage.REMINDER1]} לפיגור" in page
+
+
+# ---- the approval says what really happened to the letter, and a held case says why ------------
+def pending_letter(db) -> tuple[m.DebtAction, m.DebtCase]:
+    action = db.scalar(select(m.DebtAction).where(m.DebtAction.stage == m.DebtStage.WARNING_LETTER))
+    return action, db.get(m.DebtCase, action.debt_case_id)
+
+
+def sending_window(monkeypatch, *, is_open: bool) -> None:
+    """Messages leave at once (open), or wait in the outbox until tomorrow (closed)."""
+    monkeypatch.setattr(messaging, "next_allowed_send_time", lambda now: now if is_open else now + timedelta(days=1))
+
+
+def test_approval_flash_says_sent_only_when_the_letter_left(client, db, demo, monkeypatch):
+    base = f"/dashboard/{demo.id}"
+    sending_window(monkeypatch, is_open=True)
+    action, case = pending_letter(db)
+    login(client, CHAIR_PHONE)
+    flash = flash_of(client, post(client, f"{base}/debtors/letters/{action.id}/approve"))
+    assert flash.startswith("good: המכתב אושר ונשלח לבעל הדירה בוואטסאפ.") and "דואר רשום" in flash
+    fresh(db)
+    assert debt.letter_delivery(db, case, db.get(m.DebtAction, action.id)).state == "sent"
+    page = debtors_page(client, demo)
+    assert "data-hold=" not in page and "התיק מוחזק" not in page
+    assert case_view(db, chair_user(db, demo), case)["hold"] is None
+
+
+def test_approval_flash_says_queued_and_the_case_explains_the_wait(client, db, demo, monkeypatch):
+    base = f"/dashboard/{demo.id}"
+    sending_window(monkeypatch, is_open=False)
+    action, case = pending_letter(db)
+    login(client, CHAIR_PHONE)
+    flash = flash_of(client, post(client, f"{base}/debtors/letters/{action.id}/approve"))
+    assert flash.startswith("good: המכתב אושר, אבל עוד לא נשלח:") and "ממתין בתור לשליחה" in flash
+    assert "יישלח לא לפני" in flash and "ונשלח לבעל הדירה" not in flash
+    page = debtors_page(client, demo)
+    assert 'data-hold="queued"' in page and "התיק מוחזק בשלב מכתב ההתראה." in page
+    assert "אין צורך לעשות דבר" in page and "המתנה לשליחת מכתב ההתראה" in page
+    assert re.search(r'<li class="now block" aria-current="step">', page)          # the station shows the stop
+    fresh(db)
+    hold = case_view(db, chair_user(db, demo), case)["hold"]
+    assert hold["state"] == "queued" and hold["waiting"] and "ממתין בתור" in hold["reason"]
+    # once the outbox sends it, nothing holds the case and the page stops saying so
+    monkeypatch.undo()
+    fresh(db)
+    for row in debt.proof_outbox_rows(db, db.get(m.DebtAction, action.id).delivery_proof):
+        row.status, row.sent_at = m.OutboxStatus.SENT, row.created_at
+    db.commit()
+    assert "data-hold=" not in debtors_page(client, demo)
+
+
+def test_approval_flash_says_not_sent_with_the_reason_and_the_case_says_what_to_do(client, db, demo, monkeypatch):
+    base = f"/dashboard/{demo.id}"
+    sending_window(monkeypatch, is_open=True)
+    action, case = pending_letter(db)
+    for link in db.scalars(select(m.UnitPerson).where(m.UnitPerson.unit_id == case.unit_id, m.UnitPerson.role == m.UnitRole.OWNER)):
+        link.person.phone_e164 = None
+    db.commit()
+    login(client, CHAIR_PHONE)
+    flash = flash_of(client, post(client, f"{base}/debtors/letters/{action.id}/approve"))
+    assert flash.startswith("bad: המכתב אושר אבל לא נשלח לבעל הדירה: לבעל הדירה אין מספר טלפון רשום")
+    assert "דואר רשום" in flash and "לא יתקדם" in flash
+    page = debtors_page(client, demo)
+    assert 'data-hold="no_phone"' in page and f'href="{base}/documents"' in page
+    assert "מסירת מכתב ההתראה לבעל הדירה, בדואר רשום" in page                    # the next action
+    assert f"אישור מסירה, דירה {db.get(m.Unit, case.unit_id).number}" in page
+    fresh(db)
+    # a registered-mail delivery proof uploaded for the unit releases the case
+    db.add(m.Document(building_id=demo.id, unit_id=case.unit_id, doc_type=m.DocumentType.DELIVERY_PROOF, file_path="x/p.pdf"))
+    db.commit()
+    assert "data-hold=" not in debtors_page(client, demo)
+
+
+def test_a_failed_send_is_explained_on_the_case_with_the_recorded_error(client, db, demo, monkeypatch):
+    base = f"/dashboard/{demo.id}"
+    sending_window(monkeypatch, is_open=True)
+    action, case = pending_letter(db)
+    login(client, CHAIR_PHONE)
+    token = csrf(client, f"{base}/debtors")
+    factory.get_messaging().fail_next = 1                                 # the owner's message fails on the first try
+    response = client.post(f"{base}/debtors/letters/{action.id}/approve", data={"csrf_token": token}, follow_redirects=False)
+    flash = flash_of(client, response)
+    assert flash.startswith("good: המכתב אושר, אבל עוד לא נשלח:") and "ניסיון שליחה קודם נכשל" in flash
+    fresh(db)
+    row = debt.proof_outbox_rows(db, db.get(m.DebtAction, action.id).delivery_proof)[0]
+    row.status = m.OutboxStatus.FAILED                                     # as after the last retry
+    db.commit()
+    page = debtors_page(client, demo)
+    assert 'data-hold="failed"' in page and "שליחת המכתב בוואטסאפ נכשלה" in page
+    assert "mock messaging failure" in page and "כדי להמשיך: שלחו את המכתב בדואר רשום" in page
+    # WhatsApp reported non-delivery after a send that went through
+    fresh(db)                      # the page view was committed by the app: start from what is stored now
+    row = db.get(m.Outbox, row.id)
+    row.status, row.delivery_status = m.OutboxStatus.SENT, "failed"
+    db.commit()
+    page = debtors_page(client, demo)
+    assert 'data-hold="rejected"' in page and "וואטסאפ דיווח שהוא לא נמסר לבעל הדירה" in page
+    assert "נשלח, אבל וואטסאפ דיווח שלא נמסר" in envelope_of(page, "warning_letter")
+
+
+# ---- a payment plan that was not kept stays on the case, with what was missed -------------------
+def test_broken_plan_is_shown_on_the_case_with_what_was_missed(client, db, demo):
+    base = f"/dashboard/{demo.id}"
+    login(client, CHAIR_PHONE)
+    case = debt.open_cases(db, demo.id)[0]
+    user = chair_user(db, demo)
+    assert case_view(db, user, case)["broken_plan"] is None
+    first = local_today() + timedelta(days=7)
+    assert flash_of(client, post(client, f"{base}/debtors/{case.id}/plan", {"installments": "2", "first_date": first.isoformat()})).startswith("good:")
+    fresh(db)
+    view = case_view(db, user, db.get(m.DebtCase, case.id))
+    assert view["plan"] is not None and view["broken_plan"] is None       # a plan that is kept is not a broken one
+    assert 'data-plan="broken"' not in debtors_page(client, demo)
+    fresh(db)
+    # the day after the first instalment nothing has come in: the daily run marks the plan broken
+    with frozen_time(datetime.combine(first + timedelta(days=1), time(10, 0))):
+        debt.advance_case(db, db.get(m.DebtCase, case.id), utcnow())
+        db.commit()
+    case = db.get(m.DebtCase, case.id)
+    view = case_view(db, user, case)
+    broken = view["broken_plan"]
+    db.commit()
+    assert view["plan"] is None and broken.plan.status == "broken" and broken.broken_on == first + timedelta(days=1)
+    assert broken.paid_agorot == 0 and broken.missing_agorot == broken.required_agorot >= broken.installments[0]["amount_agorot"]
+    assert [i["was_due"] for i in broken.installments] == [True, False]
+    page = debtors_page(client, demo)
+    slip = page.split('data-plan="broken"')[1].split("</div>")[0]
+    assert f'הסדר התשלומים הופר ב-<span class="num">{format_date(broken.broken_on)}</span>' in slip
+    assert f'חסרים <span class="num">{ils(broken.missing_agorot)} ₪</span>' in slip
+    assert f'<li class="due"><span class="num">{format_date(first)}</span>' in slip and "מועדו עבר" in slip
+    assert "הטיפול בחוב ממשיך מהשלב שבו נעצר" in slip
+    assert f'action="{base}/debtors/{case.id}/plan"' in page              # a new plan can be made
+    # a new plan takes its place
+    again = (local_today() + timedelta(days=3)).isoformat()
+    assert flash_of(client, post(client, f"{base}/debtors/{case.id}/plan", {"installments": "1", "first_date": again})).startswith("good:")
+    assert 'data-plan="broken"' not in debtors_page(client, demo)
