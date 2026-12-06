@@ -1,26 +1,11 @@
 // New design: chat. Does nothing unless a .nd-chat element is on the page.
 // The page is printed by the server from the database. This script only adds the mechanics: it
 // re-reads the same page every POLL ms and types on the tape what is new since the page was loaded.
+// It makes no sound (a product decision): a new hand-off shows on the lamp, the tape and the phone.
 (function () {
   "use strict";
   var POLL = 20000, KEEP = 60;
   var RM = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-
-  /* quiet key ticks and the hand-off chime; browsers allow them only after the user touched the page */
-  var ac = null;
-  function tone(f, d, v, type) {
-    try {
-      if (!ac || ac.state !== "running") return;
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.type = type || "square"; o.frequency.value = f; g.gain.value = v || 0.02;
-      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
-      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
-    } catch (e) { /* no sound */ }
-  }
-  document.addEventListener("pointerdown", function () {
-    if (!document.querySelector(".nd-chat")) return;
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { /* no sound */ }
-  });
 
   function setup(root) {
     function q(sel, from) { return (from || root).querySelector(sel); }
@@ -113,7 +98,6 @@
             }
           }
           if (s.text.charAt(k - 1) !== " ") { carr.classList.remove("hit"); if (i % 2 === 0) { void carr.offsetWidth; carr.classList.add("hit"); } }
-          if (i % 3 === 0) tone(900 + Math.random() * 300, 0.02, 0.012);
           if (i < total) setTimeout(step, j < 2 ? 14 : (s.text.charAt(k - 1) === " " ? 34 : 20));
           else {
             roll.removeAttribute("aria-busy"); done();
@@ -128,7 +112,6 @@
     /* ---- the phone ---- */
     var pw = q(".pw");
     function buzz() {
-      tone(1320, 0.5, 0.05, "sine"); setTimeout(function () { tone(1760, 0.6, 0.05, "sine"); }, 180);
       if (!pw || RM) return;
       pw.classList.remove("buzz"); void pw.offsetWidth; pw.classList.add("buzz");
       setTimeout(function () { pw.classList.remove("buzz"); }, 700);
