@@ -56,6 +56,9 @@
     function rest() {
       down = false;
       if (!moved) return;
+      // the click that ends a drag is swallowed below; if none comes (released off the note), do not
+      // let the flag swallow the next real click or Enter
+      window.setTimeout(function () { moved = false; }, 0);
       note.classList.remove("drag");
       note.style.removeProperty("--dx"); note.style.removeProperty("--dy"); note.style.removeProperty("--r");
       var pin = note.querySelector(".cl-pin");

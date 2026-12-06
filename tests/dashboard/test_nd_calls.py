@@ -72,3 +72,46 @@ def test_an_empty_wall_and_the_full_work_order_with_its_actions(client, db, demo
     assert empty.status_code == 200
     assert "אין קריאות פתוחות." in empty.text and "עוד לא נסגרו קריאות." in empty.text
     assert "אין ביקורים שנקבעו להיום." in empty.text and 'class="cl-visit ' not in empty.text
+
+
+def test_the_work_order_keeps_verification_rejection_and_the_emergency_log(client, db, demo):
+    from app.dispatch import emergency, tickets
+
+    base = f"/dashboard/{demo.id}"
+    waiting = db.get(m.Ticket, 3)                                         # scheduled in the seed
+    for status in ("in_progress", "done_by_vendor"):
+        assert tickets.move(db, waiting, status, actor=f"vendor:{waiting.assigned_vendor_id}")
+    urgent = tickets.create(db, demo.id, category="plumbing", description="הצפה בחניון, המים עולים", location="חניון",
+                            urgency="emergency", reporter_person_id=waiting.reporter_person_id, source="whatsapp")
+    state = emergency.start(db, urgent, {"kind": "flood"})
+    db.commit()
+    login(client, CHAIR_PHONE)
+
+    verify = client.get(f"{base}/tickets/3", headers=HTML).text
+    assert f'<form method="post" action="{base}/tickets/3/verify">' in verify and "אישור שהתקלה טופלה" in verify
+    assert f'action="{base}/tickets/3/cancel"' in verify and 'name="reason" type="text" required' in verify
+
+    log = client.get(f"{base}/tickets/{urgent.id}", headers=HTML).text
+    assert "שיגור החירום" in log and log.count('data-label="ערוץ"') == len(state["dispatches"]) > 0
+    assert "חירום" in log and "style=" not in log
+    wall = client.get(f"{base}/tickets", headers=HTML).text
+    assert f'id="cl-order-{urgent.id}"' in wall and '<em class="cl-stamp red">חירום</em>' in wall
+
+    token = client.get(f"{base}/tickets/5", headers=HTML).text.split('name="csrf_token" value="')[1].split('"')[0]
+    done = client.post(f"{base}/tickets/5/reject", data={"note": "יקר מדי", "csrf_token": token}, headers=HTML)
+    rejected = done.text if done.status_code == 200 else client.get(done.headers["location"], headers=HTML).text
+    assert "הבקשה נדחתה" in rejected and "יקר מדי" in rejected, "the reason is on the ticket's log"
+    fresh(db)
+    assert db.get(m.Ticket, 5).status.value == "escalated"
+
+
+def test_the_dark_theme_keeps_the_paper_readable():
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[2] / "app/static/nd/calls.css").read_text(encoding="utf-8")
+    dark = [line for line in css.splitlines() if "--lampC" in line and ("prefers-color-scheme:dark" in line or 'data-theme="dark"' in line)]
+    assert len(dark) == 2, "both the system setting and the shell's switch"
+    for line in dark:
+        lamp = line.split("--lampC:#")[1][:6]
+        assert min(int(lamp[i:i + 2], 16) for i in (0, 2, 4)) >= 0xB8, "the lamp multiplies the paper: darker than this and small text fails contrast"
+        assert "--paper-mut:" in line and "--ink-2:" in line

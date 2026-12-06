@@ -13,8 +13,8 @@
   color-scheme:light;position:relative;isolation:isolate;overflow:clip;padding:30px 24px 64px;border-radius:14px;color:#17181d;
   font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;
   background:var(--cl-noise),var(--cl-plaster),linear-gradient(180deg,var(--wall),var(--wall2));background-size:220px 220px,900px 900px,auto}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-calls{--wall:#4a4d55;--wall2:#3c3f47;--lampA:#fff3dc;--lampB:#b3b1ba;--lampC:#7d7d92;--sh:rgba(0,0,0,.75)}}
-:root[data-theme="dark"] .nd-calls{--wall:#4a4d55;--wall2:#3c3f47;--lampA:#fff3dc;--lampB:#b3b1ba;--lampC:#7d7d92;--sh:rgba(0,0,0,.75)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-calls{--wall:#4a4d55;--wall2:#3c3f47;--lampA:#fff3dc;--lampB:#dedbd8;--lampC:#c6c3cc;--sh:rgba(0,0,0,.75);--paper-mut:#403d37;--ink-2:#403d37;--bad:#941a24;--red:#941a24}}
+:root[data-theme="dark"] .nd-calls{--wall:#4a4d55;--wall2:#3c3f47;--lampA:#fff3dc;--lampB:#dedbd8;--lampC:#c6c3cc;--sh:rgba(0,0,0,.75);--paper-mut:#403d37;--ink-2:#403d37;--bad:#941a24;--red:#941a24}
 .nd-calls::after{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;mix-blend-mode:multiply;border-radius:inherit;
   background:radial-gradient(120% 105% at 26% 8%,var(--lampA) 0,var(--lampA) 22%,var(--lampB) 62%,var(--lampC) 100%)}
 .nd-calls *{box-sizing:border-box}
@@ -45,7 +45,7 @@
 .nd-calls .cl-digits u{width:8px;height:1.6rem;background:radial-gradient(circle,#f6f2e4 0 2.2px,transparent 2.8px) 50% 22%/8px 50% repeat-y;text-decoration:none}
 .nd-calls .cl-datecard{padding:5px 12px 4px;border-radius:3px;text-align:center;line-height:1.15;white-space:nowrap;color:#2a2a2e;background:linear-gradient(#fbf7ea,#ece5d0);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),0 0 0 3px #0c0c0d,0 1px 0 3px rgba(255,255,255,.14)}
 .nd-calls .cl-datecard b{display:block;font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:1.12rem;color:var(--red)}
-.nd-calls .cl-datecard small{display:block;font-size:.78rem;color:#5d5a50;letter-spacing:.04em}
+.nd-calls .cl-datecard small{display:block;font-size:.78rem;color:var(--paper-mut);letter-spacing:.04em}
 .nd-calls .cl-back{position:relative;display:inline-block;padding:26px 22px 10px;font-family:"Gveret Levin",Heebo,sans-serif;font-size:1.5rem;line-height:1.1;color:var(--navy);text-decoration:none;transform:rotate(-2.5deg);
   background:var(--cl-fibre),linear-gradient(170deg,#fffbd0,#f6ea9a);box-shadow:1px 1px 0 #efe292,2px 2px 0 #c8ba68,3px 3px 0 #efe292,4px 4px 0 #b9ab5a,12px 18px 16px -6px rgba(34,14,0,.6);transition:transform .3s var(--e)}
 .nd-calls .cl-back:hover{transform:rotate(-1deg) translateY(-2px);text-decoration:none}
@@ -139,8 +139,8 @@
 .nd-calls .cl-dhead b{font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:2rem;line-height:.9;color:#4a4840;min-width:1.2em;text-align:center}
 .nd-calls .cl-day.today .cl-dhead b{font-size:3.4rem;color:var(--red)}
 .nd-calls .cl-dhead span{font-family:"Frank Ruhl Libre",serif;font-weight:700;font-size:1.02rem;line-height:1.2;color:#2a2a2e}
-.nd-calls .cl-dhead small{display:block;font-family:Heebo,sans-serif;font-weight:400;font-size:.78rem;color:#6a6454;letter-spacing:.04em;text-align:right}
-.nd-calls .cl-dhead em{margin-inline-start:auto;font-style:normal;font-size:.76rem;font-weight:700;color:#c0182a;max-width:9.5em;line-height:1.25;text-align:end}
+.nd-calls .cl-dhead small{display:block;font-family:Heebo,sans-serif;font-weight:400;font-size:.78rem;color:#565142;letter-spacing:.04em;text-align:right}
+.nd-calls .cl-dhead em{margin-inline-start:auto;font-style:normal;font-size:.76rem;font-weight:700;color:var(--red);max-width:9.5em;line-height:1.25;text-align:end}
 .nd-calls .cl-visits{list-style:none;margin:0;padding:6px 0 0;position:relative}
 .nd-calls .cl-visits::before{content:"";position:absolute;inset-inline-start:58px;top:0;bottom:-6px;width:3px;border-inline:1px solid #e79a9a}
 .nd-calls .cl-visits li{border-bottom:1px solid #bcd0e2}
@@ -157,9 +157,9 @@
 .nd-calls .cl-timeline::before{content:"";position:absolute;inset-inline-start:9px;top:0;bottom:0;width:3px;border-inline:1px solid #e79a9a}
 .nd-calls .cl-timeline li{position:relative;padding:8px 0 9px;padding-inline-start:28px;border-bottom:1px solid #bcd0e2}
 .nd-calls .cl-timeline li::before{content:"";position:absolute;inset-inline-start:5px;top:14px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8d86,#c0182a 60%,#7a0f1a);box-shadow:1px 1.5px 1.5px rgba(0,0,0,.35)}
-.nd-calls .cl-timeline time{display:block;font-family:"IBM Plex Mono",monospace;font-size:.76rem;color:#5d5a50;text-align:right}
+.nd-calls .cl-timeline time{display:block;font-family:"IBM Plex Mono",monospace;font-size:.76rem;color:var(--paper-mut);text-align:right}
 .nd-calls .cl-timeline b{display:block;font-family:"Gveret Levin",Heebo,sans-serif;font-weight:400;font-size:1.3rem;line-height:1.15;color:var(--navy)}
-.nd-calls .cl-timeline .who-did{display:block;font-size:.8rem;color:#55524a;font-weight:500}
+.nd-calls .cl-timeline .who-did{display:block;font-size:.8rem;color:var(--paper-mut);font-weight:500}
 .nd-calls .cl-tnote{display:block;margin-top:3px;font-size:.86rem;line-height:1.4;color:#33333a;overflow-wrap:anywhere}
 
 /* ---- the register of closed tickets: a typed sheet taped to the wall ---- */
@@ -170,7 +170,7 @@
 .nd-calls .cl-rows li{border-bottom:1px dotted #9a927c}
 .nd-calls .cl-rows a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 2px 9px;color:var(--paper-ink);text-decoration:none}
 .nd-calls .cl-rows a:hover{background:rgba(31,47,110,.07);text-decoration:none}.nd-calls .cl-rows a:hover b{text-decoration:underline;text-underline-offset:3px}
-.nd-calls .cl-no{font-family:"IBM Plex Mono",monospace;font-weight:600;color:#c0182a;min-width:2.2em;text-align:center}
+.nd-calls .cl-no{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--red);min-width:2.2em;text-align:center}
 .nd-calls .cl-what b{display:block;font-family:Cousine,"IBM Plex Mono",Heebo,monospace;font-weight:400;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
 .nd-calls .cl-what small{display:block;font-size:.78rem;color:var(--paper-mut)}
 .nd-calls .cl-register .empty{font-family:"Gveret Levin",Heebo,sans-serif;font-size:1.3rem;color:#3c4a86}
@@ -198,7 +198,7 @@
 .nd-calls .cl-fh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-bottom:6px;border-bottom:1.5px solid var(--paper-ink);box-shadow:0 3px 0 -2px var(--paper-ink)}
 .nd-calls .cl-ft{font-family:"Frank Ruhl Libre",serif;font-weight:900;font-size:1.05rem;letter-spacing:.02em}
 .nd-calls .cl-ft small{font-family:Heebo,sans-serif;font-weight:500;font-size:.74rem;letter-spacing:.12em;color:var(--paper-mut);margin-inline-start:8px}
-.nd-calls .cl-num{font-family:"IBM Plex Mono",monospace;color:#c0182a;font-weight:600;font-size:1.05rem;letter-spacing:.06em;text-shadow:.6px .4px 0 rgba(192,24,42,.35);white-space:nowrap}
+.nd-calls .cl-num{font-family:"IBM Plex Mono",monospace;color:var(--red);font-weight:600;font-size:1.05rem;letter-spacing:.06em;text-shadow:.6px .4px 0 rgba(192,24,42,.35);white-space:nowrap}
 .nd-calls .cl-sheet h3,.nd-calls .cl-sheet.full h2#order-h{margin:12px 0 8px;font-family:"Gveret Levin",Heebo,sans-serif;font-weight:400;font-size:1.6rem;line-height:1.05;letter-spacing:0;color:var(--navy);overflow-wrap:anywhere;text-wrap:pretty}
 .nd-calls .cl-sheet.full h2#order-h{font-size:clamp(1.8rem,3.4vw,2.5rem);margin-top:16px}
 .nd-calls .cl-tags{display:flex;flex-wrap:wrap;gap:8px 10px;margin:0 0 4px}
@@ -226,7 +226,7 @@
 .nd-calls .cl-field.wide{grid-column:1/-1}
 .nd-calls .cl-field{min-width:0;margin:0}
 .nd-calls .cl-field label{display:block;margin:0 0 3px;font-size:.78rem;font-weight:500;letter-spacing:.04em;color:var(--paper-mut)}
-.nd-calls .cl-field .hint{display:inline;font-size:.74rem;font-weight:400;color:#6a6454}
+.nd-calls .cl-field .hint{display:inline;font-size:.74rem;font-weight:400;color:#565142}
 .nd-calls .cl-field input,.nd-calls .cl-field select,.nd-calls .cl-field textarea{display:block;width:100%;min-height:44px;margin:0;padding:8px 10px;border:0;border-bottom:1.5px solid #55524a;border-radius:3px 3px 0 0;
   background-color:rgba(255,255,255,.62);box-shadow:inset 0 2px 3px -1px rgba(60,40,0,.28);color:var(--navy);font:500 1rem/1.4 Heebo,Arial,sans-serif}
 .nd-calls .cl-field textarea{resize:vertical;min-height:84px}
