@@ -102,6 +102,25 @@ function lastCode() {
         await Promise.all([page.waitForURL(/\/debtors$/), page.keyboard.press("Enter")]);     // htmx-boosted navigation
         await page.waitForFunction(() => !document.documentElement.hasAttribute("data-nd-doors"));
         if (!(await page.textContent("h1")).includes("חייבים")) problems.push("[phone/menu] menu navigation failed");
+        // the swap must leave the keyboard at the top of the new content and name the page for screen readers
+        await page.waitForFunction(() => (document.querySelector("[data-nd-live]") || {}).textContent, null, { timeout: 2000 }).catch(() => {});
+        const landed = await page.evaluate(() => ({ focus: (document.activeElement || {}).id, said: (document.querySelector("[data-nd-live]") || {}).textContent || "" }));
+        if (landed.focus !== "main") problems.push(`[phone/menu] after the panel navigation the focus is on "${landed.focus}", not on the content`);
+        if (!landed.said.includes("חייבים")) problems.push(`[phone/menu] the new page was not announced ("${landed.said}")`);
+      }
+      if (spec.role === "committee" && sizeName === "desktop") {    // a panel button after the session has expired
+        where = "expired";
+        await page.goto(`${BASE}/dashboard/${building}`, { waitUntil: "networkidle" });
+        const cookies = await context.cookies();
+        await context.clearCookies();
+        await page.click("nav a[href$='/tickets']");
+        const signIn = await page.waitForSelector("#phone", { timeout: 5000 }).catch(() => null);  // the server's own sign-in page
+        if (!signIn) problems.push("[desktop/expired] a panel button did nothing after the session expired");
+        if (await page.evaluate(() => document.documentElement.hasAttribute("data-nd-doors"))) problems.push("[desktop/expired] the doors stayed shut");
+        const expired = (p) => p.includes("/expired]") && (p.includes("401") || p.includes("htmx:"));
+        problems.splice(0, problems.length, ...problems.filter((p) => !expired(p)));
+        await context.addCookies(cookies);
+        await page.goto(`${BASE}/dashboard/${building}`, { waitUntil: "networkidle" });
       }
       where = "logout";
       await Promise.all([page.waitForURL(/\/login/), page.click("form[action='/logout'] button")]);
