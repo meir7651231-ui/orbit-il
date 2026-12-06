@@ -806,3 +806,5 @@
   .nd-units .u-slips{margin-top:14pt;break-inside:avoid}
   .nd-units .u-slips li{border-bottom:.5pt solid #000}
 }
+/* the narrowest phones (320-380px): the ledger's figures stay inside their columns */
+@media (max-width:380px){.nd-units .u-stt{table-layout:auto}.nd-units .u-stt th,.nd-units .u-stt td{padding-inline:2px}.nd-units .u-stt td.num,.nd-units .u-stt .u-n,.nd-units .u-stt td:first-child{font-size:12px;letter-spacing:-.05em}.nd-units .u-stt th:first-child{width:auto}}

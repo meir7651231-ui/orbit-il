@@ -375,7 +375,8 @@
 
 /* on paper: the movements and the reconciliation, black on white. No sky, no cards, no glass. */
 @media print{
-  .nd-bank{--bg:#fff;--ink:#000;--mut:#333;--hair:#999;--hair2:#ccc;--up:#000;--down:#000;--warn:#000;--num:#000;--acc:#000;--field:transparent;--well:transparent;--up-t:transparent;--down-t:transparent;--warn-t:transparent;
+  /* the night theme's own rule is more specific than .nd-bank alone: name the root so paper is always black on white */
+  .nd-bank,:root .nd-bank,:root[data-theme] .nd-bank,:root:not([data-theme="light"]) .nd-bank{--bg:#fff;--ink:#000;--mut:#333;--hair:#999;--hair2:#ccc;--up:#000;--down:#000;--warn:#000;--num:#000;--acc:#000;--field:transparent;--well:transparent;--up-t:transparent;--down-t:transparent;--warn-t:transparent;
     color-scheme:light;padding:0;background:#fff;color:#000;font-size:11pt}
   .nd-bank .bk-sky,.nd-bank .bk-stack,.nd-bank .bk-chart,.nd-bank .bk-tiles,.nd-bank .bk-drop,.nd-bank .bk-seg,.nd-bank .bk-sbox,.nd-bank .bk-more,.nd-bank .bk-ic,.nd-bank .bk-seal,.nd-bank .bk-hole,.nd-bank .bk-key em,
   .nd-bank .bk-queue details,.nd-bank .bk-say,.nd-bank .bk-pill.up,.nd-bank .bk-pill.down{display:none!important}
