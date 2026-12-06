@@ -5,13 +5,14 @@ from __future__ import annotations
 import base64
 import json
 from datetime import date, datetime
+from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -220,6 +221,40 @@ def bytes_response(data: bytes, filename: str, media_type: str | None = None, *,
 HTML_PREFIXES = ("/dashboard", "/admin", "/owner", "/login", "/logout")
 ERROR_TITLES = {403: "אין הרשאה", 404: "הדף לא נמצא", 429: "יותר מדי ניסיונות", 400: "הבקשה לא התקבלה",
                 413: "הקובץ גדול מדי", 415: "סוג הקובץ אינו נתמך", 422: "הבקשה לא התקבלה"}
+# What the error page says when the error brings no explanation of its own: only the framework's
+# English phrase ("Not Found"), or the title once more.
+ERROR_HELP = {403: "לחשבון שלך אין גישה לדף הזה. אם זו טעות, אפשר לפנות למנהל החברה.",
+              404: "הכתובת שגויה, או שהדף הוסר. אפשר לחזור לדף הראשי ולהמשיך משם.",
+              429: "נשלחו יותר מדי בקשות בזמן קצר. אפשר לנסות שוב בעוד כמה דקות.",
+              500: "משהו השתבש אצלנו והפעולה לא הושלמה. אפשר לנסות שוב בעוד רגע. אם התקלה חוזרת, נא לפנות למנהל החברה."}
+ERROR_HELP_DEFAULT = "הפעולה לא הושלמה. אפשר לחזור לדף הראשי ולנסות שוב."
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' data:; script-src 'self'; "
+    # htmx sets an EMPTY style attribute while it swaps a boosted page; the hash below is the
+    # hash of the empty string, so only an empty inline style is allowed, nothing else
+    "style-src 'self' 'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; "
+    "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
+
+
+def error_detail(status: int, title: str, detail: object) -> str:
+    """The sentence under the title of the error page: the handler's own Hebrew explanation when it
+    gave one, otherwise a helpful default (never the framework's English phrase)."""
+    try:
+        stock = HTTPStatus(status).phrase
+    except ValueError:
+        stock = ""
+    if isinstance(detail, str) and detail.strip() and detail not in (title, stock):
+        return detail
+    return ERROR_HELP.get(status, ERROR_HELP_DEFAULT)
+
+
+def secure_headers(response: Response) -> Response:
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Cache-Control", "private, no-store")
+    response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    return response
 
 
 def wants_html(request: Request) -> bool:
@@ -247,8 +282,20 @@ def setup(app: FastAPI) -> None:
             return auth_otp.login_page(request, status=401, next_url=request.url.path,
                                        note="כדי להמשיך יש להיכנס למערכת.")
         title = ERROR_TITLES.get(exc.status_code, "אירעה תקלה")
-        detail = exc.detail if isinstance(exc.detail, str) else title
-        return render(request, "error.html", status=exc.status_code, title=title, detail=detail, code=exc.status_code)
+        response = render(request, "error.html", status=exc.status_code, title=title, code=exc.status_code,
+                          detail=error_detail(exc.status_code, title, exc.detail))
+        response.headers.update(getattr(exc, "headers", None) or {})          # Retry-After of a 429
+        return response
+
+    @app.exception_handler(Exception)
+    async def html_server_error(request: Request, exc: Exception):
+        """An unexpected failure: the error page instead of a bare line of text, with nothing about the
+        failure itself on it. Starlette still raises the exception afterwards, so it reaches the log."""
+        if not wants_html(request):
+            return PlainTextResponse("Internal Server Error", status_code=500)
+        # this answer does not pass through the middleware below, so it sets the headers itself
+        return secure_headers(render(request, "error.html", status=500, title="אירעה תקלה", code=500,
+                                     detail=ERROR_HELP[500]))
 
     @app.exception_handler(RequestValidationError)
     async def html_validation_errors(request: Request, exc: RequestValidationError):
@@ -265,15 +312,5 @@ def setup(app: FastAPI) -> None:
         response = await call_next(request)
         path = request.url.path
         if path == "/" or path.startswith(HTML_PREFIXES):
-            response.headers.setdefault("X-Frame-Options", "DENY")
-            response.headers.setdefault("X-Content-Type-Options", "nosniff")
-            response.headers.setdefault("Referrer-Policy", "same-origin")
-            response.headers.setdefault("Cache-Control", "private, no-store")
-            response.headers.setdefault(
-                "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; script-src 'self'; "
-                # htmx sets an EMPTY style attribute while it swaps a boosted page; the hash below is the
-                # hash of the empty string, so only an empty inline style is allowed, nothing else
-                "style-src 'self' 'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; "
-                "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
+            secure_headers(response)
         return response

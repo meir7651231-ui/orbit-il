@@ -1,0 +1,150 @@
+"""The "other" area of the new design: sign-in, the error page, and its stylesheets.
+What the independent review fixed, kept fixed: the two standalone pages load one small sheet, the error
+page always explains itself in Hebrew (also on an unexpected failure), and no rule leaves the area."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from tests.dashboard.conftest import HTML, hidden
+
+ROOT = Path(__file__).resolve().parents[2]
+ND = ROOT / "app" / "static" / "nd"
+TEMPLATES = ROOT / "app" / "templates"
+AREA_TEMPLATES = (["login.html", "error.html", "choose_building.html"]
+                  + [f"owner/{p.name}" for p in sorted((TEMPLATES / "owner").glob("*.html"))]
+                  + [f"setup/{p.name}" for p in sorted((TEMPLATES / "setup").glob("*.html"))]
+                  + [f"admin/{p.name}" for p in sorted((TEMPLATES / "admin").glob("*.html"))
+                     if p.name not in ("handoff.html", "conversation.html")])
+
+
+def stylesheets(html: str) -> list[str]:
+    return re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
+
+
+# ---- sign-in is the gate: it must stay light and complete ---------------------------------------
+def test_sign_in_loads_only_the_small_sheet_and_keeps_every_field(client):
+    page = client.get("/login?next=/dashboard/7/setup", headers=HTML)
+    assert page.status_code == 200
+    assert stylesheets(page.text) == ["/static/app.css", "/static/nd/other-gate.css"], "no full other.css, no fonts.css"
+    assert "<script" not in page.text and "style=" not in page.text
+    assert (ND / "other-gate.css").stat().st_size < 30_000, "the sign-in sheet is render-blocking: keep it small"
+    assert re.search(r'<input class="ltr" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"[^>]* required autofocus>', page.text)
+    assert hidden(page.text, "next") == "/dashboard/7/setup" and hidden(page.text, "login_token")
+    assert '<h1 id="lg-h">' in page.text and '<label for="phone">' in page.text and 'action="/login"' in page.text
+
+    token = hidden(page.text, "login_token")
+    code = client.post("/login", data={"phone": "050-9999999", "login_token": token, "next": "/dashboard/7/setup"}, headers=HTML)
+    assert re.search(r'<input class="code-input" id="code" name="code" type="text" inputmode="numeric" pattern="\[0-9 \]\*" '
+                     r'maxlength="8" autocomplete="one-time-code" required autofocus>', code.text)
+    assert 'action="/login/verify"' in code.text and hidden(code.text, "phone") == "050-9999999"
+    assert hidden(code.text, "next") == "/dashboard/7/setup" and 'href="/login?next=/dashboard/7/setup"' in code.text
+    assert 'role="status"' in code.text and '<label for="code">' in code.text
+
+    wrong = client.post("/login", data={"phone": "abc", "login_token": token}, headers=HTML)
+    assert wrong.status_code == 422 and 'class="notice bad" role="alert"' in wrong.text and 'value="abc"' in wrong.text
+
+
+def test_the_sign_in_sheet_carries_everything_the_two_pages_use():
+    gate = (ND / "other-gate.css").read_text(encoding="utf-8")
+    for needed in ("--o-amber", ".nd-other--login .lg-ic", ".nd-other--error .er-sign", ".nd-other .btn{", ".nd-other .o-floor",
+                   "prefers-reduced-motion", ':root[data-theme="dark"] .nd-other{', "prefers-color-scheme:dark", ":focus-visible"):
+        assert needed in gate, needed
+    full = (ND / "other.css").read_text(encoding="utf-8")
+    assert ".nd-other--login" not in full and ".nd-other--error" not in full, "sign-in and error rules live in other-gate.css only"
+    for url in re.findall(r'url\("(fonts/[^"]+)"\)', gate):
+        assert (ND / url).is_file(), url
+
+
+# ---- nothing leaves the area ---------------------------------------------------------------------
+def selectors(css: str) -> list[str]:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
+    css = re.sub(r"@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^}]*\})*[^}]*\}", "", css)
+    found = []
+    for prelude in re.findall(r"([^{}]+)\{", css):
+        prelude = prelude.strip()
+        if not prelude or prelude.startswith("@"):
+            continue
+        found.extend(part.strip() for part in re.split(r",(?![^()]*\))", prelude))
+    return found
+
+
+def test_every_rule_of_the_area_is_scoped_under_nd_other():
+    for name in ("other.css", "other-gate.css"):
+        css = (ND / name).read_text(encoding="utf-8")
+        assert "@import" not in css
+        outside = [u for u in re.findall(r"url\(\s*[\"']?([^\"')]{0,24})", css) if not u.startswith(("data:image/svg+xml,", "fonts/", "%23"))]
+        assert not outside, f"{name}: only data: images and the bundled fonts, got {outside[:3]}"
+        rules = selectors(css)
+        assert len(rules) > 50
+        loose = [s for s in rules if not re.match(r'^(:root(:not\(\[data-theme="light"\]\)|\[data-theme="dark"\]) |body)?\.nd-other', s)]
+        assert not loose, f"{name}: {loose[:5]}"
+
+
+def test_the_templates_of_the_area_have_no_inline_style_script_or_handler():
+    for name in AREA_TEMPLATES:
+        text = (TEMPLATES / name).read_text(encoding="utf-8")
+        assert not re.search(r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|https?://", text), name
+        assert "nd-other" in text, name
+
+
+# ---- the error page ------------------------------------------------------------------------------
+def test_error_page_explains_in_hebrew_and_never_shows_the_framework_phrase(client):
+    missing = client.get("/login/no-such-page", headers=HTML)
+    assert missing.status_code == 404 and "הדף לא נמצא" in missing.text and "הכתובת שגויה" in missing.text
+    assert "Not Found" not in missing.text and stylesheets(missing.text) == ["/static/app.css", "/static/nd/other-gate.css"]
+    assert 'href="/"' in missing.text and '<b class="num">404</b>' in missing.text
+    assert "default-src 'self'" in missing.headers["content-security-policy"]
+    assert client.get("/login/no-such-page").json() == {"detail": "Not Found"}, "the API answer is unchanged"
+
+
+def test_error_detail_keeps_a_real_explanation_and_replaces_an_empty_one():
+    from app.dashboard.web import ERROR_HELP, ERROR_HELP_DEFAULT, error_detail
+
+    assert error_detail(404, "הדף לא נמצא", "הדירה לא נמצאה") == "הדירה לא נמצאה"
+    assert error_detail(404, "הדף לא נמצא", "Not Found") == ERROR_HELP[404]
+    assert error_detail(403, "אין הרשאה", "אין הרשאה") == ERROR_HELP[403], "the title is not said twice"
+    assert error_detail(403, "אין הרשאה", "Forbidden") == ERROR_HELP[403]
+    assert error_detail(405, "אירעה תקלה", "Method Not Allowed") == ERROR_HELP_DEFAULT
+    assert error_detail(418, "אירעה תקלה", None) == ERROR_HELP_DEFAULT
+    assert error_detail(599, "אירעה תקלה", {"a": 1}) == ERROR_HELP_DEFAULT
+
+
+def test_too_many_attempts_page_keeps_retry_after(client, monkeypatch):
+    from app.core import auth
+
+    monkeypatch.setattr(auth.auth_limiter, "allow", lambda *args, **kwargs: False)
+    token = hidden(client.get("/login", headers=HTML).text, "login_token")
+    blocked = client.post("/login", data={"phone": "050-1234567", "login_token": token}, headers=HTML)
+    assert blocked.status_code == 429 and "יותר מדי ניסיונות" in blocked.text and 'href="/"' in blocked.text
+    assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_unexpected_failure_shows_the_error_page_and_nothing_about_the_failure():
+    from app.main import app
+
+    def boom():
+        raise RuntimeError("secret-internal-detail")
+
+    def too_large():
+        raise HTTPException(status_code=413)
+
+    app.add_api_route("/login/__boom", boom, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/login/__large", too_large, methods=["GET"], include_in_schema=False)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as quiet:
+            page = quiet.get("/login/__boom", headers=HTML)
+            assert page.status_code == 500 and "אירעה תקלה" in page.text and "משהו השתבש" in page.text
+            assert "secret-internal-detail" not in page.text and "RuntimeError" not in page.text and "Traceback" not in page.text
+            assert 'href="/"' in page.text and '<b class="num">500</b>' in page.text
+            assert "default-src 'self'" in page.headers["content-security-policy"] and page.headers["x-frame-options"] == "DENY"
+            plain = quiet.get("/login/__boom")
+            assert plain.status_code == 500 and plain.text == "Internal Server Error", "the API answer is unchanged"
+            large = quiet.get("/login/__large", headers=HTML)
+            assert large.status_code == 413 and "הקובץ גדול מדי" in large.text and "Request Entity Too Large" not in large.text
+    finally:
+        app.router.routes[:] = [r for r in app.router.routes if getattr(r, "path", "") not in ("/login/__boom", "/login/__large")]
