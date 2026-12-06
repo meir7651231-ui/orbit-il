@@ -448,3 +448,19 @@ def test_upload_with_a_future_line_then_identify_by_hand(client, db, house):
     assert "אפשר להעלות קובץ CSV או Excel שהורד מאתר הבנק." in wrong
     fresh(db)
     assert len(list(db.scalars(select(m.BankTransaction).where(m.BankTransaction.building_id == building.id)))) == 4
+
+
+def test_the_home_page_and_the_reminder_do_not_count_lines_that_are_dated_ahead(db, house):
+    """The bank page leaves future-dated lines out; the count of lines that wait for a person on the
+    home page and on the company's list, and the date the statement is said to cover, must agree with it."""
+    from app.billing import bank_import
+    from app.dashboard import alerts
+
+    building = house["building"]                 # the clock of the fixture: 20 December 2026
+    add_line(db, building, date(2026, 12, 18), 35_000, "העברה לא מזוהה", status="unmatched")
+    add_line(db, building, date(2027, 1, 3), -77_000, "שיק דחוי", status="unmatched")
+    db.commit()
+    assert len(bank_import.unmatched_queue(db, building.id)) == 2
+    assert [tx.description for tx in bank_import.waiting_queue(db, building.id)] == ["העברה לא מזוהה"]
+    assert routes_committee.bank_view(db, building.id)["waiting"] == len(bank_import.waiting_queue(db, building.id))
+    assert alerts.statement_status(db, building.id)["covered_through"] == date(2026, 12, 20)

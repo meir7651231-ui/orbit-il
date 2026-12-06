@@ -75,7 +75,7 @@ def buildings(request: Request, user: CurrentUser = Depends(require_admin), db: 
                 "tickets_open": tickets["open"], "tickets_overdue": tickets["overdue"],
                 "escalated": tickets["by_status"].get("escalated", 0),
                 "statement": alerts.statement_status(db, building.id),
-                "unmatched": len(bank_import.unmatched_queue(db, building.id)),
+                "unmatched": len(bank_import.waiting_queue(db, building.id)),
                 "blocked": len(alerts.blocked_reports(db, building.id)),
             })
         rows.append(row)

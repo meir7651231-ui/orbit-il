@@ -217,7 +217,7 @@ def home_context(db: Session, user: CurrentUser, building: Building) -> dict:
     waiting = waiting_for_committee(db, user, building.id)
     blocked = alerts.blocked_reports(db, building.id)
     ladder = alerts.ladder_errors(db, building_id=building.id)
-    unmatched = len(bank_import.unmatched_queue(db, building.id))
+    unmatched = len(bank_import.waiting_queue(db, building.id))
     committee = list(db.scalars(select(CommitteeMember).where(CommitteeMember.building_id == building.id)
                                 .order_by(CommitteeMember.id)))
     statement = alerts.statement_status(db, building.id)

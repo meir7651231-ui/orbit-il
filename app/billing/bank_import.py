@@ -604,6 +604,13 @@ def unmatched_queue(db: Session, building_id: int) -> list[BankTransaction]:
         .order_by(BankTransaction.value_date, BankTransaction.id)))
 
 
+def waiting_queue(db: Session, building_id: int) -> list[BankTransaction]:
+    """The unmatched lines that wait for a person today. A line dated in the future is not in the
+    books yet (the reconciliation leaves it out as well), so nobody is asked about it before its day."""
+    today = local_today()
+    return [tx for tx in unmatched_queue(db, building_id) if tx.value_date <= today]
+
+
 def _get_unmatched(db: Session, building_id: int, transaction_id: int) -> BankTransaction:
     tx = db.get(BankTransaction, transaction_id)
     if tx is None or tx.building_id != building_id:

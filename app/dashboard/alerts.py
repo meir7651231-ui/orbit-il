@@ -48,8 +48,11 @@ def statement_status(db: Session, building_id: int) -> dict:
                                                          AuditLog.action == "bank_statement_imported"))
     days = (local_today() - to_local(last).date()).days if last else None
     limit = get_settings().BANK_STATEMENT_REMINDER_DAYS
+    covered = ledger.statement_covered_through(db, building_id)
+    if covered is not None and covered > local_today():     # a line dated ahead does not cover days that have not come
+        covered = local_today()
     return {"last_upload_at": last, "days_since": days, "reminder": last is None or days >= limit,
-            "covered_through": ledger.statement_covered_through(db, building_id), "limit_days": limit}
+            "covered_through": covered, "limit_days": limit}
 
 
 # ---- approvals: who may, and why not ----------------------------------------------------------
