@@ -27,17 +27,18 @@
   --nr-e:cubic-bezier(.2,.9,.25,1);
   /* fixed colours of the materials themselves */
   --p-ink:#26221a;--p-mut:#6a6048;--p-paper:#fbf8ec;--p-rule:rgba(70,50,20,.22);--p-link:#1d3f9c;--p-red:#b5202a;
-  container-type:inline-size;container-name:nr;
+  --nr-docicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 16'%3E%3Cpath d='M1 .6h6.9l4.1 4.1v10.7H1z' fill='%23fff' stroke='%232a3560'/%3E%3Cpath d='M7.9 .6v4.1H12' fill='%23dfe4f2' stroke='%232a3560' stroke-linejoin='round'/%3E%3Cpath d='M3.2 8h6.6M3.2 10.4h6.6M3.2 12.8h4.2' stroke='%232a3560' stroke-opacity='.6'/%3E%3C/svg%3E");
+  container-type:inline-size;container-name:nr;color-scheme:light;
   color:var(--nr-ink);font-family:Heebo,Arial,sans-serif;font-size:16px;line-height:1.5;margin-top:6px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-rest{
   --nr-ink:#f3e9d8;--nr-mut:#b3a593;--nr-line:rgba(243,233,216,.2);--nr-red:#ff7468;--nr-green:#5fd08b;--nr-amber:#f0b24a;--nr-hole:#3b3229;--nr-pg1:#b99d74;--nr-pg2:#8a7350;
   --nr-shade:radial-gradient(ellipse 95% 110% at 62% 0,#fff3d6 0,#f6dcae 30%,#c9a172 68%,#a37f58 100%);
-  --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6)}}
+  --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6);color-scheme:dark}}
 :root[data-theme="dark"] .nd-rest{
   --nr-ink:#f3e9d8;--nr-mut:#b3a593;--nr-line:rgba(243,233,216,.2);--nr-red:#ff7468;--nr-green:#5fd08b;--nr-amber:#f0b24a;--nr-hole:#3b3229;--nr-pg1:#b99d74;--nr-pg2:#8a7350;
   --nr-shade:radial-gradient(ellipse 95% 110% at 62% 0,#fff3d6 0,#f6dcae 30%,#c9a172 68%,#a37f58 100%);
-  --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6)}
+  --nr-drop:0 34px 50px -26px #000,0 0 0 1px rgba(0,0,0,.6);color-scheme:dark}
 .nd-rest *,.nd-rest *::before,.nd-rest *::after{box-sizing:border-box}
 .nd-rest .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
 .nd-rest :focus-visible{outline:3px solid #6d5cff;outline-offset:3px;box-shadow:none;border-radius:4px}
@@ -76,7 +77,7 @@
   font:700 .76rem/1.5 Heebo,sans-serif;letter-spacing:.05em;white-space:nowrap;transform:rotate(-2deg);
   -webkit-mask-image:var(--nr-inkmask);mask-image:var(--nr-inkmask);color:#5b5548}
 .nd-rest .chip::before{content:none}
-.nd-rest .chip.good{color:#1b7340}.nd-rest .chip.warn{color:#a05a00}.nd-rest .chip.bad{color:#b5202a}.nd-rest .chip.info{color:#2a52b8}.nd-rest .chip.plain{color:#5b5548}
+.nd-rest .chip.good{color:#1b7340}.nd-rest .chip.warn{color:#8a4a00}.nd-rest .chip.bad{color:#b5202a}.nd-rest .chip.info{color:#2a52b8}.nd-rest .chip.plain{color:#5b5548}
 
 /* ---------- keys: every button is a moulded key with travel ---------- */
 .nd-rest .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 22px 11px;border:0;border-radius:7px;cursor:pointer;
@@ -131,7 +132,9 @@
 .nd-rest .nr-table td.lead{font-weight:700}
 .nd-rest .nr-table td.nr-empty{padding:26px 12px;text-align:center;font-size:1rem}
 .nd-rest .nr-table form{display:inline-block}
+@container nr (min-width:720px){.nd-rest .nr-table .unavailable{min-width:17rem}}
 @container nr (max-width:719px){
+  .nd-rest .nr-table a.nr-doc{overflow-wrap:anywhere}
   .nd-rest .nr-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .nd-rest .nr-table,.nd-rest .nr-table tbody,.nd-rest .nr-table tr,.nd-rest .nr-table td{display:block;width:100%}
   .nd-rest .nr-table tr{padding:10px 0;border-bottom:1px solid var(--p-rule)}
@@ -165,12 +168,15 @@
 .nd-rest .nr-lines{list-style:none;margin:0;padding:0}
 .nd-rest .nr-lines>li{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--p-rule)}
 .nd-rest .nr-lines>li:last-child{border-bottom:0}
-.nd-rest .nr-lines .grow{flex:1 1 220px;min-width:0}
+.nd-rest .nr-lines .grow{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .nd-rest .nr-lines>li.nr-empty{display:block}
 /* a link that opens a file: a small sheet with a folded corner before the words */
 .nd-rest .nr-scene a.nr-doc{display:inline-flex;align-items:baseline;gap:7px;font-weight:500;white-space:nowrap}
-.nd-rest a.nr-doc::before{content:"";flex:none;align-self:center;width:12px;height:15px;background:linear-gradient(225deg,transparent 4px,#fff 4px);border-radius:1px;
-  box-shadow:0 0 0 1px rgba(40,50,90,.55),1px 2px 2px rgba(0,0,0,.25);transition:transform .2s var(--nr-e)}
+.nd-rest a.nr-doc::before{content:"";flex:none;align-self:center;width:13px;height:16px;background:var(--nr-docicon) center/contain no-repeat;
+  filter:drop-shadow(1px 1px 1px rgba(0,0,0,.25));transition:transform .2s var(--nr-e)}
+/* in a table the name of the file may be long (an invoice number has up to 60 characters): it wraps, it never widens the row */
+.nd-rest .nr-table a.nr-doc{display:inline;white-space:normal;overflow-wrap:break-word}
+.nd-rest .nr-table a.nr-doc::before{display:inline-block;vertical-align:-3px;margin-inline-end:7px}
 .nd-rest a.nr-doc:hover::before{transform:translateY(-2px) rotate(-4deg)}
 
 /* ---------- a form you pull out: the tab is the summary ---------- */
@@ -245,9 +251,10 @@
 .nd-rest .nr-slip>div{display:flex;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;padding:3.5px 0}
 .nd-rest .nr-slip dt{flex:none;font:500 .74rem/1.9 Heebo,sans-serif;letter-spacing:.06em;color:var(--p-mut)}
 .nd-rest .nr-slip dd{margin:0;margin-inline-start:auto;text-align:end;font-family:Cousine,"IBM Plex Mono",monospace;font-size:.84rem;color:var(--p-ink)}
-.nd-rest .nr-slip .chip{font-size:.7rem}
+.nd-rest .nr-slip .chip{font-size:.74rem;-webkit-mask-image:none;mask-image:none}
 .nd-rest .nr-stars{position:relative;display:inline-block;vertical-align:-2px;width:80px;height:16px;background:#c9bf9f;-webkit-mask:var(--nr-star) 0 0/16px 16px repeat-x;mask:var(--nr-star) 0 0/16px 16px repeat-x}
 .nd-rest .nr-stars i{position:absolute;inset-block:0;inset-inline-start:0;width:0;background:#d99a12}
+.nd-rest .nr-stars:not(.on){display:none}
 @container nr (max-width:560px){.nd-rest .nr-album{padding:50px 13px 16px}.nd-rest .nr-album .nr-foil{inset-inline:22px;font-size:.7rem;letter-spacing:.2em}}
 
 /* =====================================================================================
@@ -560,3 +567,7 @@
 .nd-rest .nr-generated{border-top-color:#5b5548}
 @container nr (max-width:560px){.nd-rest .nr-rack{padding:16px 14px 22px}.nd-rest .nr-close{flex-direction:column;align-items:stretch;padding:18px 16px}.nd-rest .nr-dater{display:none}
   .nd-rest .nr-volume{padding:26px 22px 22px;padding-inline-start:38px}.nd-rest .nr-pinkas{padding:30px 22px}.nd-rest .nr-cover{min-height:0}}
+
+/* under the lamp the paper is darker, so the stamps are inked darker to stay readable */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nd-rest .chip.good{color:#0e5a2e}:root:not([data-theme="light"]) .nd-rest .chip.warn{color:#6b3900}:root:not([data-theme="light"]) .nd-rest .chip.bad{color:#94101b}:root:not([data-theme="light"]) .nd-rest :not(.nr-marks)>.chip.info{color:#1c3f9e}:root:not([data-theme="light"]) .nd-rest .chip.plain{color:#403a2f}}
+:root[data-theme="dark"] .nd-rest .chip.good{color:#0e5a2e}:root[data-theme="dark"] .nd-rest .chip.warn{color:#6b3900}:root[data-theme="dark"] .nd-rest .chip.bad{color:#94101b}:root[data-theme="dark"] .nd-rest :not(.nr-marks)>.chip.info{color:#1c3f9e}:root[data-theme="dark"] .nd-rest .chip.plain{color:#403a2f}
