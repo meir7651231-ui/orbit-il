@@ -98,7 +98,7 @@ function facts() {
       const context = await browser.newContext({ viewport: run.viewport, locale: "he-IL", colorScheme: run.scheme });
       const page = await context.newPage();
       let where = "login";
-      page.on("console", (msg) => { if (msg.type() === "error") problems.push(`[${sizeName}/${where}] console: ${msg.text()}`); });
+      page.on("console", (msg) => { if (msg.type() === "error" && !(where === "error-404" && /status of 404/.test(msg.text()))) problems.push(`[${sizeName}/${where}] console: ${msg.text()}`); });
       page.on("pageerror", (err) => problems.push(`[${sizeName}/${where}] page error: ${err.message}`));
       page.on("requestfailed", (req) => problems.push(`[${sizeName}/${where}] request failed: ${req.url()}`));
       page.on("request", (req) => { if (!req.url().startsWith(BASE) && !req.url().startsWith("data:")) problems.push(`[${sizeName}/${where}] external request: ${req.url()}`); });
@@ -166,6 +166,34 @@ function facts() {
         if (!(await settled("/dashboard/\\d+$", ""))) problems.push(`[phone/menu] Back did not show the home page (${page.url()})`);
         await page.goForward().catch(() => {});
         if (!(await settled("/debtors$", "חייבים"))) problems.push(`[phone/menu] Forward did not return to the page (${page.url()})`);
+      }
+      if (spec.role !== "owner" && (sizeName === "wide-night" || sizeName === "phone") && !pagesOnly.length) {
+        // History: ride the panel through every floor, then Back through all of them and Forward again.
+        // Every stop must be the right page, with no console error (a CSP violation is one), and the
+        // browser must hold nothing of the pages (HTMX keeps no history cache; only where the page was scrolled to).
+        where = "history";
+        await page.goto(BASE + home, { waitUntil: "networkidle" });
+        const wide = run.viewport.width > 760;
+        const floors = await page.$$eval(".nd-all a.nd-fb", (els) => els.map((a) => a.getAttribute("href")));
+        const visited = [home];
+        const at = (target) => page.waitForFunction((t) => location.pathname === t && document.readyState === "complete" && !!document.querySelector("h1")
+          && !document.documentElement.hasAttribute("data-nd-doors"), target, { timeout: 8000 }).then(() => true, () => false);
+        for (const href of floors.slice(1)) {
+          if (href === "/admin" || href === "/owner" || href === "/dashboard") continue;      // these leave the section
+          if (!wide && !(await page.isVisible(`.nd-quick a[href="${href}"]`))) await page.click("[data-nd-more]");
+          await page.click(wide ? `.nd-all a[href="${href}"]` : `.nd-quick a[href="${href}"]:visible, .nd-all a[href="${href}"]:visible`);
+          if (!(await at(href))) { problems.push(`[${sizeName}/history] the panel did not reach ${href} (at ${page.url()})`); break; }
+          visited.push(href);
+        }
+        for (let i = visited.length - 2; i >= 0; i--) {
+          await page.goBack().catch(() => {});
+          if (!(await at(visited[i]))) { problems.push(`[${sizeName}/history] Back did not show ${visited[i]} (at ${page.url()})`); break; }
+        }
+        await page.goForward().catch(() => {});
+        if (visited.length > 1 && !(await at(visited[1]))) problems.push(`[${sizeName}/history] Forward did not show ${visited[1]} (at ${page.url()})`);
+        const kept = await page.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage).map((k) => `${k}=${sessionStorage.getItem(k).length}`) }));
+        const stray = kept.local.filter((k) => k !== "nd-theme").concat(kept.session.filter((k) => /htmx/i.test(k) || +k.split("=").pop() > 2000));
+        if (stray.length) problems.push(`[${sizeName}/history] the browser was left holding: ${stray.join(", ")}`);
       }
       if (spec.role === "committee" && sizeName === "wide-day" && !pagesOnly.length) {    // a panel button after the session has expired
         where = "expired";

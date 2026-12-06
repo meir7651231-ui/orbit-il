@@ -71,3 +71,17 @@ building": screens are floors and an elevator panel moves between them.
 ## Report when done
 What you built, what you verified and how, what is not done or falls short, and anything the owner
 must decide. Be exact about the difference between "tests pass" and "I looked at it in a browser".
+
+## After integration: the frame rule (binding for every page)
+All nine areas are merged and live inside the shell. `shell.css` ("the frame") holds the one rule
+for how a page sits in it:
+- `<main class="nd-main">` has no width limit, no padding and no background. The scene root
+  (`.nd-<area>`, the last child of main) fills it edge to edge, paints its own wall, and centres
+  its content in a column of its own width. Nothing may look like a card inside a card.
+- The scene pads itself with `--nd-top`, `--nd-gutter`, `--nd-foot`; anything fixed or sticky
+  stays clear of `--nd-inset-start` (the side panel) and `--nd-inset-bottom` (the phone bar).
+- The frame's own notices (flash, bank-statement reminder) sit in `.nd-notes` above the scene.
+- `<html data-theme>` is always set by `theme.js` (the only blocking script; also on the sign-in
+  and error pages) and wins over the OS scheme in both directions.
+- Checks: `scripts/browser_check.cjs` (every page, every role, day/night, 1440 and 400) and
+  `scripts/e2e.sh` (the main journeys on a fresh mock database).
