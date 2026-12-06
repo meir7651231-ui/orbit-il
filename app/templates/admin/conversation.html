@@ -5,10 +5,10 @@
 {% set me = {'conversation_id': conversation.id, 'name': person.full_name if person else None, 'phone': conversation.phone_e164, 'unit': unit_label} %}
 {% block content %}
 <div class="nd-chat" data-nd-chat="chat" hx-history="false"><div class="wrap">
-  {% call desk_ui.head(desk) %}<h1>{{ person.full_name if person else 'מספר לא מוכר' }}</h1>
-    <p><a href="/admin/handoff">כל הפניות</a> · <span class="num">{{ conversation.phone_e164|phone }}</span>{% if building %} · <a href="/dashboard/{{ building.id }}">{{ building.name }}</a>{% endif %}{% if unit_label %} · דירה <span class="num">{{ unit_label }}</span>{% endif %}</p>{% endcall %}
-  <div class="desk"><div class="blot">
+  <div class="blot">
     {{ desk_ui.corners() }}
+    {% call desk_ui.head(desk) %}<h1>{{ person.full_name if person else 'מספר לא מוכר' }}</h1>
+    <p><a href="/admin/handoff">כל הפניות</a> · <span class="num">{{ conversation.phone_e164|phone }}</span>{% if building %} · <a href="/dashboard/{{ building.id }}">{{ building.name }}</a>{% endif %}{% if unit_label %} · דירה <span class="num">{{ unit_label }}</span>{% endif %}</p>{% endcall %}
     {{ desk_ui.teleprinter(desk, me if status == 'pending' else desk.next_waiting) }}
     {% call desk_ui.phone(desk, 'הטלפון: השיחה') %}
       <div class="top"><a class="bk" href="/admin/handoff" aria-label="חזרה לכל הפניות">›</a>
@@ -50,6 +50,6 @@
         {% endif %}
       </div>
     {% endcall %}
-  </div></div>
+  </div>
 </div></div>
 {% endblock %}

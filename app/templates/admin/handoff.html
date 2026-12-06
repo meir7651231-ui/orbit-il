@@ -15,10 +15,10 @@
 {% endmacro %}
 {% block content %}
 <div class="nd-chat" data-nd-chat="list" hx-history="false"><div class="wrap">
-  {% call desk_ui.head(desk) %}<h1>שיחות</h1>
-    <p>הסרט מדפיס את ההודעות האחרונות בכל השיחות. העוזר האוטומטי עונה לבד; שיחה שהוא העביר לאדם (מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן) מסומנת בצהוב, ואפשר לקחת אותה לטלפון.</p>{% endcall %}
-  <div class="desk"><div class="blot">
+  <div class="blot">
     {{ desk_ui.corners() }}
+    {% call desk_ui.head(desk) %}<h1>שיחות</h1>
+    <p>הסרט מדפיס את ההודעות האחרונות בכל השיחות. העוזר האוטומטי עונה לבד; שיחה שהוא העביר לאדם (מחלוקות, בקשות חריגות, שאלות שלא היה בטוח בהן) מסומנת בצהוב, ואפשר לקחת אותה לטלפון.</p>{% endcall %}
     {{ desk_ui.teleprinter(desk, desk.next_waiting) }}
     {% call desk_ui.phone(desk, 'הטלפון: רשימת השיחות') %}
       <div class="top"><span class="crest" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V5.5L14 3v18M14 9l5 1.5V21M3 21h18"/><path d="M8.2 8.2h2.6M8.2 11.8h2.6M8.2 15.4h2.6"/></svg></span>
@@ -32,6 +32,6 @@
         <p class="note"><b>✦ העוזר האוטומטי עונה בכל שאר השיחות.</b> כשלוקחים שיחה הוא שותק בה עד שהפנייה נסגרת.</p>
       </div>
     {% endcall %}
-  </div></div>
+  </div>
 </div></div>
 {% endblock %}
