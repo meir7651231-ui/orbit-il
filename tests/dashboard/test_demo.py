@@ -100,7 +100,8 @@ def test_criterion_1_admin_and_owner_screens_open(client, db, demo):
     for screen in ("/admin", "/admin/handoff", "/admin/leads", "/admin/vendors", "/admin/costs", "/admin/jobs",
                    "/admin/reports", "/admin/users"):
         assert seen.get(screen) == 200, screen
-    assert opened["/admin/handoff/{conversation_id}"] == 1
+    # the desk links to the waiting conversation and to the other recent one (tape lines and phone rows)
+    assert opened["/admin/handoff/{conversation_id}"] == 2
     jobs = client.get("/admin/jobs", headers=HTML).text
     assert "retry_failed_charges" in jobs and "דירה 20" in jobs and "חודשים שסגירתם חסומה" in jobs
     # the admin may open a building, but sees why approvals are not his
