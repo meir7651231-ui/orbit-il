@@ -92,8 +92,30 @@ def test_every_rule_of_the_area_is_scoped_under_nd_other():
         assert not outside, f"{name}: only data: images and the bundled fonts, got {outside[:3]}"
         rules = selectors(css)
         assert len(rules) > 50
-        loose = [s for s in rules if not re.match(r'^(:root(:not\(\[data-theme="light"\]\)|\[data-theme="dark"\]) |body)?\.nd-other', s)]
+        # a rule either starts at .nd-other (optionally under the day/night attribute of <html>), or it is the
+        # day/night colour scheme of a page whose <body> is the area (sign-in and error: they have no frame)
+        loose = [s for s in rules if not re.match(r'^(:root(:not\(\[data-theme="light"\]\)|\[data-theme="(dark|light)"\]) |body)?\.nd-other', s)
+                 and s not in (':root[data-theme="light"]:has(>body.nd-other)', ':root[data-theme="dark"]:has(>body.nd-other)')]
         assert not loose, f"{name}: {loose[:5]}"
+
+
+def test_the_day_night_choice_wins_over_the_os_scheme_in_both_directions():
+    """<html data-theme> is always set by theme.js. A dark rule may sit under the OS media query only when it
+    steps aside for data-theme="light", and every such rule has a twin for data-theme="dark"."""
+    for name in ("other.css", "other-gate.css"):
+        css = re.sub(r"/\*.*?\*/", "", (ND / name).read_text(encoding="utf-8"), flags=re.S)
+        blocks = re.findall(r"@media \(prefers-color-scheme:\s*dark\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}", css)
+        assert blocks and "prefers-color-scheme:light" not in css.replace(" ", "")
+        assert len(blocks) == len(re.findall(r"prefers-color-scheme", css)), "every scheme block was read"
+        for block in blocks:
+            for selector, body in re.findall(r"([^{}]+)\{([^}]*)\}", block):
+                selector = selector.strip()
+                assert selector.startswith(':root:not([data-theme="light"]) '), f"{name}: {selector[:60]}"
+                twin = selector.replace(':root:not([data-theme="light"])', ':root[data-theme="dark"]') + "{" + body + "}"
+                assert twin in css, f"{name}: no data-theme=dark twin for {selector[:60]}"
+    gate = (ND / "other-gate.css").read_text(encoding="utf-8")
+    for needed in (':root[data-theme="light"]:has(>body.nd-other){color-scheme:light}', ':root[data-theme="dark"]:has(>body.nd-other){color-scheme:dark}'):
+        assert needed in gate
 
 
 def test_the_templates_of_the_area_have_no_inline_style_script_or_handler():

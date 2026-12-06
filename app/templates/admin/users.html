@@ -18,7 +18,10 @@
       <td class="full">{% if u.id != user.user_id %}<div class="actions">
         {% if u.active %}
         <form method="post" action="/admin/users/{{ u.id }}/revoke">{{ ui.csrf() }}<button class="btn secondary small" type="submit">ניתוק הכניסות הפתוחות</button></form>
-        <form method="post" action="/admin/users/{{ u.id }}/deactivate">{{ ui.csrf() }}<button class="btn danger small" type="submit">השבתה</button></form>
+        <details class="o-confirm"><summary class="btn danger small">השבתה<span class="sr-only"> של {{ u.person.full_name }}</span></summary>
+          <form method="post" action="/admin/users/{{ u.id }}/deactivate">{{ ui.csrf() }}<input type="hidden" name="confirm" value="1">
+            <p>להשבית את {{ u.person.full_name }}? הכניסות הפתוחות ינותקו, ולא יישלח קוד כניסה עד הפעלה מחדש.</p>
+            <button class="btn danger small" type="submit">כן, להשבית</button></form></details>
         {% else %}
         <form method="post" action="/admin/users/{{ u.id }}/activate">{{ ui.csrf() }}<button class="btn secondary small" type="submit">הפעלה מחדש</button></form>
         {% endif %}</div>{% else %}<span class="muted">המשתמש שלך</span>{% endif %}</td>

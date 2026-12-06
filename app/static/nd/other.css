@@ -164,6 +164,15 @@
 .nd-other details.sub>form,.nd-other details.sub>p{margin-top:10px}
 .nd-other details.sub>form+form{margin-top:12px}
 .nd-other li details:not([class])>summary{color:var(--o-plink);font-size:.9rem;min-height:30px;padding:4px 0}
+/* a second step before an action that is hard to take back: the key opens a slip with the real button */
+.nd-other details.o-confirm>summary{list-style:none}
+.nd-other details.o-confirm>summary::-webkit-details-marker{display:none}
+.nd-other details.o-confirm[open]{flex:1 1 100%}
+.nd-other details.o-confirm[open]>summary{filter:grayscale(.6);opacity:.75}
+.nd-other details.o-confirm>form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;max-width:560px;margin-top:10px;padding:10px 14px;border-radius:2px;border-inline-start:6px solid #b01f2b;color:#1b1c20;
+  background:var(--o-grain),#fbdcdc;box-shadow:0 1px 1px rgba(0,0,0,.2),4px 8px 10px -7px var(--o-sh);white-space:normal}
+.nd-other details.o-confirm>form>p{flex:1 1 220px;margin:0;font-size:.93rem;font-weight:400}
+.nd-other .actions:has(details.o-confirm[open]){flex-wrap:wrap}
 /* a folded sheet that opens */
 .nd-other details.more{padding:0}
 .nd-other details.more>summary{display:flex;align-items:center;gap:12px;min-height:54px;padding:13px 22px;font:800 1.05rem Rubik,Heebo,sans-serif;list-style:none;border-radius:3px}
@@ -178,6 +187,7 @@
 .nd-other .notice{position:relative;margin:0 0 20px;padding:13px 18px;border-radius:2px;border:0;border-inline-start:6px solid #8f8c80;color:#1b1c20;background:var(--o-grain),#efece3;
   box-shadow:0 1px 1px rgba(0,0,0,.2),5px 10px 14px -8px var(--o-sh)}
 .nd-other .notice>:last-child{margin-bottom:0}
+.nd-other .notice::before{content:none}
 .nd-other .notice.info{border-color:#1a44a3;background:var(--o-grain),#e3ebfa}
 .nd-other .notice.warn{border-color:#c98a00;background:var(--o-grain),#fff1a6}
 .nd-other .notice.bad{border-color:#b01f2b;background:var(--o-grain),#fbdcdc}
@@ -397,14 +407,13 @@
 
 /* leads: index cards in a box */
 .nd-other--leads .al-box{padding:0;background:none;box-shadow:none}
-.nd-other--leads .al-box>.items>li{position:relative;margin:0 0 22px;padding:52px 22px 20px;border:0;border-radius:3px;color:var(--o-ink);
-  background:linear-gradient(#b01f2b,#b01f2b) 0 40px/100% 1.5px no-repeat,repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 29px,var(--o-rule) 29px 30px) 0 41px,var(--o-grain),linear-gradient(175deg,var(--o-paper1),var(--o-paper2));
+.nd-other--leads .al-box>.items>li{position:relative;margin:0 0 16px;padding:50px 22px 16px;border:0;border-radius:3px;color:var(--o-ink);
+  background:linear-gradient(rgba(176,31,43,.75),rgba(176,31,43,.75)) 0 40px/100% 1px no-repeat,var(--o-grain),linear-gradient(175deg,var(--o-paper1),var(--o-paper2));
   box-shadow:inset 0 0 0 1px rgba(60,50,20,.14),0 1px 1px rgba(0,0,0,.22),7px 15px 18px -9px var(--o-sh)}
-.nd-other--leads .al-box>.items>li:nth-child(odd){transform:rotate(-.25deg)}
-.nd-other--leads .al-box>.items>li:nth-child(even){transform:rotate(.2deg)}
 .nd-other--leads .al-box>.items>li>.row:first-child{position:absolute;top:8px;inset-inline:22px;align-items:center;flex-wrap:nowrap}
-.nd-other--leads .al-box>.items>li>.row:first-child strong{font:900 1.3rem/1.2 "Frank Ruhl Libre",serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nd-other--leads .al-box>.items>li>.muted{display:block;line-height:30px}
+.nd-other--leads .al-box>.items>li>.row:first-child strong{font:900 1.25rem/1.2 "Frank Ruhl Libre",serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nd-other--leads .al-box>.items>li>.muted{display:block;font-size:.95rem;line-height:1.55}
+.nd-other--leads .al-box details.o-confirm{margin-top:4px}
 .nd-other--leads .al-box .inline{margin:10px 0 12px}
 .nd-other--leads .al-box .empty{margin:0;padding:18px 22px;border-radius:3px;background:var(--o-grain),linear-gradient(175deg,var(--o-paper1),var(--o-paper2));box-shadow:7px 15px 18px -9px var(--o-sh)}
 .nd-other--leads .al-dnc{flex:0 0 auto}
@@ -437,7 +446,6 @@
   .nd-other--jobs .aj-body{padding:14px 12px}
 }
 @media (prefers-reduced-motion:reduce){.nd-other *,.nd-other *::before,.nd-other *::after{animation:none!important;transition:none!important}}
-@media print{.nd-other{background:none;box-shadow:none;padding:0;color:#000}.nd-other .card{box-shadow:none}}
 .nd-other--owner-unit .grid{display:block;margin:0}
 @media (min-width:900px){
   .nd-other--owner-home{display:grid;grid-template-columns:310px minmax(0,1fr);gap:0 34px;align-items:start}
@@ -445,4 +453,56 @@
   .nd-other--owner-home>.grid{grid-row:2/span 2;grid-template-columns:1fr;padding:10px}
   .nd-other--owner-home>section{grid-column:2}
 }
+/* the owner on a phone: the door is cut down to its number plate and the note, so the post (the reports)
+   starts on the first screen */
+@media (max-width:899px){
+  .nd-other--owner-home .grid{grid-template-columns:1fr;gap:20px;margin:0 0 18px;padding:10px}
+  .nd-other--owner-home .ow-door{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;gap:10px 14px;min-height:0;padding:14px 16px 16px;padding-inline-end:46px;border-radius:4px}
+  .nd-other--owner-home .ow-door::before{content:none}
+  .nd-other--owner-home .ow-door::after{top:22px;width:18px;height:18px}
+  .nd-other--owner-home .ow-peep{display:none}
+  .nd-other--owner-home .ow-num{min-width:60px;padding:5px 12px 3px;font-size:1.9rem}
+  .nd-other--owner-home .ow-door .label{text-align:start}
+  .nd-other--owner-home .ow-note{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px;margin:2px 0 0;padding:16px 14px 10px;text-align:start;transform:rotate(-.5deg)}
+  .nd-other--owner-home .ow-note .value{font-size:1.3rem}
+}
 
+/* ---------- print: the data, not the scenery. Black on white, no walls, boards, objects or keys. ---------- */
+@media print{
+  .nd-other,:root[data-theme="dark"] .nd-other{--o-fg:#000;--o-mut:#333;--o-link:#000;--o-ink:#000;--o-pmut:#333;--o-plink:#000;--o-rule:#999;--o-good:#000;--o-warn:#000;--o-bad:#000;--o-info:#000;--o-stink:#000;
+    display:block;padding:0;color:#000;background:none;box-shadow:none;font-size:11pt}
+  .nd-other *,.nd-other *::before,.nd-other *::after{box-shadow:none!important;text-shadow:none!important;transform:none!important;filter:none!important;animation:none!important}
+  .nd-other--setup{padding:0}
+  .nd-other--setup::before,.nd-other--setup::after,.nd-other .o-sc,.nd-other .o-folder::before,.nd-other--owner .ow-door::before,.nd-other--owner .ow-door::after,.nd-other--owner .ow-peep,.nd-other--owner .ow-note::before,
+  .nd-other--owner .ow-mail .items>li::after,.nd-other--reports .ar-wait .items>li::before,.nd-other--choose .kr-rail,.nd-other--choose .kr-svg,.nd-other--choose .kr-hooks>li::before,.nd-other--choose .kr-tag::before,
+  .nd-other--jobs .aj-lamp,.nd-other--setup .su-keys svg,.nd-other--import .ai-stamp{display:none!important}
+  /* what cannot be used on paper */
+  .nd-other .btn,.nd-other button,.nd-other details.o-confirm,.nd-other .pager,.nd-other form[role=search],.nd-other input[type=file],.nd-other details:not([open]){display:none!important}
+  .nd-other :is(.card,details.more,.notice,.o-folder,.unavailable,.confidential,.chip,.empty,.kr,.kr-tag,.kr-ins,.ow-door,.ow-note,.ow-num,.label,.aj-mod,.aj-body,.ac-print,.o-binder,.su-keys,.su-keytag,.o-tab,th,td,tr,li,dl,pre.tech,h1,h2,h3,p,span,strong,a,small,summary,label,legend,dt,dd){color:#000!important;background:none!important}
+  .nd-other :is(.card,details.more,.o-folder,.aj-mod,.kr){margin:0 0 12pt;padding:0;border:0;border-radius:0}
+  .nd-other .notice,.nd-other .unavailable{padding:6pt 8pt;border:1px solid #000;border-radius:0}
+  .nd-other h1{font-size:18pt}
+  .nd-other h2{break-after:avoid}
+  .nd-other .o-folder>.o-tab{position:static;display:block;max-width:none;padding:0 0 4pt;border-bottom:2px solid #000;border-radius:0;white-space:normal}
+  .nd-other .o-folder,.nd-other--setup a.o-folder{min-height:0;margin-top:0}
+  .nd-other :is(tr,li,.card-head,dl.facts>*){break-inside:avoid}
+  .nd-other .table-wrap{margin:0;padding:0;overflow:visible}
+  .nd-other table{font-size:10pt}
+  .nd-other thead{display:table-header-group}
+  .nd-other th{border-bottom:1.5px solid #000}
+  .nd-other td{border-bottom:1px solid #999}
+  .nd-other .chip{padding:0 3pt;border:1px solid #000}
+  .nd-other :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){min-height:0;padding:2pt 4pt;border:1px solid #666;background:none;color:#000}
+  .nd-other pre.tech{max-height:none;overflow:visible;border:1px solid #999}
+  .nd-other--owner .ow-door{display:block;min-height:0;padding:0;border-radius:0}
+  .nd-other--owner .ow-num,.nd-other--owner .ow-door .label{display:inline;padding:0;font:700 12pt Heebo,sans-serif}
+  .nd-other--owner .ow-note{display:block;padding:0;text-align:start}
+  .nd-other--owner-home,.nd-other--owner-home .grid{display:block;padding:0}
+  .nd-other--owner .ow-ledger,.nd-other .o-binder,.nd-other--costs .ac-print{padding:0}
+  .nd-other--owner .ow-mail .items>li{padding:4pt 0;margin:0}
+  .nd-other--choose .kr-hooks{display:block}
+  .nd-other--choose .kr-tag,.nd-other--choose .kr-ins{padding:0;text-align:start}
+  .nd-other a{text-decoration:none}
+}
+/* leads: the status box is as wide as a status, not as the card */
+.nd-other--leads .al-box form.inline>.field:not(.grow,.al-dnc){flex:0 1 260px}

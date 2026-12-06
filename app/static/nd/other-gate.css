@@ -94,7 +94,7 @@ body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radiu
 .nd-other--login .lg-street{max-width:100%;padding:9px 26px 8px;border-radius:9px;text-align:center;color:#fff;background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,0) 45%),#1d4fbf;
   box-shadow:0 0 0 3px #fff,0 0 0 4.5px #173c92,3px 7px 8px rgba(0,0,0,.4)}
 .nd-other--login .lg-street b{display:block;font:800 1.5rem/1.1 Rubik,sans-serif;overflow-wrap:anywhere}
-.nd-other--login .lg-street small{display:block;margin-top:2px;color:#fff;font-size:.74rem;font-weight:700;letter-spacing:.2em}
+.nd-other--login .lg-street small{display:block;margin-top:2px;color:#fff;font-size:.75rem;font-weight:700;letter-spacing:.2em}
 /* the intercom plate */
 .nd-other--login .lg-ic{position:relative;width:100%;padding:26px 24px 22px;border-radius:12px;color:var(--o-stink);
   background:var(--o-brush),linear-gradient(100deg,var(--o-st2),var(--o-st1) 22%,var(--o-st0) 40%,var(--o-st1) 60%,var(--o-st2));
@@ -188,3 +188,18 @@ body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radiu
 :root:not([data-theme="light"]) .nd-other .o-floor{filter:brightness(.55)}
 }
 :root[data-theme="dark"] .nd-other .o-floor{filter:brightness(.55)}
+/* These two pages carry no frame: theme.js sets <html data-theme> and the choice must win over the OS scheme in
+   both directions, also for what the browser draws itself (the window's scrollbar, autofill, the controls). */
+:root[data-theme="light"]:has(>body.nd-other){color-scheme:light}
+:root[data-theme="dark"]:has(>body.nd-other){color-scheme:dark}
+:root[data-theme="light"] .nd-other{color-scheme:light}
+:root[data-theme="dark"] .nd-other{color-scheme:dark}
+/* the intercom's steel and the notice stay light in both themes, so their controls are light controls */
+:root[data-theme="dark"] .nd-other :is(input,select,textarea,button){color-scheme:light}
+/* print: the words, not the scenery */
+@media print{
+  body.nd-other{display:block;min-height:0;color:#000;background:none}
+  .nd-other--login .lg-door,.nd-other--login .lg-street,.nd-other--login .lg-top,.nd-other .o-floor,.nd-other .o-sc,.nd-other--error .er-doors>i,.nd-other--error .er-stripes,.nd-other--error .er-sign::before,.nd-other--error .er-sign::after,.nd-other .btn{display:none}
+  .nd-other :is(.lg-ic,.lg-lcd,.er-lift,.er-doors,.er-sign,.er-disp,.notice){min-height:0;color:#000;background:none;box-shadow:none;transform:none;animation:none}
+  .nd-other :is(h1,p,b,label,.hint,.notice,a){color:#000!important;text-shadow:none!important}
+}

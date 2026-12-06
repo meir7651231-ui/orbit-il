@@ -180,8 +180,19 @@ def test_admin_deactivates_a_user_and_old_sessions_stay_dead_after_reactivation(
     old = {"Authorization": f"Bearer {auth.create_session_token(target.id)}"}
     assert client.get("/auth/me", headers=old).status_code == 200
     admin_headers = {**auth_headers(admin), **HTML}
-    assert "ועד א" in client.get("/admin/users", headers=admin_headers).text
-    assert client.post(f"/admin/users/{target.id}/deactivate", headers=admin_headers, follow_redirects=False).status_code == 303
+    users_page = client.get("/admin/users", headers=admin_headers).text
+    assert "ועד א" in users_page
+    # deactivating needs the second step of the form: without `confirm` nothing happens
+    assert f'action="/admin/users/{target.id}/deactivate"' in users_page and '<input type="hidden" name="confirm" value="1">' in users_page
+    for unconfirmed in ({}, {"confirm": ""}, {"confirm": "yes"}):
+        refused = client.post(f"/admin/users/{target.id}/deactivate", data=unconfirmed, headers=admin_headers, follow_redirects=False)
+        assert refused.status_code == 303 and refused.headers["location"] == "/admin/users"
+        assert client.get("/auth/me", headers=old).status_code == 200, "still active, still signed in"
+    fresh(db)
+    assert db.get(m.User, target.id).active is True
+    assert not list(db.scalars(select(m.AuditLog.action).where(m.AuditLog.entity == "users", m.AuditLog.entity_id == target.id)))
+    assert "צריך לאשר את ההשבתה" in client.post(f"/admin/users/{target.id}/deactivate", headers=admin_headers).text
+    assert client.post(f"/admin/users/{target.id}/deactivate", data={"confirm": "1"}, headers=admin_headers, follow_redirects=False).status_code == 303
     assert client.get("/auth/me", headers=old).status_code == 401
     client.post("/auth/request-code", json={"phone": local_phone(target)})
     assert factory.get_messaging().sent == [], "a deactivated user gets no login code"
