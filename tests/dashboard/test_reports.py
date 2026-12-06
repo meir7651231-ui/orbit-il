@@ -246,3 +246,53 @@ def test_criterion_9_full_export_has_every_item_of_plan_4_8_step_4(client, db, f
     assert archive.read(f"03-invoices/invoice-{february['expense'].id}.pdf") == b"%PDF-1.4 cleaning invoice"
     fresh(db)
     assert db.scalar(select(m.AuditLog).where(m.AuditLog.action == "full_export_built")) is not None
+
+
+def test_export_does_not_hold_the_write_lock_while_it_builds_and_runs_once_per_building(client, db, february, monkeypatch):
+    """The export once held the database write lock for the whole build (minutes on a large
+    building): every other write waited and failed. Now the build only reads, and a second
+    export of the same building is refused while the first one runs."""
+    from sqlalchemy import func
+
+    from app.core.db import new_session
+    from app.dashboard import routes_committee
+
+    building = february["building"]
+    committee = db.scalar(select(m.User).where(m.User.role == "committee"))
+    if committee is None:
+        committee = m.User(person_id=february["chair_person_id"], role="committee")
+        db.add(committee)
+        db.commit()
+    headers = auth_headers(committee)
+    seen: dict = {}
+    real_build = reports.build_export
+
+    def build(session, building_id, **kwargs):
+        # while the zip is being built another connection can write at once
+        other = new_session()
+        try:
+            common.write_lock(other)
+            other.add(m.AuditLog(action="written_during_export", entity="buildings", entity_id=building_id))
+            other.commit()
+            seen["wrote"] = True
+        finally:
+            other.close()
+        seen["second"] = client.post(f"/dashboard/{building_id}/export", headers=headers, follow_redirects=False)
+        return real_build(session, building_id, **kwargs)
+
+    monkeypatch.setattr(reports, "build_export", build)
+    response = client.post(f"/dashboard/{building.id}/export", headers=headers)
+    assert response.status_code == 200 and response.headers["content-type"] == "application/zip"
+    assert seen["wrote"] is True
+    assert seen["second"].status_code == 303 and seen["second"].headers["location"].endswith("/export")
+    assert not routes_committee._exporting, "the building is released when the export ends"
+    fresh(db)
+    assert db.scalar(select(func.count()).select_from(m.AuditLog).where(m.AuditLog.action == "full_export_built")) == 1
+    assert all(r.file_path for r in db.scalars(select(m.Receipt).where(m.Receipt.building_id == building.id)))
+    # and it is released after a failure too
+    monkeypatch.setattr(reports, "build_export", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    try:
+        client.post(f"/dashboard/{building.id}/export", headers=headers)
+    except RuntimeError:
+        pass
+    assert not routes_committee._exporting

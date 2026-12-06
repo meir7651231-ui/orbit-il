@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--reports">
 <div class="page-head"><div><h1>דוחות חודשיים</h1><p>בחודשים הראשונים של כל בניין הדוח ממתין לבדיקה שלך לפני שהוא נשלח. אחר כך הוא נשלח לבד.</p></div></div>
-<section class="card" aria-labelledby="w-h">
+<section class="card ar-wait" aria-labelledby="w-h">
   <div class="card-head"><h2 id="w-h">ממתינים לבדיקה</h2><span class="muted">{{ waiting|length }}</span></div>
   {% if waiting %}
   <ul class="items">
@@ -23,4 +24,5 @@
     <span>{{ ui.chip('good' if r.status.value == 'sent' else ('bad' if r.status.value == 'blocked' else 'warn'), r.status|report_status) }}</span></li>{% endfor %}</ul>
   {% else %}<p class="empty">עוד לא הופקו דוחות.</p>{% endif %}
 </section>
+</div>
 {% endblock %}

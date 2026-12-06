@@ -1,0 +1,61 @@
+{# The dispatcher's desk, shared by admin/handoff.html and admin/conversation.html (new design: chat). #}
+{% import "_macros.html" as ui with context %}
+
+{% macro who(row) %}{{ row.name or (row.phone|phone if row.phone else 'מספר לא מוכר') }}{% endmacro %}
+
+{% macro avatar(row, cid) %}<span class="av c{{ cid % 6 }}" aria-hidden="true">{% if row.unit %}<span class="num">{{ row.unit }}</span>{% elif row.name %}{{ row.name[0] }}{% else %}?{% endif %}</span>{% endmacro %}
+
+{% macro head(desk) %}
+<header class="head">
+  <div>{{ caller() }}</div>
+  <dl class="stats">
+    <div><dt>שיחות היום</dt><dd class="num" data-stat="today">{{ desk.conversations_today }}</dd></div>
+    <div class="w{% if not desk.waiting %} calm{% endif %}"><dt>מחכות לאדם</dt><dd class="num" data-stat="waiting">{{ desk.waiting|length }}</dd></div>
+    <div><dt>בטיפול אנושי</dt><dd class="num" data-stat="taken">{{ desk.taken|length }}</dd></div>
+  </dl>
+</header>
+{% endmacro %}
+
+{% macro corners() %}<i class="cnr tr"><b></b></i><i class="cnr tl"><b></b></i><i class="cnr br"><b></b></i><i class="cnr bl"><b></b></i>{% endmacro %}
+
+{# The teleprinter. `target` is the conversation the big red button takes: a dict with conversation_id and a name. #}
+{% macro teleprinter(desk, target) %}
+<section class="tp" aria-labelledby="nd-chat-tape-h">
+  <h2 class="sr-only" id="nd-chat-tape-h">הסרט: ההודעות האחרונות בכל השיחות</h2>
+  <i class="pshadow"></i><i class="platen"></i>
+  <div class="paperbox"><div class="sheet"></div>
+    <div class="roll" aria-live="polite">
+      {% for l in desk.tape %}
+      <a class="ln{{ ' ai' if l.speaker == 'ai' else (' me' if l.speaker == 'human' else '') }}{{ ' need' if l.waiting else '' }}" href="/admin/handoff/{{ l.conversation_id }}" data-mid="{{ l.id }}"><span class="t num">{{ desk.clock(l.sent_at) }}</span> <span class="w">{% if l.speaker == 'ai' %}העוזר ← {% elif l.speaker == 'human' %}נציג ← {% endif %}{{ who(l) }}:</span> <span class="x">{{ l.text }}</span>{% if l.waiting %}<span class="sr-only"> (מחכה לאדם)</span>{% endif %}</a>
+      {% else %}
+      <p class="ln sys"><span class="x">· · · עוד לא נכתבה אף הודעה · · ·</span></p>
+      {% endfor %}
+    </div><i class="shade"></i></div><i class="curl"></i>
+  <div class="mach"><i class="cheek r"><i class="sw"></i></i><i class="cheek l"><i class="sw"></i></i><i class="knob r"></i><i class="knob l"></i>
+    <div class="bay"><i class="rib"></i><i class="spool r"></i><i class="spool l"></i><i class="rail"></i><div class="carr ret"><i class="ns"></i><i class="bd"></i></div></div>
+    <i class="scale"></i>
+    <div class="deck">
+      <span class="lamp{{ ' red' if desk.waiting else '' }}" role="status"><i></i><span>{{ 'מחכה לאדם' if desk.waiting else 'העוזר עונה' }}</span></span>
+      <span class="unit"><span class="cnt" role="img" aria-label="הודעות היום: {{ desk.messages_today }}" data-count="{{ desk.messages_today }}">{% for digit in '%04d'|format([desk.messages_today, 9999]|min) %}<i>{{ digit }}</i>{% endfor %}</span><small>הודעות היום</small></span>
+      <span class="well{{ ' hot' if target else '' }}">
+        {% if target %}
+        <form method="post" action="/admin/handoff/{{ target.conversation_id }}/take">{{ ui.csrf() }}<button class="take hot" type="submit">לקחת את השיחה · {{ who(target) }}</button></form>
+        {% else %}
+        <button class="take" type="button" disabled>אין שיחה שמחכה</button>
+        {% endif %}
+      </span>
+    </div>
+    <div class="skirt"><i class="vent"></i><span class="plate">{{ brand }} · מוקד השיחות</span><i class="vent"></i></div>
+    <i class="sw a"></i><i class="sw b"></i><i class="sw c"></i><i class="sw d"></i><i class="ft r"></i><i class="ft l"></i></div>
+</section>
+{% endmacro %}
+
+{# The phone body: cable, case, status bar. The caller supplies the screen. #}
+{% macro phone(desk, label) %}
+<section class="pw" aria-label="{{ label }}">
+  <svg class="cable" viewBox="0 0 150 180" aria-hidden="true"><path class="cs" d="M22 20C22 80 70 96 96 190" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="7" stroke-linecap="round" transform="translate(-5 4)"/><path d="M22 20C22 80 70 96 96 190" fill="none" stroke="#d9d6cd" stroke-width="5.5" stroke-linecap="round"/><path d="M21 20C21 80 69 96 95 190" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.3" stroke-linecap="round"/><rect x="15" y="0" width="14" height="17" rx="2" fill="#c9ccd1" stroke="#70757d" stroke-width=".8"/><rect x="17.5" y="15" width="9" height="13" rx="3" fill="#e9e6de" stroke="#aaa69b" stroke-width=".8"/></svg>
+  <div class="phone"><i class="ant t"></i><i class="ant b"></i><div class="scr"><i class="isl"></i>
+    <div class="sb" aria-hidden="true"><span class="clk num">{{ desk.now }}</span><span class="ic"><span class="sg"><b></b><b></b><b></b><b></b></span><span class="bt"></span></span></div>
+    <div class="view">{{ caller() }}</div><i class="home"></i></div></div>
+</section>
+{% endmacro %}

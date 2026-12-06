@@ -1,0 +1,205 @@
+/* New design: other, the two standalone pages (sign-in and error). They do not extend base.html, so they
+   load only this small sheet (not other.css): sign-in is the gate to the product and must paint fast.
+   The tokens, the room and the generic parts below are copies of the same rules in other.css: when one
+   changes, change the other. Every rule is scoped under .nd-other. */
+
+/* The only three faces of nd/fonts.css these two pages use (copied from it, so the page does not load the whole
+   list); Heebo comes from app.css. */
+@font-face{font-family:"Rubik";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/rubik-hebrew-800-normal.woff2") format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:"Rubik";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/rubik-latin-800-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:600;font-display:swap;src:url("fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* ---------- tokens and the room ---------- */
+.nd-other{
+  --o-fg:#17181d;--o-mut:#4f514b;--o-link:#1a44a3;--o-wall1:#e6e4d9;--o-wall2:#d2d3c7;--o-sh:rgba(40,44,38,.5);
+  --o-light:radial-gradient(120% 60% at 38% 0,rgba(255,255,255,.6),rgba(255,255,255,0) 70%);
+  --o-paper1:#fdfbf4;--o-paper2:#f3eee1;--o-ink:#1b1c20;--o-pmut:#5a574e;--o-plink:#1a44a3;--o-rule:rgba(40,70,140,.2);
+  --o-label:#f8f3e4;--o-field:#fffefa;
+  --o-good:#1c6b3a;--o-warn:#825300;--o-bad:#b01f2b;--o-info:#1a44a3;
+  --o-st0:#fafbfc;--o-st1:#e3e6ea;--o-st2:#b4bac2;--o-st3:#7d838c;--o-stink:#1c1f24;
+  --o-man1:#ecd9a6;--o-man2:#e0c88b;--o-focus:#1d4fbf;--o-amber:#ffb028;
+  --o-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E");--o-brush:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='120'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .85' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E");
+  position:relative;isolation:isolate;display:flow-root;padding:clamp(12px,2.6vw,30px);border-radius:8px;
+  color:var(--o-fg);font-family:Heebo,Arial,sans-serif;font-size:1rem;line-height:1.5;
+  background:var(--o-light),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='.9' diffuseConstant='1.15' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='60'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.028' numOctaves='5' seed='4' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='2.2' diffuseConstant='1.13' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='62'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E"),linear-gradient(var(--o-wall1),var(--o-wall2));
+  background-blend-mode:normal,multiply,multiply,normal;
+  box-shadow:inset 0 14px 26px -14px rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.08),0 40px 60px -46px #000;
+}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .nd-other{--o-fg:#f1f1f4;--o-mut:#c6c8cf;--o-link:#aac2ff;--o-wall1:#4c4f57;--o-wall2:#383b42;--o-sh:rgba(0,0,0,.8);--o-light:radial-gradient(90% 46% at 46% 0,rgba(255,228,176,.3),rgba(255,228,176,0) 78%);--o-paper1:#e0d9c7;--o-paper2:#cfc7b2;--o-pmut:#3f3d36;--o-plink:#173b8f;--o-label:#e6dfcc;--o-field:#f3eee0;--o-good:#155a2f;--o-warn:#6b4300;--o-bad:#9c1622;--o-info:#173b8f;--o-st0:#d5d9de;--o-st1:#b9bec5;--o-st2:#8e949d;--o-st3:#5b6068;--o-man1:#d4c08a;--o-man2:#c3ac72;--o-focus:#ffb028}
+}
+:root[data-theme="dark"] .nd-other{--o-fg:#f1f1f4;--o-mut:#c6c8cf;--o-link:#aac2ff;--o-wall1:#4c4f57;--o-wall2:#383b42;--o-sh:rgba(0,0,0,.8);--o-light:radial-gradient(90% 46% at 46% 0,rgba(255,228,176,.3),rgba(255,228,176,0) 78%);--o-paper1:#e0d9c7;--o-paper2:#cfc7b2;--o-pmut:#3f3d36;--o-plink:#173b8f;--o-label:#e6dfcc;--o-field:#f3eee0;--o-good:#155a2f;--o-warn:#6b4300;--o-bad:#9c1622;--o-info:#173b8f;--o-st0:#d5d9de;--o-st1:#b9bec5;--o-st2:#8e949d;--o-st3:#5b6068;--o-man1:#d4c08a;--o-man2:#c3ac72;--o-focus:#ffb028}
+
+.nd-other *,.nd-other *::before,.nd-other *::after{box-sizing:border-box}
+.nd-other .num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.nd-other .muted,.nd-other small{color:var(--o-mut)}
+.nd-other a{color:var(--o-link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.nd-other a:hover{text-decoration-thickness:2px}
+.nd-other :focus-visible{outline:3px solid var(--o-focus);outline-offset:3px;box-shadow:none;border-radius:4px}
+.nd-other p{margin:0 0 10px}
+
+.nd-other h1{margin:0;font:900 clamp(2rem,4.6vw,3.2rem)/1.04 "Frank Ruhl Libre",serif;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}
+
+/* ---------- keys (buttons) ---------- */
+.nd-other .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 20px;border:0;border-radius:8px;
+  font:700 1rem Heebo,Arial,sans-serif;text-decoration:none;cursor:pointer;color:#fff;background:linear-gradient(#2f66de,#1846ad);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.22),0 2px 0 #0f2f78,0 5px 7px -1px rgba(0,0,0,.35);
+  transition:transform .08s,box-shadow .08s,filter .15s}
+.nd-other a.btn,.nd-other :is(.card,details.more,.notice,.o-folder) a.btn{color:#fff;text-decoration:none}
+.nd-other .btn:hover{filter:brightness(1.07);text-decoration:none}
+.nd-other .btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 #0f2f78,0 2px 3px rgba(0,0,0,.35)}
+.nd-other .btn:focus-visible{outline:3px solid var(--o-focus);outline-offset:3px;border-radius:8px}
+.nd-other .btn.secondary,.nd-other a.btn.secondary,.nd-other :is(.card,details.more,.notice,.o-folder) a.btn.secondary{color:#1b1c20;background:linear-gradient(#fefefc,#dddbd0);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.1),0 0 0 1px rgba(0,0,0,.3),0 2px 0 #8f8c80,0 5px 7px -1px rgba(0,0,0,.3)}
+.nd-other .btn.secondary:active{box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(0,0,0,.3),0 2px 3px rgba(0,0,0,.3)}
+
+/* ---------- form fields: printed boxes to fill in ---------- */
+.nd-other form{margin:0}
+.nd-other label{display:block;margin-bottom:5px;font-weight:600;font-size:.92rem}
+.nd-other .hint{display:block;font-weight:400;font-size:.84rem;color:var(--o-pmut)}
+.nd-other :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){width:100%;min-height:46px;padding:9px 12px;border:1px solid #7f7a69;border-radius:2px;
+  font:inherit;font-size:1rem;color:#1b1c20;background:var(--o-field);box-shadow:inset 0 2px 3px rgba(0,0,0,.12),0 1px 0 rgba(255,255,255,.6)}
+.nd-other textarea{min-height:88px;resize:vertical}
+.nd-other :is(input,select,textarea):focus-visible{outline:3px solid #1d4fbf;outline-offset:1px;border-color:#1d4fbf;border-radius:2px;box-shadow:inset 0 2px 3px rgba(0,0,0,.12)}
+.nd-other input.ltr,.nd-other :is(input[type=tel],input[type=number]){direction:ltr;text-align:start;font-family:"IBM Plex Mono",monospace;font-weight:500}
+/* paper and steel stay light in the dark theme, so the controls on them are drawn as light controls
+   (otherwise an empty checkbox is a dark filled square on light paper) */
+.nd-other :is(input,select,textarea){color-scheme:light}
+.nd-other .field{margin-bottom:14px}
+
+/* memos */
+.nd-other .notice{position:relative;margin:0 0 20px;padding:13px 18px;border-radius:2px;border:0;border-inline-start:6px solid #8f8c80;color:#1b1c20;background:var(--o-grain),#efece3;
+  box-shadow:0 1px 1px rgba(0,0,0,.2),5px 10px 14px -8px var(--o-sh)}
+.nd-other .notice>:last-child{margin-bottom:0}
+.nd-other .notice.info{border-color:#1a44a3;background:var(--o-grain),#e3ebfa}
+.nd-other .notice.warn{border-color:#c98a00;background:var(--o-grain),#fff1a6}
+.nd-other .notice.bad{border-color:#b01f2b;background:var(--o-grain),#fbdcdc}
+.nd-other .notice.good{border-color:#1c6b3a;background:var(--o-grain),#dff0df}
+
+/* a brushed-steel plate with four screws */
+.nd-other .o-sc{position:absolute;width:9px;height:9px;border-radius:50%;background:conic-gradient(from 20deg,#8a8e96,#e9ebee,#777b83,#d6d9de,#8a8e96);box-shadow:inset 0 0 0 1px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.35)}
+.nd-other .o-sc::after{content:"";position:absolute;inset:1.5px 4px;border-radius:1px;background:#111;transform:rotate(var(--a,30deg))}
+.nd-other .o-sc.s1{top:6px;right:6px}.nd-other .o-sc.s2{top:6px;left:6px;--a:110deg}.nd-other .o-sc.s3{bottom:6px;right:6px;--a:75deg}.nd-other .o-sc.s4{bottom:6px;left:6px;--a:160deg}
+
+/* =====================================================================================
+   SIGN-IN: the front door. A plaster wall, the entrance door, an enamel sign and the intercom.
+   ===================================================================================== */
+body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column}
+.nd-other--login .lg,.nd-other--error .er{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:28px 16px 0}
+.nd-other .o-floor{align-self:stretch;flex:none;height:54px;margin:34px -16px 0;background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,0) 5px,rgba(0,0,0,0) 60%,rgba(0,0,0,.28)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='60'%3E%3Crect width='100%25' height='100%25' fill='%23cdc7b8'/%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.22 0 0 0 0 0.21 0 0 0 14 -8.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23a%29'/%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.34' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.98 0 0 0 0 0.96 0 0 0 0 0.92 0 0 0 14 -8.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23b%29'/%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='3' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.56 0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 14 -9.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23c%29'/%3E%3Cfilter id='d' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.35 0 0 0 0 0.35 0 0 0 14 -9.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23d%29'/%3E%3C/svg%3E");
+  box-shadow:0 -1px 0 rgba(0,0,0,.35),0 -8px 10px -5px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.35)}
+.nd-other--login .lg-scene{display:flex;align-items:flex-end;justify-content:center;gap:clamp(24px,6vw,72px);width:100%;max-width:860px;margin:auto 0 0}
+.nd-other--login .lg-col{flex:0 1 380px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:26px}
+/* the enamel street sign */
+.nd-other--login .lg-street{max-width:100%;padding:9px 26px 8px;border-radius:9px;text-align:center;color:#fff;background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,0) 45%),#1d4fbf;
+  box-shadow:0 0 0 3px #fff,0 0 0 4.5px #173c92,3px 7px 8px rgba(0,0,0,.4)}
+.nd-other--login .lg-street b{display:block;font:800 1.5rem/1.1 Rubik,sans-serif;overflow-wrap:anywhere}
+.nd-other--login .lg-street small{display:block;margin-top:2px;color:#fff;font-size:.75rem;font-weight:700;letter-spacing:.2em}
+/* the intercom plate */
+.nd-other--login .lg-ic{position:relative;width:100%;padding:26px 24px 22px;border-radius:12px;color:var(--o-stink);
+  background:var(--o-brush),linear-gradient(100deg,var(--o-st2),var(--o-st1) 22%,var(--o-st0) 40%,var(--o-st1) 60%,var(--o-st2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.22),0 2px 0 var(--o-st3),8px 22px 26px -10px var(--o-sh),3px 6px 8px -3px var(--o-sh)}
+.nd-other--login .lg-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.nd-other--login .lg-cam{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#6f8fb8 0,#1c2a44 22%,#05070c 55%,#000 60%,#2b2e34 62%,#0d0e11 100%);box-shadow:0 0 0 2px #5d626a,0 1px 0 3px rgba(255,255,255,.55),inset 0 0 4px #000}
+.nd-other--login .lg-grille{flex:1;height:34px;border-radius:5px;background:radial-gradient(circle,#0b0c0e 0 1.7px,transparent 2.1px) 0 0/8px 8px,linear-gradient(#8f959d,#b9bec5);box-shadow:inset 0 1px 3px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.6)}
+.nd-other--login .lg-lcd{margin-bottom:18px;padding:14px 16px 13px;border-radius:5px;text-align:center;background:var(--o-grain),linear-gradient(#15161a,#040405);
+  box-shadow:inset 0 2px 6px #000,inset 0 0 0 1px #000,0 0 0 1px #6a6f78,0 1px 0 2px rgba(255,255,255,.5)}
+.nd-other--login .lg-lcd h1{font:800 clamp(1.35rem,5.4vw,1.7rem)/1.15 Rubik,sans-serif;letter-spacing:0;color:var(--o-amber);text-shadow:0 0 14px rgba(255,176,40,.55)}
+.nd-other--login .lg-lcd .notice{margin:10px 0 0;padding:8px 0 0;border:0;border-top:1px solid #2c2616;border-radius:0;background:none;box-shadow:none;color:#ffd58c;font-size:.95rem;line-height:1.45}
+.nd-other--login .lg-lcd .notice.bad{color:#ff9d8a}
+.nd-other--login .lg-lcd .notice.good{color:#b6f0a6}
+.nd-other--login label{font-size:1rem;font-weight:700;color:var(--o-stink);text-shadow:0 1px 0 rgba(255,255,255,.55)}
+.nd-other--login .hint{margin-top:2px;font-size:.88rem;color:#2c3036;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.nd-other--login input:is(#phone,#code){min-height:58px;border:1px solid #4d5158;border-radius:5px;background:#f7f8f3;text-align:center;direction:ltr;
+  font:600 1.5rem "IBM Plex Mono",monospace;letter-spacing:.06em;box-shadow:inset 0 3px 6px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.75)}
+.nd-other--login input#code{letter-spacing:.34em;font-size:1.7rem}
+.nd-other--login input::placeholder{color:#7c8088;letter-spacing:.04em}
+.nd-other--login .btn{width:100%;min-height:58px;margin-top:4px;border-radius:9px;color:#15171b;font-size:1.15rem;font-weight:800;
+  background:linear-gradient(#ffffff,#d7dade 55%,#b8bdc4);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(0,0,0,.14),0 0 0 1px #5d626a,0 3px 0 #5d626a,0 8px 10px -2px rgba(0,0,0,.4)}
+.nd-other--login .btn::before{content:"";width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eaffea,#3fd45a 50%,#128a2c);box-shadow:0 0 0 2px #4d5158,0 0 9px 1px rgba(63,212,90,.85)}
+.nd-other--login .btn:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 0 0 1px #5d626a,0 0 0 #5d626a,0 2px 3px rgba(0,0,0,.4)}
+.nd-other--login .lg-ic :focus-visible{outline:3px solid #1d4fbf;outline-offset:3px}
+.nd-other--login .lg-ic p.muted{margin:16px 0 0;font-size:.9rem;color:#2c3036;text-align:center;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.nd-other--login .lg-ic p.muted a{color:#123a96;font-weight:700}
+/* the entrance door */
+.nd-other--login .lg-door{position:relative;flex:0 0 clamp(250px,30vw,310px);height:min(600px,72vh);min-height:430px;display:none;padding:14px 14px 0;border-radius:3px 3px 0 0;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='300'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .004' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E"),linear-gradient(90deg,var(--o-st3),var(--o-st1) 12%,var(--o-st0) 22%,var(--o-st2) 40%,var(--o-st1) 78%,var(--o-st3));
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),-10px 0 22px -8px var(--o-sh),12px 0 22px -10px var(--o-sh)}
+@media (min-width:860px){.nd-other--login .lg-door{display:block}}
+.nd-other--login .lg-glass{position:absolute;inset:14px 14px 54px;border-radius:1px;overflow:hidden;
+  background:linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.32) 31%,rgba(255,255,255,.1) 43%,rgba(255,255,255,0) 44%,rgba(255,255,255,0) 58%,rgba(255,255,255,.16) 59%,rgba(255,255,255,0) 66%),linear-gradient(#86a4b0,#4d6772 58%,#2c3f47);
+  box-shadow:inset 0 0 0 2px #23272c,inset 0 10px 24px rgba(0,0,0,.45)}
+.nd-other--login .lg-glass::after{content:"";position:absolute;right:0;left:0;bottom:0;height:34%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.4))}
+.nd-other--login .lg-kick{position:absolute;right:14px;left:14px;bottom:0;height:54px;background:var(--o-brush),linear-gradient(var(--o-st1),var(--o-st2));box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 0 0 1px rgba(0,0,0,.3)}
+.nd-other--login .lg-handle{position:absolute;top:30%;left:26px;width:13px;height:34%;border-radius:7px;background:linear-gradient(90deg,#5d626a,#fff 35%,#c9cdd3 60%,#5d626a);box-shadow:5px 6px 8px rgba(0,0,0,.45)}
+.nd-other--login .lg-handle::before,.nd-other--login .lg-handle::after{content:"";position:absolute;left:-3px;width:19px;height:12px;border-radius:3px;background:linear-gradient(#e3e6ea,#7d838c);box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.nd-other--login .lg-handle::before{top:8%}.nd-other--login .lg-handle::after{bottom:8%}
+.nd-other--login .lg-closer{position:absolute;top:22px;right:24px;width:38%;height:16px;border-radius:3px;background:linear-gradient(#d9dce1,#7d838c);box-shadow:0 4px 6px rgba(0,0,0,.45)}
+@media (max-width:480px){.nd-other--login .lg-ic{padding:22px 16px 18px}.nd-other--login .lg{padding-top:18px}}
+/* a phone, or a short window (200% zoom): the form comes first. The street sign only repeats the heading, so it goes,
+   and the scene starts at the top so the field and the button are on screen without scrolling. */
+@media (max-width:480px),(max-height:640px){
+  .nd-other--login .lg-street{display:none}
+  .nd-other--login .lg{justify-content:flex-start;padding-top:14px}
+  .nd-other--login .lg-scene{margin:0}
+  .nd-other--login .lg-col{padding-bottom:14px}
+  .nd-other--login .lg-top{margin-bottom:12px}
+  .nd-other--login .lg-lcd{margin-bottom:14px;padding:10px 14px}
+  .nd-other--login .o-floor{margin-top:auto}
+}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .nd-other--login .lg-glass{background:radial-gradient(60% 40% at 50% 26%,#fff3cf 0,rgba(255,217,138,.9) 28%,rgba(214,150,70,.35) 70%,rgba(0,0,0,0) 100%),linear-gradient(#8a6a3c,#3a2c1c);box-shadow:inset 0 0 0 2px #15171a,inset 0 10px 24px rgba(0,0,0,.35),0 0 60px 6px rgba(255,205,120,.22)}
+}
+:root[data-theme="dark"] .nd-other--login .lg-glass{background:radial-gradient(60% 40% at 50% 26%,#fff3cf 0,rgba(255,217,138,.9) 28%,rgba(214,150,70,.35) 70%,rgba(0,0,0,0) 100%),linear-gradient(#8a6a3c,#3a2c1c);box-shadow:inset 0 0 0 2px #15171a,inset 0 10px 24px rgba(0,0,0,.35),0 0 60px 6px rgba(255,205,120,.22)}
+
+
+/* =====================================================================================
+   ERROR: the elevator is shut, with a notice hung on its doors.
+   ===================================================================================== */
+.nd-other--error .er-lift{position:relative;width:min(560px,100%);margin:auto 0 0;padding:16px 16px 0;border-radius:6px 6px 0 0;
+  background:var(--o-brush),linear-gradient(90deg,var(--o-st3),var(--o-st1) 14%,var(--o-st0) 30%,var(--o-st1) 60%,var(--o-st3));
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.3),10px 0 26px -10px var(--o-sh),-10px 0 26px -10px var(--o-sh)}
+.nd-other--error .er-disp{width:132px;margin:0 auto 14px;padding:7px 6px 6px;border-radius:5px;text-align:center;background:linear-gradient(#15161a,#040405);box-shadow:inset 0 2px 5px #000,0 0 0 1px #777,0 1px 0 2px rgba(255,255,255,.4)}
+.nd-other--error .er-disp b{display:block;font:600 1.7rem/1 "IBM Plex Mono",monospace;color:var(--o-amber);text-shadow:0 0 10px rgba(255,176,40,.8)}
+.nd-other--error .er-doors{position:relative;min-height:min(520px,66vh);padding:54px clamp(14px,5vw,44px) 60px;background:#0a0a0b;box-shadow:inset 0 0 0 2px #1a1b1e}
+.nd-other--error .er-doors>i{position:absolute;top:0;bottom:0;width:calc(50% - 1.5px);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='300'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .004' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E"),linear-gradient(90deg,var(--o-st2),var(--o-st1) 30%,var(--o-st0) 46%,var(--o-st1) 58%,var(--o-st2) 82%,var(--o-st3));box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
+.nd-other--error .er-doors>i:first-of-type{left:0}.nd-other--error .er-doors>i:last-of-type{right:0}
+.nd-other--error .er-doors>i::before{content:"";position:absolute;inset:22px 16px;border:1px solid rgba(0,0,0,.14);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 0 0 1px rgba(255,255,255,.22)}
+.nd-other--error .er-sign{position:relative;z-index:1;max-width:400px;margin:0 auto;padding:0 22px 22px;border-radius:9px;color:#17130a;transform:rotate(-1.4deg);transform-origin:50% -46px;
+  background:var(--o-grain),linear-gradient(170deg,#ffe04a,#f3bd12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.18),0 0 0 1px #9a7400,10px 22px 24px -8px rgba(0,0,0,.55),3px 5px 6px rgba(0,0,0,.3);
+  animation:o-swing 1.5s cubic-bezier(.3,.6,.4,1) both}
+@keyframes o-swing{0%{transform:rotate(5deg)}30%{transform:rotate(-4.6deg)}55%{transform:rotate(1.6deg)}78%{transform:rotate(-2.2deg)}100%{transform:rotate(-1.4deg)}}
+.nd-other--error .er-sign::before{content:"";position:absolute;left:50%;top:-46px;width:150px;height:48px;margin-left:-75px;
+  background:linear-gradient(to top right,rgba(0,0,0,0) calc(50% - 1.2px),#2a2a2a calc(50% - 1.2px),#2a2a2a calc(50% + 1.2px),rgba(0,0,0,0) calc(50% + 1.2px)) left/50% 100% no-repeat,
+   linear-gradient(to top left,rgba(0,0,0,0) calc(50% - 1.2px),#2a2a2a calc(50% - 1.2px),#2a2a2a calc(50% + 1.2px),rgba(0,0,0,0) calc(50% + 1.2px)) right/50% 100% no-repeat}
+.nd-other--error .er-sign::after{content:"";position:absolute;left:50%;top:-56px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b9bec5 50%,#5d626a);box-shadow:0 3px 4px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.3)}
+.nd-other--error .er-stripes{height:22px;margin:0 -22px 18px;border-radius:9px 9px 0 0;background:repeating-linear-gradient(-45deg,#17130a 0 14px,#f6c520 14px 28px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.4)}
+.nd-other--error .er-sign h1{font:800 clamp(1.7rem,6.4vw,2.3rem)/1.1 Rubik,sans-serif;letter-spacing:0;color:#17130a}
+.nd-other--error .er-sign p{margin:12px 0 0;font-size:1.05rem;line-height:1.5;color:#17130a}
+.nd-other--error .er-sign .btn{width:100%;min-height:50px;color:#ffe04a;background:linear-gradient(#34302a,#17130a);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 0 #000,0 5px 7px -1px rgba(0,0,0,.4)}
+.nd-other--error .er-sign .btn.secondary{color:#17130a;background:linear-gradient(#fff6c9,#f5dc74);box-shadow:inset 0 1px 0 #fff,0 0 0 1.5px #17130a,0 2px 0 #17130a,0 5px 7px -1px rgba(0,0,0,.3)}
+.nd-other--error .er-sign :focus-visible{outline:3px solid #17130a;outline-offset:3px}
+.nd-other--error .o-floor{margin-top:0}
+
+@media (prefers-reduced-motion:reduce){.nd-other *,.nd-other *::before,.nd-other *::after{animation:none!important;transition:none!important}}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .nd-other .o-floor{filter:brightness(.55)}
+}
+:root[data-theme="dark"] .nd-other .o-floor{filter:brightness(.55)}
+/* These two pages carry no frame: theme.js sets <html data-theme> and the choice must win over the OS scheme in
+   both directions, also for what the browser draws itself (the window's scrollbar, autofill, the controls). */
+:root[data-theme="light"]:has(>body.nd-other){color-scheme:light}
+:root[data-theme="dark"]:has(>body.nd-other){color-scheme:dark}
+:root[data-theme="light"] .nd-other{color-scheme:light}
+:root[data-theme="dark"] .nd-other{color-scheme:dark}
+/* the intercom's steel and the notice stay light in both themes, so their controls are light controls */
+:root[data-theme="dark"] .nd-other :is(input,select,textarea,button){color-scheme:light}
+/* print: the words, not the scenery */
+@media print{
+  body.nd-other{display:block;min-height:0;color:#000;background:none}
+  .nd-other--login .lg-door,.nd-other--login .lg-street,.nd-other--login .lg-top,.nd-other .o-floor,.nd-other .o-sc,.nd-other--error .er-doors>i,.nd-other--error .er-stripes,.nd-other--error .er-sign::before,.nd-other--error .er-sign::after,.nd-other .btn{display:none}
+  .nd-other :is(.lg-ic,.lg-lcd,.er-lift,.er-doors,.er-sign,.er-disp,.notice){min-height:0;color:#000;background:none;box-shadow:none;transform:none;animation:none}
+  .nd-other :is(h1,p,b,label,.hint,.notice,a){color:#000!important;text-shadow:none!important}
+}

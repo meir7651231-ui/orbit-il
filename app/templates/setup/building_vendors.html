@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-building-vendors">
 <div class="page-head"><div><h1>ספקים וכוננים</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · אילו ספקים עובדים עם הבניין, מי הספק הקבוע בכל תחום, ומי הכונן בחירום ובאיזה סדר. הנציגות רואה את <a href="{{ base }}/vendors">מסך הספקים</a>.</p></div>
   <a class="btn secondary" href="/admin/vendors">כרטיסי הספקים</a></div>
 {% if gaps %}<div class="notice warn" role="status"><strong>חסרים כוננים.</strong> בתחומים האלה יש פחות משני כוננים פעילים: {% for g in gaps %}{{ g|category }}{% if not loop.last %}, {% endif %}{% endfor %}. בחירום פונים לכונן הראשון, ואם אינו עונה, לשני.</div>{% endif %}
@@ -43,4 +44,5 @@
   </form>
   {% else %}<p class="empty">אין ספקים פעילים במערכת.</p>{% endif %}
   <p class="muted">ספק שעוד אין לו כרטיס: <a href="/admin/vendors/new">פתיחת כרטיס ספק חדש</a>.</p></div></details>
+</div>
 {% endblock %}

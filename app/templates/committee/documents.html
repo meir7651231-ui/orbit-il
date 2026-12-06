@@ -1,46 +1,70 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
-<div class="page-head"><div><h1>מסמכים</h1><p>הסכם הניהול, החלטות האסיפה והמסמכים שהנציגות העלתה. הדוחות הכספיים נמצאים ב<a href="{{ base }}/reports">דוחות</a>.</p></div></div>
-<div class="cols">
-<section class="card" aria-labelledby="ag-h">
+{% set uploaded = docs|rejectattr('notes', 'equalto', 'generated')|list %}
+{% set fpad = form.pad if form else '' %}
+{% set fd = form.data if fpad == 'document' else {} %}
+{% set total = agreements|length + assemblies|length + uploaded|length %}
+<div class="nd-rest nd-rest--documents">
+{{ rest.failed(form) }}
+<header class="nr-head">
+  <div class="nr-title"><h1>מסמכים</h1><p>הסכם הניהול, החלטות האסיפה והמסמכים שהנציגות העלתה. הדוחות הכספיים נמצאים ב<a href="{{ base }}/reports">דוחות</a>.</p></div>
+  <div class="nr-sum"><div><b class="num">{{ total }}</b><span>{{ rest.w(total, 'מסמך בתיק הבניין', 'מסמכים בתיק הבניין') }}</span></div></div>
+</header>
+<nav class="nr-scene nr-shelf" aria-label="הקלסרים שעל המדף">
+  <a class="nr-spine s1" href="#ag-h"><span class="nr-spine-label"><b>הסכמים</b><small><span class="num">{{ agreements|length }}</span> בקלסר</small></span><i aria-hidden="true"></i></a>
+  <a class="nr-spine s2" href="#as-h"><span class="nr-spine-label"><b>אסיפות והחלטות</b><small><span class="num">{{ assemblies|length }}</span> בקלסר</small></span><i aria-hidden="true"></i></a>
+  <a class="nr-spine s3" href="#up-h"><span class="nr-spine-label"><b>מסמכים שהועלו</b><small><span class="num">{{ uploaded|length }}</span> בקלסר</small></span><i aria-hidden="true"></i></a>
+</nav>
+{# The search works in the browser (rest.js shows it); without a script the three lists below are simply all there. #}
+<div class="nr-find" role="search" data-nr-find hidden>
+  <div class="nr-field"><label for="doc-q">חיפוש במסמכים: שם, סוג, תאריך או מי שהעלה</label><input id="doc-q" type="search" autocomplete="off" spellcheck="false"></div>
+  <div class="nr-field nr-find-kind"><label for="doc-kind">קלסר</label><select id="doc-kind"><option value="">כל הקלסרים</option><option value="s1">הסכמים</option><option value="s2">אסיפות והחלטות</option><option value="s3">מסמכים שהועלו</option></select></div>
+  <p class="nr-find-count" role="status" data-nr-find-count></p>
+</div>
+<div class="nr-binders">
+<section class="nr-scene nr-sheet s1" aria-labelledby="ag-h" data-nr-kind="s1">
   <h2 id="ag-h">הסכמים</h2>
-  <ul class="items">
+  <ul class="nr-lines">
     {% for a in agreements %}
-    <li class="row"><span class="grow"><strong>{{ a.type|agreement_type }}</strong> <span class="muted">גרסה {{ a.version }}{% if a.signed_at %} · נחתם {{ a.signed_at|d }}{% if names.get(a.signed_by_person_id) %} בידי {{ names.get(a.signed_by_person_id) }}{% endif %}{% endif %}</span></span>
-      <a href="{{ base }}/documents/agreements/{{ a.id }}.pdf">{{ 'העותק החתום' if a.file_path else 'נוסח ההסכם' }}</a></li>
-    {% else %}<li class="empty">לא רשום הסכם.</li>{% endfor %}
+    <li data-nr-item><span class="grow"><strong>{{ a.type|agreement_type }}</strong> <span class="muted">גרסה {{ a.version }}{% if a.signed_at %} · נחתם <span class="num">{{ a.signed_at|d }}</span>{% if names.get(a.signed_by_person_id) %} בידי {{ names.get(a.signed_by_person_id) }}{% endif %}{% endif %}</span></span>
+      <a class="nr-doc" href="{{ base }}/documents/agreements/{{ a.id }}.pdf">{{ 'העותק החתום' if a.file_path else 'נוסח ההסכם' }}</a></li>
+    {% else %}<li class="nr-empty">לא רשום הסכם.</li>{% endfor %}
   </ul>
 </section>
-<section class="card" aria-labelledby="as-h">
+<section class="nr-scene nr-sheet s2" aria-labelledby="as-h" data-nr-kind="s2">
   <h2 id="as-h">אסיפות כלליות והחלטות</h2>
-  <ul class="items">
+  <ul class="nr-lines">
     {% for a in assemblies %}
-    <li class="row"><span class="grow"><strong>{{ a.subject }}</strong><br><span class="muted">{{ a.held_at|d }}{% if a.share_for_pct is not none %} · בעד: {{ a.share_for_pct }}% (נדרש {{ a.required_pct }}%){% endif %}</span>
+    <li data-nr-item><span class="grow"><strong>{{ a.subject }}</strong><br><span class="muted"><span class="num">{{ a.held_at|d }}</span>{% if a.share_for_pct is not none %} · בעד: <span class="num">{{ a.share_for_pct }}%</span> (נדרש <span class="num">{{ a.required_pct }}%</span>){% endif %}</span>
       {% if a.passed %}{{ ui.chip('good', 'התקבלה') }}{% elif a.passed is not none %}{{ ui.chip('bad', 'לא התקבלה') }}{% endif %}</span>
-      <a href="{{ base }}/documents/assemblies/{{ a.id }}.pdf">הפרוטוקול</a></li>
-    {% else %}<li class="empty">לא רשומות אסיפות.</li>{% endfor %}
+      <a class="nr-doc" href="{{ base }}/documents/assemblies/{{ a.id }}.pdf">הפרוטוקול</a></li>
+    {% else %}<li class="nr-empty">לא רשומות אסיפות.</li>{% endfor %}
+  </ul>
+</section>
+<section class="nr-scene nr-sheet s3" aria-labelledby="up-h" data-nr-kind="s3">
+  <h2 id="up-h">מסמכים שהועלו</h2>
+  <ul class="nr-lines">
+    {% for d in uploaded %}
+    <li data-nr-item><span class="grow"><strong>{{ d.title or d.original_filename }}</strong> <span class="muted">{{ d.doc_type|doc_type }} · <span class="num">{{ d.uploaded_at|d }}</span>{% if names.get(d.uploaded_by_person_id) %} · {{ names.get(d.uploaded_by_person_id) }}{% endif %}</span></span>
+      <a class="nr-doc" href="{{ base }}/documents/{{ d.id }}/file">הורדה</a></li>
+    {% else %}<li class="nr-empty">עוד לא הועלו מסמכים.</li>{% endfor %}
   </ul>
 </section>
 </div>
-<section class="card" aria-labelledby="up-h">
-  <h2 id="up-h">מסמכים שהועלו</h2>
-  <ul class="items">
-    {% for d in docs if d.notes != 'generated' %}
-    <li class="row"><span class="grow"><strong>{{ d.title or d.original_filename }}</strong> <span class="muted">{{ d.doc_type|doc_type }} · {{ d.uploaded_at|d }}{% if names.get(d.uploaded_by_person_id) %} · {{ names.get(d.uploaded_by_person_id) }}{% endif %}</span></span>
-      <a href="{{ base }}/documents/{{ d.id }}/file">הורדה</a></li>
-    {% else %}<li class="empty">עוד לא הועלו מסמכים.</li>{% endfor %}
-  </ul>
-</section>
-<details class="more"><summary>העלאת מסמך</summary><div class="body">
+<details class="nr-pull nr-filing" id="pad-document"{% if fpad == 'document' %} open{% endif %}><summary><span>העלאת מסמך</span></summary><div class="nr-pull-body">
+  <p class="nr-form-title" aria-hidden="true">לתיוק</p>
   <p class="muted">למשל נסח טאבו, תקנון מוסכם, החלטת אסיפה על גובה התשלום, פרוטוקול מינוי הנציגות, או אישור משלוח בדואר רשום. המסמכים האלה נכנסים לתיק התביעה כשצריך.</p>
+  {{ rest.pad_error(form, 'document') }}
   <form method="post" action="{{ base }}/documents" enctype="multipart/form-data">{{ ui.csrf() }}
-    <div class="fields">
-      <div class="field"><label for="d-type">סוג המסמך</label><select id="d-type" name="doc_type">{% for t in doc_types %}<option value="{{ t }}">{{ t|doc_type }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="d-title">כותרת <span class="hint">רשות</span></label><input id="d-title" name="title" type="text" maxlength="300"></div>
-      <div class="field"><label for="d-unit">שייך לדירה <span class="hint">רשות</span></label><select id="d-unit" name="unit_id"><option value="">לכל הבניין</option>{% for u in units %}<option value="{{ u.id }}">דירה {{ u.number }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="d-file">הקובץ <span class="hint">עד 15MB</span></label><input id="d-file" name="file" type="file" required></div>
+    <div class="nr-fields">
+      <div class="nr-field"><label for="d-type">סוג המסמך</label><select id="d-type" name="doc_type">{% for t in doc_types %}<option value="{{ t }}"{% if fd.get('doc_type') == t %} selected{% endif %}>{{ t|doc_type }}</option>{% endfor %}</select></div>
+      <div class="nr-field"><label for="d-title">כותרת <span class="hint">רשות</span></label><input id="d-title" name="title" type="text" maxlength="300" value="{{ fd.get('title', '') }}"></div>
+      <div class="nr-field"><label for="d-unit">שייך לדירה <span class="hint">רשות</span></label><select id="d-unit" name="unit_id"><option value="">לכל הבניין</option>{% for u in units %}<option value="{{ u.id }}"{% if fd.get('unit_id') == u.id|string %} selected{% endif %}>דירה {{ u.number }}</option>{% endfor %}</select></div>
+      <div class="nr-field"><label for="d-file">הקובץ <span class="hint">עד 15MB</span></label><input id="d-file" name="file" type="file" required{% if fpad == 'document' %} aria-describedby="err-document" autofocus{% endif %}></div>
     </div>
     <button class="btn" type="submit">העלאה</button>
   </form></div></details>
+</div>
 {% endblock %}

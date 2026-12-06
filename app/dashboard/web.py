@@ -5,13 +5,14 @@ from __future__ import annotations
 import base64
 import json
 from datetime import date, datetime
+from http import HTTPStatus
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -53,7 +54,17 @@ EVENT_HE = {
     "report_added": "דיווח נוסף על אותה תקלה", "urgency_raised": "הדחיפות הועלתה", "photo_added": "נוספה תמונה",
     "note_added": "נוספה הערה", "detail_added": "נוסף פרט", "emergency_step": "צעד בשיגור חירום",
     "emergency_accepted": "כונן אישר הגעה", "incident_report": "הופק דוח אירוע",
+    "new": "הקריאה חזרה למצב חדשה", "emergency_started": "התחיל שיגור חירום", "emergency_declined": "כונן מסר שאינו יכול להגיע",
+    "eta": "בעל המקצוע מסר זמן הגעה", "voice_error": "שיחת החירום לכונן נכשלה", "notice_pending": "הודעה למדווחים ממתינה למשלוח",
 }
+EVENT_UNKNOWN_HE = "עדכון בקריאה"
+
+
+def event_label(value) -> str:
+    """The Hebrew name of a ticket event for the ticket's log. An event type that has no name yet (a
+    new one, or an old row) is shown as a plain 'update', never as its internal identifier."""
+    key = getattr(value, "value", value)
+    return EVENT_HE.get(key) or EVENT_UNKNOWN_HE
 DEBT_STAGE_HE = claim_file.STAGE_HE
 DEBT_NEXT_HE = {
     "reminder1": "תזכורת שנייה (יום 20), אוטומטית", "reminder2": "הודעת פיגור רשמית (יום 30), אוטומטית",
@@ -144,7 +155,7 @@ env = Environment(loader=FileSystemLoader(str(TEMPLATE_DIR)), autoescape=select_
 env.filters.update({
     "ils": ils, "count_he": count_he, "d": fmt_date, "dt": fmt_datetime, "period": fmt_period, "phone": fmt_phone,
     "category": _label(CATEGORY_HE), "urgency": _label(URGENCY_HE), "ticket_status": _label(TICKET_STATUS_HE),
-    "event": _label(EVENT_HE), "debt_stage": _label(DEBT_STAGE_HE), "debt_next": _label(DEBT_NEXT_HE),
+    "event": event_label, "debt_stage": _label(DEBT_STAGE_HE), "debt_next": _label(DEBT_NEXT_HE),
     "plan_status": _label(PLAN_STATUS_HE), "expense_status": _label(EXPENSE_STATUS_HE),
     "charge_status": _label(CHARGE_STATUS_HE), "charge_type": _label(CHARGE_TYPE_HE), "method": _label(METHOD_HE),
     "batch_status": _label(BATCH_STATUS_HE), "bank_match": _label(BANK_MATCH_HE), "report_status": _label(REPORT_STATUS_HE),
@@ -220,6 +231,40 @@ def bytes_response(data: bytes, filename: str, media_type: str | None = None, *,
 HTML_PREFIXES = ("/dashboard", "/admin", "/owner", "/login", "/logout")
 ERROR_TITLES = {403: "אין הרשאה", 404: "הדף לא נמצא", 429: "יותר מדי ניסיונות", 400: "הבקשה לא התקבלה",
                 413: "הקובץ גדול מדי", 415: "סוג הקובץ אינו נתמך", 422: "הבקשה לא התקבלה"}
+# What the error page says when the error brings no explanation of its own: only the framework's
+# English phrase ("Not Found"), or the title once more.
+ERROR_HELP = {403: "לחשבון שלך אין גישה לדף הזה. אם זו טעות, אפשר לפנות למנהל החברה.",
+              404: "הכתובת שגויה, או שהדף הוסר. אפשר לחזור לדף הראשי ולהמשיך משם.",
+              429: "נשלחו יותר מדי בקשות בזמן קצר. אפשר לנסות שוב בעוד כמה דקות.",
+              500: "משהו השתבש אצלנו והפעולה לא הושלמה. אפשר לנסות שוב בעוד רגע. אם התקלה חוזרת, נא לפנות למנהל החברה."}
+ERROR_HELP_DEFAULT = "הפעולה לא הושלמה. אפשר לחזור לדף הראשי ולנסות שוב."
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' data:; script-src 'self'; "
+    # htmx sets an EMPTY style attribute while it swaps a boosted page; the hash below is the
+    # hash of the empty string, so only an empty inline style is allowed, nothing else
+    "style-src 'self' 'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; "
+    "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
+
+
+def error_detail(status: int, title: str, detail: object) -> str:
+    """The sentence under the title of the error page: the handler's own Hebrew explanation when it
+    gave one, otherwise a helpful default (never the framework's English phrase)."""
+    try:
+        stock = HTTPStatus(status).phrase
+    except ValueError:
+        stock = ""
+    if isinstance(detail, str) and detail.strip() and detail not in (title, stock):
+        return detail
+    return ERROR_HELP.get(status, ERROR_HELP_DEFAULT)
+
+
+def secure_headers(response: Response) -> Response:
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Cache-Control", "private, no-store")
+    response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    return response
 
 
 def wants_html(request: Request) -> bool:
@@ -244,11 +289,32 @@ def setup(app: FastAPI) -> None:
         if exc.status_code == 401:
             from app.dashboard import auth_otp
 
-            return auth_otp.login_page(request, status=401, next_url=request.url.path,
-                                       note="כדי להמשיך יש להיכנס למערכת.")
+            # Where to go after signing in: the page that was asked for. A form that was sent after the
+            # session ended cannot be sent again, and its address answers GET with an error, so there the
+            # person returns to the page the form was on (the same site only), or to their home page.
+            next_url = request.url.path
+            if request.method not in ("GET", "HEAD"):
+                referer = urlsplit(request.headers.get("referer") or "")
+                same_site = referer.netloc == request.headers.get("host", "")
+                next_url = referer.path + (f"?{referer.query}" if referer.query else "") if same_site else None
+            return auth_otp.login_page(request, status=401, next_url=next_url,
+                                       note="כדי להמשיך יש להיכנס למערכת." if request.method in ("GET", "HEAD")
+                                       else "החיבור למערכת הסתיים, והטופס לא נשמר. אחרי הכניסה צריך למלא אותו שוב.")
         title = ERROR_TITLES.get(exc.status_code, "אירעה תקלה")
-        detail = exc.detail if isinstance(exc.detail, str) else title
-        return render(request, "error.html", status=exc.status_code, title=title, detail=detail, code=exc.status_code)
+        response = render(request, "error.html", status=exc.status_code, title=title, code=exc.status_code,
+                          detail=error_detail(exc.status_code, title, exc.detail))
+        response.headers.update(getattr(exc, "headers", None) or {})          # Retry-After of a 429
+        return response
+
+    @app.exception_handler(Exception)
+    async def html_server_error(request: Request, exc: Exception):
+        """An unexpected failure: the error page instead of a bare line of text, with nothing about the
+        failure itself on it. Starlette still raises the exception afterwards, so it reaches the log."""
+        if not wants_html(request):
+            return secure_headers(PlainTextResponse("Internal Server Error", status_code=500))
+        # this answer does not pass through the middleware below, so it sets the headers itself
+        return secure_headers(render(request, "error.html", status=500, title="אירעה תקלה", code=500,
+                                     detail=ERROR_HELP[500]))
 
     @app.exception_handler(RequestValidationError)
     async def html_validation_errors(request: Request, exc: RequestValidationError):
@@ -265,15 +331,5 @@ def setup(app: FastAPI) -> None:
         response = await call_next(request)
         path = request.url.path
         if path == "/" or path.startswith(HTML_PREFIXES):
-            response.headers.setdefault("X-Frame-Options", "DENY")
-            response.headers.setdefault("X-Content-Type-Options", "nosniff")
-            response.headers.setdefault("Referrer-Policy", "same-origin")
-            response.headers.setdefault("Cache-Control", "private, no-store")
-            response.headers.setdefault(
-                "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; script-src 'self'; "
-                # htmx sets an EMPTY style attribute while it swaps a boosted page; the hash below is the
-                # hash of the empty string, so only an empty inline style is allowed, nothing else
-                "style-src 'self' 'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; "
-                "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
+            secure_headers(response)
         return response

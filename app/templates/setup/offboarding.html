@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-offboarding">
 <div class="page-head"><div><h1>סיום התקשרות</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · {{ building.address }}, {{ building.city }}</p></div>
   <span>{{ ui.chip('good' if building.status.value == 'active' else ('warn' if building.status.value in ('onboarding', 'offboarding') else 'plain'), building.status|building_status) }}</span></div>
 
@@ -49,4 +50,5 @@
 {% else %}
 {{ ui.locked('הבניין עוד לא התחיל לקבל שירות, ולכן אין מה לסיים.') }}
 {% endif %}
+</div>
 {% endblock %}

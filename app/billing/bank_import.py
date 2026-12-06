@@ -163,9 +163,7 @@ def _cell(row: list[object], column: int | None) -> object:
 
 
 def _money(value: object) -> int:
-    if isinstance(value, float):
-        value = repr(value)
-    return common.to_agorot(value)
+    return common.to_agorot(value)          # a float cell is written out in full there, never as 1e-05
 
 
 def parse_statement(data: bytes, filename: str = "", mapping: dict[str, str | int] | None = None) -> ParsedStatement:
@@ -602,6 +600,13 @@ def unmatched_queue(db: Session, building_id: int) -> list[BankTransaction]:
     return list(db.scalars(select(BankTransaction).where(
         BankTransaction.building_id == building_id, BankTransaction.match_status == BankMatchStatus.UNMATCHED)
         .order_by(BankTransaction.value_date, BankTransaction.id)))
+
+
+def waiting_queue(db: Session, building_id: int) -> list[BankTransaction]:
+    """The unmatched lines that wait for a person today. A line dated in the future is not in the
+    books yet (the reconciliation leaves it out as well), so nobody is asked about it before its day."""
+    today = local_today()
+    return [tx for tx in unmatched_queue(db, building_id) if tx.value_date <= today]
 
 
 def _get_unmatched(db: Session, building_id: int, transaction_id: int) -> BankTransaction:

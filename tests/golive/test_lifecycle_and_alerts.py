@@ -229,10 +229,19 @@ def test_owner_screen_keeps_notes_and_do_not_contact_and_deletes(client, db):
     assert lead.notes.startswith("שיחה") and lead.do_not_contact_at == NOON
     page = client.get("/admin/leads", headers=headers)
     assert "שיחה ב-12.1" in page.text and "ביקש/ה שלא נפנה עוד" in page.text and "אישר/ה שנחזור" in page.text
-    assert client.post(f"/admin/leads/{lead_id}/delete", headers=headers, follow_redirects=False).status_code == 303
+    # deleting needs the second step of the form: without `confirm` nothing is deleted
+    for unconfirmed in ({}, {"confirm": ""}, {"confirm": "0"}):
+        refused = client.post(f"/admin/leads/{lead_id}/delete", data=unconfirmed, headers=headers, follow_redirects=False)
+        assert refused.status_code == 303 and refused.headers["location"] == "/admin/leads"
+        fresh(db)
+        assert db.get(m.Lead, lead_id) is not None
+    assert "צריך לאשר את המחיקה" in client.post(f"/admin/leads/{lead_id}/delete", headers=headers).text
+    assert '<input type="hidden" name="confirm" value="1">' in page.text and "כן, למחוק" in page.text
+    assert client.post(f"/admin/leads/{lead_id}/delete", data={"confirm": "1"}, headers=headers, follow_redirects=False).status_code == 303
     fresh(db)
     assert db.get(m.Lead, lead_id) is None
     assert client.post("/admin/leads/999/delete", headers=headers).status_code == 404
+    assert client.post("/admin/leads/999/delete", data={"confirm": "1"}, headers=headers).status_code == 404
     assert client.post(f"/admin/leads/{lead_id}/notes", data={"notes": "x"}).status_code in (401, 403), "owner only"
 
 

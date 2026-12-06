@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-committee">
 <div class="page-head"><div><h1>חברי הנציגות</h1><p><a href="{{ admin_base }}">פרטי הבניין</a> · מי שנבחר באסיפה הכללית. חבר נציגות נכנס ללוח הבקרה בקוד שנשלח לוואטסאפ שלו.</p></div></div>
 {% if approvers == 0 %}<div class="notice bad" role="alert"><strong>אין חבר נציגות שרשאי לאשר.</strong> בלי זה אי אפשר להפעיל את הבניין, ואף הוצאה לא תאושר.</div>
 {% elif approvers == 1 %}<div class="notice warn" role="status"><strong>רק חבר נציגות אחד רשאי לאשר.</strong> חבר נציגות אינו יכול לאשר עבודה בדירה שלו, ולכן כדאי שיהיו לפחות שניים.</div>{% endif %}
@@ -36,4 +37,5 @@
     <div class="field"><label class="check" for="c-sign"><input id="c-sign" name="is_bank_signatory" type="checkbox" value="1"> מורשה חתימה בחשבון הבנק של הבניין</label></div>
     <button class="btn" type="submit">הוספה לנציגות</button>
   </form></div></details>
+</div>
 {% endblock %}

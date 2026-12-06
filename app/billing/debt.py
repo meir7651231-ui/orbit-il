@@ -21,6 +21,10 @@ Rules that are enforced here, not left to wording:
 - an approved payment plan freezes the ladder; a broken plan unfreezes it;
 - the warning letter is never sent without approved_by_person_id of a committee member
   of the same building who may approve;
+- an approved warning letter that did not reach the owner (the send failed, it is still
+  queued, WhatsApp reported it undelivered, the owner has no phone) does not carry the
+  case to claim_ready: the case waits at the letter until the letter leaves or the
+  committee uploads a registered-mail delivery proof (letter_delivery, letter_hold);
 - only amounts on the unit statement are demanded; interest rows appear only when the
   building has a recorded basis (buildings.late_interest_basis);
 - messages go to the payer and the owner personally, never to a group; nothing is
@@ -54,6 +58,10 @@ from app.core.models import (
     DebtAction,
     DebtCase,
     DebtStage,
+    Document,
+    DocumentType,
+    Outbox,
+    OutboxStatus,
     Payment,
     PaymentPlan,
     Person,
@@ -69,6 +77,12 @@ STAGE_DAYS: dict[DebtStage, int] = {
 }
 LADDER = list(STAGE_DAYS)
 WARNING_LETTER_DAYS_TO_PAY = 14
+# A letter approved on a Friday evening leaves on Sunday morning (the sending window). Up to
+# this many days between the approval and the real sending, the date printed in the letter
+# stands; a letter that left later gives the owner the full days to pay from the day it left.
+LATE_SEND_SLACK_DAYS = 2
+DELIVERED_RECEIPTS = {"delivered", "read"}          # outbox.delivery_status values from the provider
+FAILED_RECEIPTS = {"failed", "undelivered", "undeliverable"}
 TEMPLATE = "debt-letters"
 PLAN_ACTIVE, PLAN_BROKEN, PLAN_COMPLETED, PLAN_CANCELLED = "active", "broken", "completed", "cancelled"
 
@@ -393,16 +407,145 @@ def approve_warning_letter(db: Session, debt_action_id: int, approved_by_person_
     audit.record(db, action="warning_letter_approved", entity="debt_cases", entity_id=case.id,
                  building_id=case.building_id, actor_name=f"person:{approved_by_person_id}",
                  after={"debt_action_id": action.id, "total_agorot": total, "pay_by": pay_by.isoformat()})
-    text = (f"שלום, מכתב ההתראה לבעל/ת דירה {unit.number} אושר ונשלח בוואטסאפ. המכתב מצורף.\n"
+    delivery = letter_delivery(db, case, action)        # the committee is told what really happened
+    if delivery.delivered:
+        happened = "אושר ונשלח בוואטסאפ"
+    elif delivery.state == QUEUED:
+        happened = "אושר, וממתין בתור לשליחה בוואטסאפ"
+    else:
+        happened = f"אושר אבל לא נשלח: {HOLD_HE[delivery.state]}"
+    text = (f"שלום, מכתב ההתראה לבעל/ת דירה {unit.number} {happened}. המכתב מצורף.\n"
             f"נבקש לשלוח אותו גם בדואר רשום לכתובת הדירה, ולהעלות את אישור המשלוח ללוח הבקרה. "
             f"המועד לתשלום לפי המכתב: {format_date(pay_by)}.\n{notify.signature()}")
     notify.send_committee(db, case.building_id, notify.T_COMMITTEE_APPROVE_LETTER, text,
                           {"unit_number": unit.number, "debt_case_id": case.id, "debt_action_id": action.id,
                            "pay_by_date": format_date(pay_by),
-                           "update_text": f"המכתב אושר ונשלח בוואטסאפ; נא לשלוח אותו גם בדואר רשום. המועד לתשלום {format_date(pay_by)}"},
+                           "update_text": f"המכתב {happened}; נא לשלוח אותו גם בדואר רשום. המועד לתשלום {format_date(pay_by)}"},
                           file_path=action.document_file_path)
     db.flush()
     return action
+
+
+# ----------------------------------------------------------------------------
+# Did the warning letter reach the owner?
+# ----------------------------------------------------------------------------
+SENT, CONFIRMED, REGISTERED, RECORDED = "sent", "confirmed", "registered", "recorded"
+QUEUED, FAILED, REJECTED, NO_PHONE = "queued", "failed", "rejected", "no_phone"
+HOLD_HE = {QUEUED: "המכתב עדיין ממתין בתור לשליחה", FAILED: "שליחת המכתב בוואטסאפ נכשלה",
+           REJECTED: "וואטסאפ דיווח שהמכתב לא נמסר לבעל הדירה", NO_PHONE: "לבעל הדירה אין מספר טלפון רשום"}
+
+
+@dataclass
+class LetterDelivery:
+    """What the records say about one approved warning letter.
+
+    state: sent        handed to WhatsApp, and no failure was reported
+           confirmed   WhatsApp reported it delivered or read
+           registered  the committee uploaded a registered-mail delivery proof for the case
+           recorded    an older proof that names no outbox rows (kept as delivered)
+           queued      still waiting in the outbox (sending window, or a retry)
+           failed      the send failed (or the message was suppressed)
+           rejected    it was sent, and WhatsApp then reported that it was not delivered
+           no_phone    no owner has a phone number, so nothing was sent
+    """
+    state: str
+    left_on: date | None = None             # local day the WhatsApp message really left
+    not_before: datetime | None = None      # queued: the outbox will not send before this
+    error: str | None = None                # the provider's last error, as recorded
+
+    @property
+    def delivered(self) -> bool:
+        return self.state in (SENT, CONFIRMED, REGISTERED, RECORDED)
+
+
+def proof_outbox_rows(db: Session, proof: str | None) -> list[Outbox]:
+    """The outbox rows a debt_actions.delivery_proof names (see notify.proof)."""
+    listed = re.search(r"whatsapp:outbox:([\d,]+)", proof or "")
+    ids = [int(part) for part in listed.group(1).split(",") if part] if listed else []
+    return list(db.scalars(select(Outbox).where(Outbox.id.in_(ids)).order_by(Outbox.id))) if ids else []
+
+
+def delivery_proofs(db: Session, case: DebtCase, since: datetime | None = None) -> list[Document]:
+    """Registered-mail delivery proofs the committee uploaded for this case: attached to
+    the case itself, or to its unit since `since` (default: since the case was opened; the
+    documents page of the dashboard attaches an upload to a unit, not to a case)."""
+    since = ensure_utc(since or case.opened_at)
+    rows = db.scalars(select(Document).where(Document.building_id == case.building_id,
+                                             Document.doc_type == DocumentType.DELIVERY_PROOF)
+                      .order_by(Document.uploaded_at, Document.id))
+    return [d for d in rows if d.debt_case_id == case.id
+            or (d.debt_case_id is None and d.unit_id == case.unit_id and ensure_utc(d.uploaded_at) >= since)]
+
+
+def letter_delivery(db: Session, case: DebtCase, letter: DebtAction) -> LetterDelivery:
+    """Whether an approved warning letter reached at least one owner: from the outbox rows
+    its delivery_proof names (their status, and the provider's delivery_status when one
+    came in), and from registered-mail proofs uploaded after the approval."""
+    rows = proof_outbox_rows(db, letter.delivery_proof)
+    left = [r for r in rows if r.status == OutboxStatus.SENT and (r.delivery_status or "") not in FAILED_RECEIPTS]
+    if left:
+        days = [to_local(r.sent_at).date() for r in left if r.sent_at is not None]
+        confirmed = any((r.delivery_status or "") in DELIVERED_RECEIPTS for r in left)
+        return LetterDelivery(CONFIRMED if confirmed else SENT, left_on=min(days) if days else None)
+    if delivery_proofs(db, case, since=letter.at):
+        return LetterDelivery(REGISTERED)
+    queued = [r for r in rows if r.status == OutboxStatus.QUEUED]
+    if queued:
+        waits = [r.not_before for r in queued if r.not_before is not None]
+        errors = [r.last_error for r in queued if r.last_error]
+        return LetterDelivery(QUEUED, not_before=min(waits) if waits else None, error=errors[-1] if errors else None)
+    if any(r.status == OutboxStatus.SENT for r in rows):
+        return LetterDelivery(REJECTED)
+    if rows:
+        errors = [r.last_error for r in rows if r.last_error]
+        return LetterDelivery(FAILED, error=errors[-1] if errors else None)
+    if (letter.delivery_proof or "").startswith("undeliverable"):
+        return LetterDelivery(NO_PHONE)
+    return LetterDelivery(RECORDED)
+
+
+def letter_hold(db: Session, case: DebtCase) -> LetterDelivery | None:
+    """The delivery state of the case's approved warning letter while it holds the case at
+    the letter stage; None when nothing holds it (the case is not at the letter, the letter
+    is not approved yet, or it left)."""
+    if case.stage != DebtStage.WARNING_LETTER:
+        return None
+    letter = last_action(db, case.id, DebtStage.WARNING_LETTER)
+    if letter is None or letter.approved_by_person_id is None:
+        return None
+    delivery = letter_delivery(db, case, letter)
+    return None if delivery.delivered else delivery
+
+
+def claim_wait_from(letter: DebtAction, delivery: LetterDelivery) -> date:
+    """The day the owner's days to pay are counted from: the approval day printed in the
+    letter, or the day the letter really left when that is later than the sending window
+    explains."""
+    approved_on = to_local(letter.at).date()
+    if delivery.left_on is not None and delivery.left_on > approved_on + timedelta(days=LATE_SEND_SLACK_DAYS):
+        return delivery.left_on
+    return approved_on
+
+
+def _note_held_letter(db: Session, case: DebtCase, letter: DebtAction, delivery: LetterDelivery) -> None:
+    """Tell the committee, once per letter, that the case waits because the letter did not
+    reach the owner."""
+    already = db.scalar(select(func.count()).select_from(audit.AuditLog).where(
+        audit.AuditLog.action == "warning_letter_undelivered", audit.AuditLog.entity == "debt_actions",
+        audit.AuditLog.entity_id == letter.id))
+    if already:
+        return
+    unit = db.get(Unit, case.unit_id)
+    audit.record(db, action="warning_letter_undelivered", entity="debt_actions", entity_id=letter.id,
+                 building_id=case.building_id, after={"debt_case_id": case.id, "state": delivery.state,
+                                                      "error": (delivery.error or "")[:300]})
+    reason = HOLD_HE[delivery.state]
+    text = (f"שלום, מכתב ההתראה לבעל/ת דירה {unit.number} אושר אבל לא הגיע ליעדו: {reason}.\n"
+            f"הטיפול בחוב לא יתקדם לריכוז מסמכים לתביעה עד שהמכתב יימסר. "
+            f"אפשר לשלוח אותו בדואר רשום ולהעלות את אישור המסירה בלוח הבקרה, בדף המסמכים.\n{notify.signature()}")
+    notify.send_committee(db, case.building_id, notify.T_COMMITTEE_DEBT, text,
+                          {"unit_number": unit.number, "debt_case_id": case.id, "debt_total": ils(case.total_agorot),
+                           "update_text": f"מכתב ההתראה לא נמסר ({reason}); הטיפול ממתין עד למסירה"})
 
 
 def _stage_claim_ready(db: Session, case: DebtCase, now: datetime) -> DebtAction:
@@ -558,6 +701,41 @@ def _check_plan(db: Session, case: DebtCase, plan: PaymentPlan, now: datetime) -
     return True
 
 
+@dataclass
+class BrokenPlan:
+    """A payment plan that was not kept, and what was missed the day it broke."""
+    plan: PaymentPlan
+    broken_on: date | None                  # the local day the daily run found it broken
+    required_agorot: int | None             # what should have come in by then: instalments + current charges
+    paid_agorot: int | None
+    installments: list[dict]                # {"due_date", "amount_agorot", "was_due": its date had passed}
+
+    @property
+    def missing_agorot(self) -> int | None:
+        if self.required_agorot is None or self.paid_agorot is None:
+            return None
+        return max(self.required_agorot - self.paid_agorot, 0)
+
+
+def broken_plan(db: Session, case_id: int) -> BrokenPlan | None:
+    """The case's latest payment plan when it ended broken (None once a newer plan replaced
+    it). The amounts are the ones written to the audit log the day it broke (_check_plan)."""
+    plan = db.scalars(select(PaymentPlan).where(PaymentPlan.debt_case_id == case_id).order_by(PaymentPlan.id.desc())).first()
+    if plan is None or plan.status != PLAN_BROKEN:
+        return None
+    entries = db.scalars(select(audit.AuditLog).where(
+        audit.AuditLog.action == "payment_plan_broken", audit.AuditLog.entity == "debt_cases",
+        audit.AuditLog.entity_id == case_id).order_by(audit.AuditLog.id.desc()))
+    row = next((e for e in entries if (e.after_json or {}).get("payment_plan_id") == plan.id), None)
+    info = (row.after_json or {}) if row is not None else {}
+    broken_on = to_local(row.at).date() if row is not None else None
+    return BrokenPlan(plan=plan, broken_on=broken_on, required_agorot=info.get("required_agorot"),
+                      paid_agorot=info.get("paid_agorot"),
+                      installments=[{"due_date": due, "amount_agorot": amount,
+                                     "was_due": broken_on is not None and due < broken_on}
+                                    for due, amount in _installments(plan)])
+
+
 def record_contact(db: Session, debt_case_id: int, person_id: int | None, note: str, channel: str = "phone") -> None:
     """Note a personal contact with the debtor (the day-45 call, an answer that came in).
     It appears in the contact log of the claim file."""
@@ -603,7 +781,14 @@ def advance_case(db: Session, case: DebtCase, now: datetime) -> DebtAction | Non
         letter = last_action(db, case.id, DebtStage.WARNING_LETTER)
         if letter is None or letter.approved_by_person_id is None:
             return None                         # waits for a committee member's approval
-        if today <= to_local(letter.at).date() + timedelta(days=WARNING_LETTER_DAYS_TO_PAY):
+        delivery = letter_delivery(db, case, letter)
+        if not delivery.delivered:
+            # The letter did not reach the owner: no claim file on its strength. The committee
+            # is told once, when the days to pay are over and the case would have moved on.
+            if today > to_local(letter.at).date() + timedelta(days=WARNING_LETTER_DAYS_TO_PAY):
+                _note_held_letter(db, case, letter, delivery)
+            return None
+        if today <= claim_wait_from(letter, delivery) + timedelta(days=WARNING_LETTER_DAYS_TO_PAY):
             return None                         # the owner still has time to pay
     if case.stage_due_at is not None and now < case.stage_due_at:
         return None

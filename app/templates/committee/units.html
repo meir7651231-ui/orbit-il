@@ -1,26 +1,114 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
-<div class="page-head"><div><h1>דירות וכרטסת</h1><p>{{ rows|length }} דירות. לחיצה על דירה פותחת את הכרטסת שלה.</p></div>
-  <a class="btn secondary small" href="{{ base }}/setup/units">עריכת דירות ודיירים</a></div>
-<p class="confidential">חסוי: פירוט היתרות לפי דירה מיועד לחברי הנציגות בלבד, ואינו להפצה לכלל הדיירים.</p>
-<div class="card">
-  <div class="table-wrap">
-  <table class="stack">
-    <thead><tr><th>דירה</th><th>קומה</th><th>בעלים</th><th>שוכר/ת</th><th class="num">תשלום חודשי</th><th>יתרה</th></tr></thead>
-    <tbody>
-    {% for r in rows %}
-    <tr>
-      <td class="lead" data-label="דירה"><a href="{{ base }}/units/{{ r.unit.id }}">דירה {{ r.unit.number }}</a></td>
-      <td class="hide-sm" data-label="קומה">{{ r.unit.floor if r.unit.floor is not none else '—' }}</td>
-      <td data-label="בעלים">{% for p in r.owners %}{{ p.name }}{% if p.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
-      <td{% if not r.tenants %} class="hide-sm"{% endif %} data-label="שוכר/ת">{% for p in r.tenants %}{{ p.name }}{% if p.is_payer %} <span class="muted">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-      <td class="num" data-label="תשלום חודשי">{{ r.unit.monthly_fee_agorot|ils }} ₪</td>
-      <td data-label="יתרה">{{ ui.balance(r.balance) }}{% if r.overdue > 0 %} <span class="muted">מזה בפיגור <span class="num">{{ r.overdue|ils }} ₪</span></span>{% endif %}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
+{# The lobby: the steel wall of mailboxes (one box per unit, grouped by its real floor), the
+   residents' register with everything the old table showed, and the intercom when a resident
+   really waits for an answer. #}
+{# The intercom is part of the lobby wall: it has its own place in the layout, above the mailboxes,
+   so it never floats over a mailbox, the side panel or the phone bar. #}
+{% macro intercom() %}
+  <aside class="u-icom" aria-label="אינטרקום: דיירים שמחכים לתשובה" data-icom>
+    <div class="u-ic-top" aria-hidden="true"><i class="u-cam"></i><div class="u-spk"></div><i class="u-msgl"></i></div>
+    <ol class="u-scrs" aria-live="polite">
+      {% for msg in messages %}
+      <li class="u-msg" data-key="{{ msg.conversation_id }}:{{ msg.opened_at or '' }}"{% if not loop.first %} hidden{% endif %}>
+        <div class="u-scr">
+          <small>מחכה לתשובה · דירה <span class="num">{{ msg.unit_number }}</span>{% if messages|length > 1 %} · <span class="num">{{ loop.index }}/{{ messages|length }}</span>{% endif %}</small>
+          <b>{{ msg.name }}</b>
+          <span>{% if msg.summary %}״{{ msg.summary|truncate(140) }}״{% else %}{{ msg.topic|handoff_topic }}{% endif %}</span>
+          <span class="u-when">{{ msg.topic|handoff_topic }} · מאז {{ msg.opened_at|dt }}</span>
+        </div>
+        <div class="u-ans">
+          <a class="u-yes" href="{{ base }}/units/{{ msg.unit_id }}">לכרטסת הדירה</a>
+          {% if msg.can_open %}<a href="/admin/handoff/{{ msg.conversation_id }}">לשיחה</a>{% endif %}
+          <button type="button" data-later hidden>אחר כך</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </aside>
+{% endmacro %}
+{% set waiting_units = messages|map(attribute='unit_id')|list %}
+<div class="nd-units" data-nd-units="lobby" data-building="{{ building.id }}">
+  <header class="u-head">
+    <div class="u-ttl">
+      <div class="u-addr{% if not plate.number %} u-nonum{% endif %}" aria-hidden="true"><div>{% if plate.number %}<b class="num">{{ plate.number }}</b>{% endif %}<span>{{ plate.street }}</span></div></div>
+      <div><h1>דירות וכרטסת</h1>
+        <p>{{ building.address }}, {{ building.city }}. {{ rows|length }} דירות. כל תיבת דואר היא דירה: לחיצה על תיבה מעלה לקומה שלה ופותחת את הכרטסת.</p></div>
+    </div>
+    <div class="u-side">
+      <div class="u-stats" role="group" aria-label="מצב התשלומים בבניין">
+        <div class="u-ok"><b class="num">{{ lobby.counts.ok }}</b><span>מאוזנות</span></div>
+        <div class="u-due"><b class="num">{{ lobby.counts.due }}</b><span>לתשלום</span></div>
+        <div class="u-debt"><b class="num">{{ lobby.counts.debt }}</b><span>בפיגור</span></div>
+      </div>
+      <a class="u-btn" href="{{ base }}/setup/units">עריכת דירות ודיירים</a>
+    </div>
+  </header>
+  <p class="confidential u-conf">חסוי: פירוט היתרות לפי דירה מיועד לחברי הנציגות בלבד, ואינו להפצה לכלל הדיירים.</p>
+
+  {% if rows %}
+  <p class="u-place">הלובי</p>
+  <section class="u-lobby" aria-labelledby="u-wall-h">
+    {% if messages %}{{ intercom() }}{% endif %}
+    <div class="u-wallbox">
+      <div class="u-wb-head"><h2 id="u-wall-h">תיבות דואר</h2><span>{{ building.address }}</span></div>
+      <div class="u-boxes u-cols-{{ lobby.columns }}{% if lobby.columns > 4 %} u-wide{% endif %}">
+        {% for f in lobby.floors %}
+        <div class="u-floor" role="group" aria-label="{% if f.floor is not none %}קומה {{ f.floor }}{% else %}דירות שהקומה שלהן לא רשומה{% endif %}">
+          <span class="u-fl" aria-hidden="true">{% if f.floor is not none %}<small>קומה</small><b class="num">{{ f.floor }}</b>{% else %}<small>קומה</small><b>?</b>{% endif %}</span>
+          <div class="u-row">
+            {% for r in f.units %}
+            {% set st = r.state if r.unit.active else 'off' %}
+            {% set has_msg = r.unit.id in waiting_units %}
+            <a class="u-slot u-{{ st }}" href="{{ base }}/units/{{ r.unit.id }}" data-unit="{{ r.unit.id }}"
+               aria-label="דירה {{ r.unit.number }}{% if r.name %}, {{ r.name }}{% endif %}, {% if not r.unit.active %}לא בשימוש, {% endif %}{% if r.balance > 0 %}{{ state_he[r.state] }}, {{ r.balance|ils }} שקלים{% elif r.balance < 0 %}ביתרת זכות, {{ (-r.balance)|ils }} שקלים{% else %}מאוזנת{% endif %}{% if has_msg %}, יש הודעה מהדייר{% endif %}">
+              <span class="u-box u-{{ st }}">
+                <i class="u-ms">{% if r.balance > 0 %}<u></u>{% endif %}</i><i class="u-led"></i><b class="num">{{ r.unit.number }}</b><i class="u-lk"></i>
+                <span class="u-nm">{{ r.name or 'ללא שם' }}</span>{% if has_msg %}<em class="u-bell"></em>{% endif %}
+              </span>
+              <span class="u-post" aria-hidden="true">
+                <i class="u-env u-{{ st }}">{% if r.balance > 0 %}<small>{{ 'חוב בפיגור' if r.state == 'debt' else 'לתשלום' }}</small><b class="num">{{ r.balance|ils }} ₪</b>{% elif r.balance < 0 %}<small>יתרת זכות</small><b class="num">{{ (-r.balance)|ils }} ₪</b>{% else %}<small>יתרה</small><b>מאוזנת</b>{% endif %}</i>
+                {% if has_msg %}<i class="u-env u-m"><small>הודעה</small><b>מהדייר</b></i>
+                {% else %}<i class="u-env"><small>תשלום חודשי</small><b class="num">{{ r.unit.monthly_fee_agorot|ils }} ₪</b></i>{% endif %}
+              </span>
+            </a>
+            {% endfor %}
+            {% for _ in range(f.blanks) %}<span class="u-slot u-blank u-fd" aria-hidden="true"></span>{% endfor %}
+            {% for _ in range(f.blanks_narrow) %}<span class="u-slot u-blank u-fm" aria-hidden="true"></span>{% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="u-legend"><span class="u-ok"><i></i>מאוזנת</span><span class="u-due"><i></i>יש יתרה לתשלום, עוד לא בפיגור</span><span class="u-debt"><i></i>חוב בפיגור, מכתב בתיבה</span>{% if messages %}<span class="u-m"><i></i>הודעה מהדייר</span>{% endif %}</p>
+    </div>
+  </section>
+
+  <p class="u-place">ספר הדיירים</p>
+  <section class="u-ledger u-reg" aria-labelledby="u-reg-h">
+    <i class="u-clip" aria-hidden="true"></i>
+    <div class="u-page">
+      <div class="u-lh"><div><h2 id="u-reg-h">ספר הדיירים</h2><p>{{ building.name }}, {{ building.city }} · {{ rows|length }} דירות · לחיצה על דירה פותחת את הכרטסת שלה</p></div></div>
+      <table class="u-regt">
+        <thead><tr><th>דירה</th><th>קומה</th><th>בעלים</th><th>שוכר/ת</th><th class="u-n">תשלום חודשי</th><th class="u-n">יתרה</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr class="u-{{ r.state }}">
+          <td class="u-lead" data-label="דירה"><a href="{{ base }}/units/{{ r.unit.id }}">דירה <span class="num">{{ r.unit.number }}</span></a>{% if not r.unit.active %} <span class="u-mut">(לא בשימוש)</span>{% endif %}</td>
+          <td data-label="קומה">{% if r.unit.floor is not none %}<span class="num">{{ r.unit.floor }}</span>{% else %}—{% endif %}</td>
+          <td data-label="בעלים">{% for p in r.owners %}{{ p.name }}{% if p.is_payer %} <span class="u-mut">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
+          <td{% if not r.tenants %} class="u-none"{% endif %} data-label="שוכר/ת">{% for p in r.tenants %}{{ p.name }}{% if p.is_payer %} <span class="u-mut">(משלם)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
+          <td class="u-n" data-label="תשלום חודשי"><span class="num">{{ r.unit.monthly_fee_agorot|ils }} ₪</span></td>
+          <td class="u-n u-balc" data-label="יתרה">{{ ui.balance(r.balance) }}{% if r.overdue > 0 %} <span class="u-mut">מזה בפיגור <span class="num">{{ r.overdue|ils }} ₪</span></span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <p class="u-hint">עוד לא רשומות דירות בבניין הזה. מוסיפים אותן ב<a href="{{ base }}/setup/units">עריכת דירות ודיירים</a>, ואז לכל דירה תהיה כאן תיבת דואר.</p>
+  {% if messages %}{{ intercom() }}{% endif %}
+  {% endif %}
 </div>
 {% endblock %}

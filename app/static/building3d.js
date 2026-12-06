@@ -158,11 +158,13 @@
 
     // ---- state and painting ----------------------------------------------------------
     var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    // the theme switch of the frame (<html data-theme>) wins over the device's colour scheme
+    function isDark() { var t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : darkQuery.matches; }
     var floorSel = null, unitSel = null, shown = null, on = {}, rotY = -0.65, tilt = 0.42;
     var dist = Math.max(30, W * 2.7, H * 3.3), auto = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     LAYERS.forEach(function (l) { on[l.k] = true; });
     function paint() {
-      var L = LOOKS[darkQuery.matches ? "dark" : "light"];
+      var L = LOOKS[isDark() ? "dark" : "light"];
       slabMat.color.setHex(L.slab); slabMat.opacity = L.so; edgeMat.color.setHex(L.edge); edgeMat.opacity = L.eo;
       groundMat.color.setHex(L.ground); amb.intensity = L.amb; sun.intensity = L.dir;
       units.forEach(function (m) {
@@ -269,10 +271,12 @@
     }
     var observer = new ResizeObserver(size); observer.observe(canvas); size();
     if (darkQuery.addEventListener) darkQuery.addEventListener("change", paint);
+    var themeWatch = window.MutationObserver ? new MutationObserver(paint) : null;
+    if (themeWatch) themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     var t0 = performance.now();
     function frame(t) {
-      if (!canvas.isConnected) { observer.disconnect(); renderer.dispose(); return; }   // the page was swapped away
+      if (!canvas.isConnected) { observer.disconnect(); if (themeWatch) themeWatch.disconnect(); renderer.dispose(); return; }   // the page was swapped away
       var dt = Math.min(0.05, (t - t0) / 1000); t0 = t; if (auto) rotY += dt * 0.12;
       B.rotation.y = rotY;
       var ty = H / 2 - 0.3; camera.position.set(0, ty + Math.sin(tilt) * dist, Math.cos(tilt) * dist); camera.lookAt(0, ty, 0);

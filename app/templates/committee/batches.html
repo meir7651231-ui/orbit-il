@@ -1,32 +1,51 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
-<div class="page-head"><div><h1>רשימת תשלומים לביצוע</h1><p>חברת הניהול אינה מעבירה כספים. המערכת מכינה רשימה, ומורשה חתימה של הנציגות מבצע את ההעברות מחשבון הבניין.</p></div></div>
-<section class="card" aria-labelledby="ready-h">
-  <div class="card-head"><h2 id="ready-h">הוצאות מאושרות שממתינות לרשימה</h2></div>
+{% set nsent = batches|selectattr('status.value', 'equalto', 'sent_to_committee')|list|length %}
+{% set ndone = batches|selectattr('status.value', 'equalto', 'executed')|list|length %}
+<div class="nd-rest nd-rest--batches">
+<header class="nr-head">
+  <div class="nr-title"><h1>רשימת תשלומים לביצוע</h1><p>חברת הניהול אינה מעבירה כספים. המערכת מכינה רשימה, ומורשה חתימה של הנציגות מבצע את ההעברות מחשבון הבניין.</p></div>
+  <div class="nr-sum">
+    <div class="{{ 'a' if ready else '' }}"><b class="num">{{ ready|length }}</b><span>{{ rest.w(ready|length, 'ממתינה לרשימה', 'ממתינות לרשימה') }}</span></div>
+    <div><b class="num">{{ nsent }}</b><span>{{ rest.w(nsent, 'רשימה לביצוע', 'רשימות לביצוע') }}</span></div>
+    <div class="g"><b class="num">{{ ndone }}</b><span>{{ rest.w(ndone, 'רשימה שבוצעה', 'רשימות שבוצעו') }}</span></div>
+  </div>
+</header>
+<section class="nr-scene nr-tray" aria-labelledby="ready-h">
+  <div class="nr-tray-sheet">
+  <h2 id="ready-h">הוצאות מאושרות שממתינות לרשימה</h2>
   {% if ready %}
-  <ul class="items">{% for e in ready %}<li class="row"><span class="grow">{{ vendors.get(e.vendor_id) or e.category }} <span class="muted">· חשבונית {{ e.invoice_number or 'בקובץ' }}</span></span>{{ ui.money(e.amount_agorot) }}</li>{% endfor %}</ul>
+  <ul class="nr-lines">{% for e in ready %}<li><span class="grow">{{ vendors.get(e.vendor_id) or e.category }} <span class="muted">· חשבונית {{ e.invoice_number or 'בקובץ' }}</span></span>{{ ui.money(e.amount_agorot) }}</li>{% endfor %}</ul>
   <form method="post" action="{{ base }}/payment-batches">{{ ui.csrf() }}<button class="btn" type="submit">יצירת רשימת תשלומים ושליחה למורשי החתימה</button></form>
-  {% else %}<p class="empty">אין הוצאות מאושרות שממתינות לתשלום.{% if pending %} {{ pending }} הוצאות עוד ממתינות ל<a href="{{ base }}/expenses">אישור</a>.{% endif %}</p>{% endif %}
-  {% if missing %}<div class="notice warn"><strong>{{ missing|length }} הוצאות מאושרות בלי חשבונית</strong> אינן נכנסות לרשימה עד שתצורף חשבונית.</div>{% endif %}
+  {% else %}<p class="nr-empty">אין הוצאות מאושרות שממתינות לתשלום.{% if pending %} {{ rest.n(pending, 'הוצאה אחת עוד ממתינה', 'הוצאות עוד ממתינות') }} ל<a href="{{ base }}/expenses">אישור</a>.{% endif %}</p>{% endif %}
+  {% if missing %}<div class="notice warn nr-flag"><strong>{{ rest.n(missing|length, 'הוצאה מאושרת אחת בלי חשבונית', 'הוצאות מאושרות בלי חשבונית') }}</strong> {{ rest.w(missing|length, 'אינה נכנסת', 'אינן נכנסות') }} לרשימה עד שתצורף חשבונית.</div>{% endif %}
+  </div>
 </section>
 {% for b in batches %}
-<section class="card" aria-labelledby="b-{{ b.id }}">
-  <div class="card-head"><h2 id="b-{{ b.id }}">רשימה {{ b.id }} · {{ ui.money(b.total_agorot) }}</h2>
-    <span>{{ ui.chip('good' if b.status.value == 'executed' else 'warn', b.status|batch_status) }} <span class="muted">{{ b.created_at|d }}</span></span></div>
-  <div class="table-wrap">
-  <table class="stack">
+<section class="nr-scene nr-order{% if b.status.value == 'executed' %} done{% endif %}" aria-labelledby="b-{{ b.id }}">
+  <div class="nr-order-head">
+    <p class="nr-order-kicker">הוראת תשלום לספקים · {{ building.name }}</p>
+    <h2 id="b-{{ b.id }}">רשימה {{ b.id }} · {{ ui.money(b.total_agorot) }}</h2>
+    <p class="nr-order-meta">{{ ui.chip('good' if b.status.value == 'executed' else 'warn', b.status|batch_status) }} <span class="muted num">{{ b.created_at|d }}</span></p>
+  </div>
+  <div class="nr-scroll">
+  <table class="nr-table">
     <thead><tr><th>למי</th><th>קטגוריה</th><th>חשבונית</th><th class="num">סכום</th></tr></thead>
     <tbody>{% for i in b.items_json or [] %}
       <tr><td class="lead" data-label="למי">{{ i.vendor or i.category }}</td><td data-label="קטגוריה">{{ i.category }}</td>
-        <td data-label="חשבונית"><a href="{{ base }}/expenses/{{ i.expense_id }}/invoice">{{ i.invoice_number or 'קובץ' }}</a></td>
-        <td class="num" data-label="סכום">{{ i.amount_agorot|ils }} ₪</td></tr>{% endfor %}</tbody>
+        <td data-label="חשבונית"><a class="nr-doc" href="{{ base }}/expenses/{{ i.expense_id }}/invoice">{{ i.invoice_number or 'קובץ' }}</a></td>
+        <td class="num nr-amt" data-label="סכום">{{ i.amount_agorot|ils }} ₪</td></tr>{% endfor %}</tbody>
   </table>
   </div>
+  <div class="nr-sign">
   {% if b.status.value == 'sent_to_committee' %}
     {% if signatory_block %}{{ ui.unavailable(signatory_block) }}{% else %}
     <form method="post" action="{{ base }}/payment-batches/{{ b.id }}/executed">{{ ui.csrf() }}<button class="btn" type="submit">ביצעתי את כל ההעברות</button></form>{% endif %}
-  {% else %}<p class="muted">בוצעה בידי {{ names.get(b.executed_by_person_id, 'מורשה חתימה') }}.</p>{% endif %}
+  {% else %}<p class="muted nr-signed">בוצעה בידי <span class="nr-hand">{{ names.get(b.executed_by_person_id, 'מורשה חתימה') }}</span>.</p>{% endif %}
+  </div>
 </section>
 {% endfor %}
+</div>
 {% endblock %}

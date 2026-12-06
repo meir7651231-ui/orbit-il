@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-person">
 <div class="page-head"><div><h1>{{ person.full_name }}</h1><p><a href="{{ base }}/setup/people">כל האנשים</a></p></div></div>
 <div class="cols">
 <section class="card" aria-labelledby="pd-h">
@@ -40,5 +41,6 @@
   </ul>
   <p class="muted">שיוך לדירה, עזיבה והחלפת שוכר נעשים במסך הדירה.</p>
 </section>
+</div>
 </div>
 {% endblock %}

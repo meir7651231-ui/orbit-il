@@ -1,12 +1,29 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "committee/_rest.html" as rest %}
 {% block content %}
-<div class="page-head"><div><h1>ייצוא מלא</h1><p>כל נתוני הבניין בקובץ אחד, בפורמטים פתוחים (PDF ו-CSV). הנתונים שייכים לנציגות, ואפשר להוריד אותם בכל עת.</p></div></div>
-<p class="confidential">חסוי: הקובץ כולל כרטסות, שמות ופירוט חובות. יש לשמור אותו במקום בטוח ולא להפיץ.</p>
-<section class="card">
-  <h2>מה בקובץ</h2>
-  <ul>{% for folder, text in items %}<li>{{ text }} <span class="muted num">{{ folder }}</span></li>{% endfor %}</ul>
-  <form method="post" action="{{ base }}/export">{{ ui.csrf() }}<button class="btn" type="submit">הכנת הקובץ והורדה (ZIP)</button></form>
-  <p class="muted">ההכנה יכולה להימשך עד דקה בבניין עם הרבה קבלות.</p>
+<div class="nd-rest nd-rest--export">
+<header class="nr-head">
+  <div class="nr-title"><h1>ייצוא מלא</h1><p>כל נתוני הבניין בקובץ אחד, בפורמטים פתוחים (PDF ו-CSV). הנתונים שייכים לנציגות, ואפשר להוריד אותם בכל עת.</p></div>
+  <div class="nr-sum"><div><b class="num">{{ items|length }}</b><span>{{ rest.w(items|length, 'תיקייה בארגז', 'תיקיות בארגז') }}</span></div></div>
+</header>
+<section class="nr-pack" aria-labelledby="xp-h">
+  <div class="nr-box">
+    <ul class="nr-tabs" aria-hidden="true">{% for folder, text in items %}<li><span class="num">{{ folder }}</span></li>{% endfor %}</ul>
+    <div class="nr-scene nr-box-front">
+      <p class="confidential nr-tape">חסוי: הקובץ כולל כרטסות, שמות ופירוט חובות. יש לשמור אותו במקום בטוח ולא להפיץ.</p>
+      <div class="nr-box-label">
+        <p class="nr-box-kicker"><span>ארכיון הנציגות</span><span>{{ building.name }}, {{ building.city }}</span></p>
+        <h2 id="xp-h">מה בקובץ</h2>
+        <ul class="nr-manifest">{% for folder, text in items %}<li><span class="t">{{ text }}</span> <span class="muted num">{{ folder }}</span></li>{% endfor %}</ul>
+      </div>
+      <span class="nr-box-hole" aria-hidden="true"></span>
+      <div class="nr-box-go">
+        <form method="post" action="{{ base }}/export">{{ ui.csrf() }}<button class="btn" type="submit">הכנת הקובץ והורדה (ZIP)</button></form>
+        <p class="muted">ההכנה יכולה להימשך עד דקה בבניין עם הרבה קבלות.</p>
+      </div>
+    </div>
+  </div>
 </section>
+</div>
 {% endblock %}

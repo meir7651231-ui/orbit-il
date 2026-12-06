@@ -13,10 +13,12 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
@@ -78,6 +80,37 @@ def _init_error_reporting(settings) -> bool:
     return True
 
 
+class CachedStaticFiles(StaticFiles):
+    """Static files with cache headers. The file names carry no version, so stylesheets and scripts
+    are kept for a few minutes only and then revalidated (ETag, a 304 costs nothing); fonts, images
+    and the vendored library never change under the same name and are kept for a month."""
+
+    LONG = (".woff2", ".ttf", ".png", ".jpg", ".svg", ".ico", ".xlsx")
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        path = str(full_path)
+        long_lived = path.endswith(self.LONG) or f"{os.sep}vendor{os.sep}" in path
+        response.headers["Cache-Control"] = "public, max-age=2592000" if long_lived else "public, max-age=300"
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+
+class CompressedStatic:
+    """gzip for the text files under /static only (pages carry tokens and are left alone; fonts
+    and images are already compressed)."""
+
+    TEXT = (".css", ".js", ".svg", ".json", ".txt")
+
+    def __init__(self, files: StaticFiles) -> None:
+        self.files = files
+        self.zipped = GZipMiddleware(files, minimum_size=1024)
+
+    async def __call__(self, scope, receive, send) -> None:
+        text = scope["type"] == "http" and scope.get("path", "").endswith(self.TEXT)
+        await (self.zipped if text else self.files)(scope, receive, send)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
@@ -108,7 +141,7 @@ def create_app() -> FastAPI:
     app.include_router(api.admin_router)
     if settings.is_mock:
         app.include_router(mock_routes.router)
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", CompressedStatic(CachedStaticFiles(directory=STATIC_DIR)), name="static")
     app.state.extensions = _load_extensions(app)
     return app
 

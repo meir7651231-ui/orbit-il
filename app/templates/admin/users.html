@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--users">
 <div class="page-head"><div><h1>משתמשים</h1><p>מי שיכול להיכנס ללוח הבקרה. חבר נציגות ובעל דירה נרשמים לבד בכניסה הראשונה שלהם.</p></div></div>
-<section class="card">
+<section class="card o-binder">
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>שם</th><th>תפקיד</th><th>טלפון</th><th>כניסה אחרונה</th><th>מצב</th><th></th></tr></thead>
@@ -17,7 +18,10 @@
       <td class="full">{% if u.id != user.user_id %}<div class="actions">
         {% if u.active %}
         <form method="post" action="/admin/users/{{ u.id }}/revoke">{{ ui.csrf() }}<button class="btn secondary small" type="submit">ניתוק הכניסות הפתוחות</button></form>
-        <form method="post" action="/admin/users/{{ u.id }}/deactivate">{{ ui.csrf() }}<button class="btn danger small" type="submit">השבתה</button></form>
+        <details class="o-confirm"><summary class="btn danger small">השבתה<span class="sr-only"> של {{ u.person.full_name }}</span></summary>
+          <form method="post" action="/admin/users/{{ u.id }}/deactivate">{{ ui.csrf() }}<input type="hidden" name="confirm" value="1">
+            <p>להשבית את {{ u.person.full_name }}? הכניסות הפתוחות ינותקו, ולא יישלח קוד כניסה עד הפעלה מחדש.</p>
+            <button class="btn danger small" type="submit">כן, להשבית</button></form></details>
         {% else %}
         <form method="post" action="/admin/users/{{ u.id }}/activate">{{ ui.csrf() }}<button class="btn secondary small" type="submit">הפעלה מחדש</button></form>
         {% endif %}</div>{% else %}<span class="muted">המשתמש שלך</span>{% endif %}</td>
@@ -27,4 +31,5 @@
   </table>
   </div>
 </section>
+</div>
 {% endblock %}

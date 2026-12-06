@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
 {% block content %}
+<div class="nd-other nd-other--setup nd-other--setup-units">
 <div class="page-head"><div><h1>דירות ואנשים</h1><p><a href="{{ base }}/setup">ניהול הבניין</a> · {{ pager.total|count_he('דירה אחת', 'דירות') }}. לחיצה על דירה פותחת את העריכה שלה.</p></div></div>
-<section class="card" aria-labelledby="ul-h">
+<section class="card o-binder" aria-labelledby="ul-h">
   <h2 id="ul-h" class="sr-only">רשימת הדירות</h2>
   <div class="table-wrap">
   <table class="stack">
@@ -42,4 +43,5 @@
 {% else %}
 <p class="muted">הוספת דירה חדשה והוצאת דירה משימוש נעשות בידי מנהל החברה.</p>
 {% endif %}
+</div>
 {% endblock %}
