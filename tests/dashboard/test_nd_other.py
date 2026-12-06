@@ -18,11 +18,20 @@ AREA_TEMPLATES = (["login.html", "error.html", "choose_building.html"]
                   + [f"owner/{p.name}" for p in sorted((TEMPLATES / "owner").glob("*.html"))]
                   + [f"setup/{p.name}" for p in sorted((TEMPLATES / "setup").glob("*.html"))]
                   + [f"admin/{p.name}" for p in sorted((TEMPLATES / "admin").glob("*.html"))
-                     if p.name not in ("handoff.html", "conversation.html")])
+                     if p.name not in ("handoff.html", "conversation.html", "_chat_desk.html")])  # the chat area
 
 
 def stylesheets(html: str) -> list[str]:
     return re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
+
+
+# The policy is `script-src 'self'`: a script FILE of the app is allowed, a script written into the page
+# is not. The two standalone pages load the day/night script in <head> (it sets <html data-theme>).
+EXTERNAL_SCRIPT = re.compile(r'<script src="/static/[\w./-]+\.js"(?: defer)?></script>')
+
+
+def without_external_scripts(html: str) -> str:
+    return EXTERNAL_SCRIPT.sub("", html)
 
 
 # ---- sign-in is the gate: it must stay light and complete ---------------------------------------
@@ -30,7 +39,9 @@ def test_sign_in_loads_only_the_small_sheet_and_keeps_every_field(client):
     page = client.get("/login?next=/dashboard/7/setup", headers=HTML)
     assert page.status_code == 200
     assert stylesheets(page.text) == ["/static/app.css", "/static/nd/other-gate.css"], "no full other.css, no fonts.css"
-    assert "<script" not in page.text and "style=" not in page.text
+    assert EXTERNAL_SCRIPT.findall(page.text) == ['<script src="/static/nd/theme.js"></script>'], "only the day/night script"
+    assert "<script" not in without_external_scripts(page.text) and "style=" not in page.text
+    assert page.text.index("/static/nd/theme.js") < page.text.index("</head>"), "before the first paint"
     assert (ND / "other-gate.css").stat().st_size < 30_000, "the sign-in sheet is render-blocking: keep it small"
     assert re.search(r'<input class="ltr" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"[^>]* required autofocus>', page.text)
     assert hidden(page.text, "next") == "/dashboard/7/setup" and hidden(page.text, "login_token")
@@ -88,8 +99,18 @@ def test_every_rule_of_the_area_is_scoped_under_nd_other():
 def test_the_templates_of_the_area_have_no_inline_style_script_or_handler():
     for name in AREA_TEMPLATES:
         text = (TEMPLATES / name).read_text(encoding="utf-8")
-        assert not re.search(r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|https?://", text), name
+        assert not re.search(r"<style|<script|\sstyle\s*=|\son[a-z]+\s*=|https?://", without_external_scripts(text)), name
         assert "nd-other" in text, name
+    for name in ("login.html", "error.html"):
+        text = (TEMPLATES / name).read_text(encoding="utf-8")
+        assert EXTERNAL_SCRIPT.findall(text) == ['<script src="/static/nd/theme.js"></script>'], name
+
+
+def test_an_inline_script_is_still_caught():
+    assert "<script" in without_external_scripts('<script>alert(1)</script>')
+    assert "<script" in without_external_scripts('<script src="/static/nd/theme.js">alert(1)</script>')
+    assert "<script" in without_external_scripts('<script src="//elsewhere.example/x.js"></script>')
+    assert "<script" not in without_external_scripts('<script src="/static/nd/theme.js"></script>')
 
 
 # ---- the error page ------------------------------------------------------------------------------
