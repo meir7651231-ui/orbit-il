@@ -1,0 +1,156 @@
+"""What the units screens draw (the lobby wall of mailboxes, the floor corridor, the year strip
+and the intercom), computed from records the database already holds. No business rules here:
+balances, overdue debt and paid amounts come from the billing package as they are.
+
+A unit's place ON its floor is not recorded anywhere, so nothing here invents one: units of a
+floor are listed in the order of their numbers.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.billing import common, debt, ledger, payments
+from app.core.auth import CurrentUser
+from app.core.models import Charge, ChargeStatus, Conversation, HandoffStatus, Unit, UnitPerson
+from app.core.timeutil import local_today
+from app.dashboard.masterdata import unit_sort_key
+
+MONTHS_SHORT_HE = ["ינו", "פבר", "מרץ", "אפר", "מאי", "יונ", "יול", "אוג", "ספט", "אוק", "נוב", "דצמ"]
+STATE_HE = {"ok": "מאוזנת", "due": "יש יתרה לתשלום, עוד לא בפיגור", "debt": "בחוב שבפיגור"}
+YEAR_STATE_HE = {"paid": "שולם", "part": "שולם חלקית", "debt": "לא שולם", "wait": "טרם הגיע מועד התשלום",
+                 "none": "אין חיוב"}
+WALL_COLUMNS_MAX = 8      # mailboxes in one row of the wall; a floor with more units wraps to another row
+
+
+def state_of(balance: int, overdue: int) -> str:
+    """The lamp of a unit: "debt" when part of what it owes is past its due date, "due" when it
+    owes only charges that are not due yet, "ok" otherwise (balanced or in credit)."""
+    if overdue > 0:
+        return "debt"
+    return "due" if balance > 0 else "ok"
+
+
+def primary_name(people: list[dict]) -> str:
+    """The name on the mailbox: who pays, else the first owner, else whoever is registered."""
+    for pick in (lambda p: p["is_payer"], lambda p: p["role"] == "owner", lambda p: True):
+        for person in people:
+            if pick(person):
+                return person["name"]
+    return ""
+
+
+def by_floor(rows: list[dict]) -> list[dict]:
+    """Rows of units grouped by their real floor, top floor first (as on a wall of mailboxes);
+    units with no floor on record come last, in a group of their own."""
+    floors: dict[int | None, list[dict]] = {}
+    for row in rows:
+        floors.setdefault(row["unit"].floor, []).append(row)
+    ordered = sorted((f for f in floors if f is not None), reverse=True) + ([None] if None in floors else [])
+    return [{"floor": floor, "units": sorted(floors[floor], key=lambda r: unit_sort_key(r["unit"].number))}
+            for floor in ordered]
+
+
+def lobby(rows: list[dict]) -> dict:
+    """The wall: floors with their units, how many columns it needs, and the three counters."""
+    for row in rows:
+        row["state"] = state_of(row["balance"], row["overdue"])
+        row["name"] = primary_name(row["owners"] + row["tenants"])
+    floors = by_floor(rows)
+    widest = max((len(f["units"]) for f in floors), default=1)
+    columns = max(1, min(widest, WALL_COLUMNS_MAX))
+    narrow = columns if columns <= 4 else (3 if columns <= 6 else 4)      # the same wall on a phone
+    for f in floors:        # blank plates that close a row which has fewer boxes than the wall is wide
+        f["blanks"] = -len(f["units"]) % columns
+        f["blanks_narrow"] = -len(f["units"]) % narrow
+    in_use = [r for r in rows if r["unit"].active]
+    return {"floors": floors, "columns": columns,
+            "counts": {state: sum(1 for r in in_use if r["state"] == state) for state in STATE_HE}}
+
+
+def waiting_messages(db: Session, building_id: int, user: CurrentUser) -> list[dict]:
+    """Residents of the building whose conversation waits for a person and nobody took it yet
+    (conversations.handoff_status = pending), oldest first, each with the unit it belongs to.
+    A committee member sees the ones the resident was told the committee will answer; the company
+    owner, who answers the rest in the handoff queue, sees all of them. Empty when there are none."""
+    today = local_today()
+    out = []
+    for conversation in db.scalars(select(Conversation).where(Conversation.building_id == building_id,
+                                                              Conversation.handoff_status == HandoffStatus.PENDING,
+                                                              Conversation.person_id.is_not(None))
+                                   .order_by(Conversation.id)):
+        record = (conversation.state_json or {}).get("handoff") or {}
+        if not user.is_admin and record.get("target") != "committee":
+            continue
+        link = db.execute(select(UnitPerson, Unit).join(Unit, Unit.id == UnitPerson.unit_id)
+                          .where(UnitPerson.person_id == conversation.person_id, Unit.building_id == building_id)
+                          .order_by(UnitPerson.id)).all()
+        link = [(up, unit) for up, unit in link if up.to_date is None or up.to_date >= today]
+        if not link:
+            continue
+        unit_person, unit = link[0]
+        out.append({"conversation_id": conversation.id, "unit_id": unit.id, "unit_number": unit.number,
+                    "name": unit_person.person.full_name, "topic": record.get("topic") or "other",
+                    "summary": (record.get("summary") or "").strip(), "opened_at": record.get("opened_at"),
+                    "can_open": user.is_admin})
+    out.sort(key=lambda row: row["opened_at"] or "")
+    return out
+
+
+def floor_view(db: Session, building_id: int, unit: Unit, today: date, people_of) -> dict:
+    """The corridor of the unit's floor and the section of the whole building: every real floor
+    with the units on it, their names and lamps. `people_of(unit_id)` gives the people rows."""
+    rows = []
+    for other, balance in ledger.unit_balances(db, building_id):
+        if not other.active and other.id != unit.id:
+            continue
+        rows.append({"unit": other, "balance": balance, "state": state_of(balance, debt.overdue_total(db, other.id, today)),
+                     "name": primary_name(people_of(other.id)), "current": other.id == unit.id})
+    floors = by_floor(rows)
+    index = next(i for i, f in enumerate(floors) if f["floor"] == unit.floor)
+    numbered = [f for f in floors if f["floor"] is not None]
+    above = below = None
+    if unit.floor is not None:
+        higher = [f for f in numbered if f["floor"] > unit.floor]
+        lower = [f for f in numbered if f["floor"] < unit.floor]
+        above = higher[-1] if higher else None          # floors are listed top first
+        below = lower[0] if lower else None
+    return {"floors": floors, "here": floors[index], "above": above, "below": below, "total": len(rows)}
+
+
+def year_strip(db: Session, unit_id: int, today: date) -> list[dict]:
+    """The current year month by month: what was charged for the month, what was paid against
+    those charges, and one state per month (see YEAR_STATE_HE)."""
+    months = [{"month": i + 1, "label": MONTHS_SHORT_HE[i], "charged": 0, "paid": 0, "late": False} for i in range(12)]
+    for charge in db.scalars(select(Charge).where(Charge.unit_id == unit_id, Charge.status != ChargeStatus.CANCELLED,
+                                                  Charge.period.like(f"{today.year}-%"))):
+        if not common.PERIOD_RE.match(charge.period or ""):
+            continue
+        cell = months[int(charge.period[5:7]) - 1]
+        paid = min(payments.charge_paid(db, charge.id), charge.amount_agorot)
+        cell["charged"] += charge.amount_agorot
+        cell["paid"] += paid
+        if paid < charge.amount_agorot and (charge.due_date or common.period_start(charge.period)) <= today:
+            cell["late"] = True
+    for cell in months:
+        if cell["charged"] <= 0:
+            cell["state"] = "none"
+        elif cell["paid"] >= cell["charged"]:
+            cell["state"] = "paid"
+        elif not cell["late"]:
+            cell["state"] = "wait"
+        else:
+            cell["state"] = "part" if cell["paid"] > 0 else "debt"
+        cell["state_he"] = YEAR_STATE_HE[cell["state"]]
+    return months
+
+
+def plate(address: str | None) -> dict:
+    """The house-number plate: the street and the number, taken apart from the address on record
+    ("הדקל 12" -> street "הדקל", number "12"). An address that does not end in a number gives none."""
+    text = (address or "").strip()
+    match = re.match(r"^(.*\S)\s+(\d+[^\s,]{0,2})$", text)
+    return {"street": match.group(1), "number": match.group(2)} if match else {"street": text, "number": ""}

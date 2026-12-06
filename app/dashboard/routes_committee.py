@@ -53,7 +53,7 @@ from app.core.models import (
     Vendor,
 )
 from app.core.timeutil import local_today, period_of, to_local
-from app.dashboard import alerts, reports, web
+from app.dashboard import alerts, reports, units_view, web
 from app.dashboard.web import redirect, render
 from app.dispatch import approvals, completion, emergency, quotes, sla, tickets, vendor_quality
 from app.dispatch import jobs as dispatch_jobs
@@ -271,7 +271,9 @@ def units_list(request: Request, building: Building = Depends(building_of), user
                      "tenants": [p for p in people if p["role"] == "tenant"]})
     audit.record(db, action="unit_balances_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
     db.commit()
-    return page(request, "committee/units.html", user, building, db, title="דירות", rows=rows)
+    return page(request, "committee/units.html", user, building, db, title="דירות", rows=rows,
+                lobby=units_view.lobby(rows), messages=units_view.waiting_messages(db, building.id, user),
+                state_he=units_view.STATE_HE, plate=units_view.plate(building.address))
 
 
 @router.get("/units/{unit_id}", response_class=HTMLResponse)
@@ -279,12 +281,21 @@ def unit_detail(request: Request, unit_id: int, building: Building = Depends(bui
                 user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> HTMLResponse:
     unit = unit_of(db, unit_id, building.id)
     statement = ledger.unit_statement(db, unit.id)
+    today = local_today()
+    overdue = debt.overdue_total(db, unit.id, today)
+    # the corridor and the building section show the lamp of every unit, so this view is recorded
+    # like the units list as well
+    floor = units_view.floor_view(db, building.id, unit, today, lambda unit_id: unit_people_rows(db, unit_id))
     audit.record(db, action="unit_statement_viewed", entity="units", entity_id=unit.id, building_id=building.id)
+    audit.record(db, action="unit_balances_viewed", entity="buildings", entity_id=building.id, building_id=building.id)
     db.commit()
     return page(request, "committee/unit.html", user, building, db, title=f"דירה {unit.number}", unit=unit,
                 unit_statement=statement, people=unit_people_rows(db, unit.id),
                 receipts=receipts.list_receipts(db, unit.id, limit=24), case=debt.open_case(db, unit.id),
-                overdue=debt.overdue_total(db, unit.id, local_today()), today=local_today())
+                overdue=overdue, today=today, floor=floor, plate=units_view.plate(building.address),
+                unit_state=units_view.state_of(statement.balance_agorot, overdue), state_he=units_view.STATE_HE,
+                year=units_view.year_strip(db, unit.id, today),
+                messages=[row for row in units_view.waiting_messages(db, building.id, user) if row["unit_id"] == unit.id])
 
 
 @router.get("/units/{unit_id}/statement.{fmt}")
