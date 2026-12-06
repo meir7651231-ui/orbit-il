@@ -66,7 +66,8 @@
 
     <div class="u-plan"><i class="u-tape u-a"></i><i class="u-tape u-b"></i>
       <div class="u-sheet-in">
-        <h3 class="u-bp-cap">חתך הבניין: {{ floor.floors|length }} קומות</h3>
+        {% set real_floors = floor.floors|rejectattr("floor", "none")|list|length %}
+        <h3 class="u-bp-cap">חתך הבניין{% if real_floors == 1 %}: קומה אחת{% elif real_floors %}: <span class="num">{{ real_floors }}</span> קומות{% endif %}</h3>
         <ol class="u-sect">
           {% for f in floor.floors %}
           <li class="u-sfl{% if f.floor == unit.floor %} u-here{% endif %}">
@@ -77,7 +78,7 @@
           </li>
           {% endfor %}
         </ol>
-        <h3 class="u-bp-cap">{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span>{% else %}דירות שהקומה שלהן לא רשומה{% endif %}: {{ here.units|length }} דירות</h3>
+        <h3 class="u-bp-cap">{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span>{% else %}דירות שהקומה שלהן לא רשומה{% endif %}: {% if here.units|length == 1 %}דירה אחת{% else %}<span class="num">{{ here.units|length }}</span> דירות{% endif %}</h3>
         <ul class="u-fplan">
           {% for r in here.units %}
           <li class="u-bay u-{{ r.state }}{% if r.current %} u-sel{% endif %}">
