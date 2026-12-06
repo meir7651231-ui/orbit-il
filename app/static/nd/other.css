@@ -1,5 +1,5 @@
 /* New design: other. Every rule is scoped under .nd-other.
-   Pages: sign-in (the building's front door and intercom), error (out-of-order sign on the elevator),
+   Pages (sign-in and the error page have their own small sheet, other-gate.css; shared rules are copied there):
    choosing a building (key rack), the owner's area (the resident's door and ledger), building setup
    (forms on a clipboard) and the management company's back office (folders, registers, printouts).
    One light source from the top left; paper keeps dark ink in both themes, the room around it dims. */
@@ -95,6 +95,9 @@
 .nd-other .hint{display:block;font-weight:400;font-size:.84rem;color:var(--o-pmut)}
 .nd-other :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea){width:100%;min-height:46px;padding:9px 12px;border:1px solid #7f7a69;border-radius:2px;
   font:inherit;font-size:1rem;color:#1b1c20;background:var(--o-field);box-shadow:inset 0 2px 3px rgba(0,0,0,.12),0 1px 0 rgba(255,255,255,.6)}
+/* paper and steel stay light in the dark theme, so the controls on them are drawn as light controls
+   (otherwise an empty checkbox is a dark filled square on light paper) */
+.nd-other :is(input,select,textarea){color-scheme:light}
 .nd-other textarea{min-height:88px;resize:vertical}
 .nd-other :is(input,select,textarea):focus-visible{outline:3px solid #1d4fbf;outline-offset:1px;border-color:#1d4fbf;border-radius:2px;box-shadow:inset 0 2px 3px rgba(0,0,0,.12)}
 .nd-other :is(input,select,textarea):disabled{background:repeating-linear-gradient(-45deg,rgba(0,0,0,.05) 0 6px,transparent 6px 12px),var(--o-paper2);color:#55534b}
@@ -209,97 +212,6 @@
   box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 1px 0 0 rgba(110,80,20,.28),inset -1px 0 0 rgba(110,80,20,.28),0 -2px 3px -1px rgba(0,0,0,.2);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nd-other .o-folder>.o-tab a{color:inherit;text-decoration-color:rgba(0,0,0,.35)}
-
-/* =====================================================================================
-   SIGN-IN: the front door. A plaster wall, the entrance door, an enamel sign and the intercom.
-   ===================================================================================== */
-body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column}
-.nd-other--login .lg,.nd-other--error .er{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:28px 16px 0}
-.nd-other .o-floor{align-self:stretch;flex:none;height:54px;margin:34px -16px 0;background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,0) 5px,rgba(0,0,0,0) 60%,rgba(0,0,0,.28)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='60'%3E%3Crect width='100%25' height='100%25' fill='%23cdc7b8'/%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.42' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.22 0 0 0 0 0.21 0 0 0 14 -8.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23a%29'/%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.34' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.98 0 0 0 0 0.96 0 0 0 0 0.92 0 0 0 14 -8.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23b%29'/%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='3' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.56 0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 14 -9.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23c%29'/%3E%3Cfilter id='d' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.35 0 0 0 0 0.35 0 0 0 14 -9.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23d%29'/%3E%3C/svg%3E");
-  box-shadow:0 -1px 0 rgba(0,0,0,.35),0 -8px 10px -5px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.35)}
-.nd-other--login .lg-scene{display:flex;align-items:flex-end;justify-content:center;gap:clamp(24px,6vw,72px);width:100%;max-width:860px;margin:auto 0 0}
-.nd-other--login .lg-col{flex:0 1 380px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:26px}
-/* the enamel street sign */
-.nd-other--login .lg-street{max-width:100%;padding:9px 26px 8px;border-radius:9px;text-align:center;color:#fff;background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,0) 45%),#1d4fbf;
-  box-shadow:0 0 0 3px #fff,0 0 0 4.5px #173c92,3px 7px 8px rgba(0,0,0,.4)}
-.nd-other--login .lg-street b{display:block;font:800 1.5rem/1.1 Rubik,sans-serif;overflow-wrap:anywhere}
-.nd-other--login .lg-street small{display:block;margin-top:2px;color:#fff;font-size:.74rem;font-weight:700;letter-spacing:.2em}
-/* the intercom plate */
-.nd-other--login .lg-ic{position:relative;width:100%;padding:26px 24px 22px;border-radius:12px;color:var(--o-stink);
-  background:var(--o-brush),linear-gradient(100deg,var(--o-st2),var(--o-st1) 22%,var(--o-st0) 40%,var(--o-st1) 60%,var(--o-st2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(0,0,0,.3),inset 0 0 0 1px rgba(0,0,0,.22),0 2px 0 var(--o-st3),8px 22px 26px -10px var(--o-sh),3px 6px 8px -3px var(--o-sh)}
-.nd-other--login .lg-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
-.nd-other--login .lg-cam{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#6f8fb8 0,#1c2a44 22%,#05070c 55%,#000 60%,#2b2e34 62%,#0d0e11 100%);box-shadow:0 0 0 2px #5d626a,0 1px 0 3px rgba(255,255,255,.55),inset 0 0 4px #000}
-.nd-other--login .lg-grille{flex:1;height:34px;border-radius:5px;background:radial-gradient(circle,#0b0c0e 0 1.7px,transparent 2.1px) 0 0/8px 8px,linear-gradient(#8f959d,#b9bec5);box-shadow:inset 0 1px 3px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.6)}
-.nd-other--login .lg-lcd{margin-bottom:18px;padding:14px 16px 13px;border-radius:5px;text-align:center;background:var(--o-grain),linear-gradient(#15161a,#040405);
-  box-shadow:inset 0 2px 6px #000,inset 0 0 0 1px #000,0 0 0 1px #6a6f78,0 1px 0 2px rgba(255,255,255,.5)}
-.nd-other--login .lg-lcd h1{font:800 clamp(1.35rem,5.4vw,1.7rem)/1.15 Rubik,sans-serif;letter-spacing:0;color:var(--o-amber);text-shadow:0 0 14px rgba(255,176,40,.55)}
-.nd-other--login .lg-lcd .notice{margin:10px 0 0;padding:8px 0 0;border:0;border-top:1px solid #2c2616;border-radius:0;background:none;box-shadow:none;color:#ffd58c;font-size:.95rem;line-height:1.45}
-.nd-other--login .lg-lcd .notice.bad{color:#ff9d8a}
-.nd-other--login .lg-lcd .notice.good{color:#b6f0a6}
-.nd-other--login label{font-size:1rem;font-weight:700;color:var(--o-stink);text-shadow:0 1px 0 rgba(255,255,255,.55)}
-.nd-other--login .hint{margin-top:2px;font-size:.88rem;color:#2c3036;text-shadow:0 1px 0 rgba(255,255,255,.4)}
-.nd-other--login input:is(#phone,#code){min-height:58px;border:1px solid #4d5158;border-radius:5px;background:#f7f8f3;text-align:center;direction:ltr;
-  font:600 1.5rem "IBM Plex Mono",monospace;letter-spacing:.06em;box-shadow:inset 0 3px 6px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.75)}
-.nd-other--login input#code{letter-spacing:.34em;font-size:1.7rem}
-.nd-other--login input::placeholder{color:#7c8088;letter-spacing:.04em}
-.nd-other--login .btn{width:100%;min-height:58px;margin-top:4px;border-radius:9px;color:#15171b;font-size:1.15rem;font-weight:800;
-  background:linear-gradient(#ffffff,#d7dade 55%,#b8bdc4);
-  box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(0,0,0,.14),0 0 0 1px #5d626a,0 3px 0 #5d626a,0 8px 10px -2px rgba(0,0,0,.4)}
-.nd-other--login .btn::before{content:"";width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#eaffea,#3fd45a 50%,#128a2c);box-shadow:0 0 0 2px #4d5158,0 0 9px 1px rgba(63,212,90,.85)}
-.nd-other--login .btn:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #fff,0 0 0 1px #5d626a,0 0 0 #5d626a,0 2px 3px rgba(0,0,0,.4)}
-.nd-other--login .lg-ic :focus-visible{outline:3px solid #1d4fbf;outline-offset:3px}
-.nd-other--login .lg-ic p.muted{margin:16px 0 0;font-size:.9rem;color:#2c3036;text-align:center;text-shadow:0 1px 0 rgba(255,255,255,.4)}
-.nd-other--login .lg-ic p.muted a{color:#123a96;font-weight:700}
-/* the entrance door */
-.nd-other--login .lg-door{position:relative;flex:0 0 clamp(250px,30vw,310px);height:min(600px,72vh);min-height:430px;display:none;padding:14px 14px 0;border-radius:3px 3px 0 0;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='300'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .004' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E"),linear-gradient(90deg,var(--o-st3),var(--o-st1) 12%,var(--o-st0) 22%,var(--o-st2) 40%,var(--o-st1) 78%,var(--o-st3));
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),-10px 0 22px -8px var(--o-sh),12px 0 22px -10px var(--o-sh)}
-@media (min-width:860px){.nd-other--login .lg-door{display:block}}
-.nd-other--login .lg-glass{position:absolute;inset:14px 14px 54px;border-radius:1px;overflow:hidden;
-  background:linear-gradient(112deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.32) 31%,rgba(255,255,255,.1) 43%,rgba(255,255,255,0) 44%,rgba(255,255,255,0) 58%,rgba(255,255,255,.16) 59%,rgba(255,255,255,0) 66%),linear-gradient(#86a4b0,#4d6772 58%,#2c3f47);
-  box-shadow:inset 0 0 0 2px #23272c,inset 0 10px 24px rgba(0,0,0,.45)}
-.nd-other--login .lg-glass::after{content:"";position:absolute;right:0;left:0;bottom:0;height:34%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.4))}
-.nd-other--login .lg-kick{position:absolute;right:14px;left:14px;bottom:0;height:54px;background:var(--o-brush),linear-gradient(var(--o-st1),var(--o-st2));box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 0 0 1px rgba(0,0,0,.3)}
-.nd-other--login .lg-handle{position:absolute;top:30%;left:26px;width:13px;height:34%;border-radius:7px;background:linear-gradient(90deg,#5d626a,#fff 35%,#c9cdd3 60%,#5d626a);box-shadow:5px 6px 8px rgba(0,0,0,.45)}
-.nd-other--login .lg-handle::before,.nd-other--login .lg-handle::after{content:"";position:absolute;left:-3px;width:19px;height:12px;border-radius:3px;background:linear-gradient(#e3e6ea,#7d838c);box-shadow:0 2px 3px rgba(0,0,0,.5)}
-.nd-other--login .lg-handle::before{top:8%}.nd-other--login .lg-handle::after{bottom:8%}
-.nd-other--login .lg-closer{position:absolute;top:22px;right:24px;width:38%;height:16px;border-radius:3px;background:linear-gradient(#d9dce1,#7d838c);box-shadow:0 4px 6px rgba(0,0,0,.45)}
-@media (max-width:480px){.nd-other--login .lg-ic{padding:22px 16px 18px}.nd-other--login .lg{padding-top:18px}}
-@media (prefers-color-scheme:dark){
-:root:not([data-theme="light"]) .nd-other--login .lg-glass{background:radial-gradient(60% 40% at 50% 26%,#fff3cf 0,rgba(255,217,138,.9) 28%,rgba(214,150,70,.35) 70%,rgba(0,0,0,0) 100%),linear-gradient(#8a6a3c,#3a2c1c);box-shadow:inset 0 0 0 2px #15171a,inset 0 10px 24px rgba(0,0,0,.35),0 0 60px 6px rgba(255,205,120,.22)}
-}
-:root[data-theme="dark"] .nd-other--login .lg-glass{background:radial-gradient(60% 40% at 50% 26%,#fff3cf 0,rgba(255,217,138,.9) 28%,rgba(214,150,70,.35) 70%,rgba(0,0,0,0) 100%),linear-gradient(#8a6a3c,#3a2c1c);box-shadow:inset 0 0 0 2px #15171a,inset 0 10px 24px rgba(0,0,0,.35),0 0 60px 6px rgba(255,205,120,.22)}
-
-
-/* =====================================================================================
-   ERROR: the elevator is shut, with a notice hung on its doors.
-   ===================================================================================== */
-.nd-other--error .er-lift{position:relative;width:min(560px,100%);margin:auto 0 0;padding:16px 16px 0;border-radius:6px 6px 0 0;
-  background:var(--o-brush),linear-gradient(90deg,var(--o-st3),var(--o-st1) 14%,var(--o-st0) 30%,var(--o-st1) 60%,var(--o-st3));
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.3),10px 0 26px -10px var(--o-sh),-10px 0 26px -10px var(--o-sh)}
-.nd-other--error .er-disp{width:132px;margin:0 auto 14px;padding:7px 6px 6px;border-radius:5px;text-align:center;background:linear-gradient(#15161a,#040405);box-shadow:inset 0 2px 5px #000,0 0 0 1px #777,0 1px 0 2px rgba(255,255,255,.4)}
-.nd-other--error .er-disp b{display:block;font:600 1.7rem/1 "IBM Plex Mono",monospace;color:var(--o-amber);text-shadow:0 0 10px rgba(255,176,40,.8)}
-.nd-other--error .er-doors{position:relative;min-height:min(520px,66vh);padding:54px clamp(14px,5vw,44px) 60px;background:#0a0a0b;box-shadow:inset 0 0 0 2px #1a1b1e}
-.nd-other--error .er-doors>i{position:absolute;top:0;bottom:0;width:calc(50% - 1.5px);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='300'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .004' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23f%29'/%3E%3C/svg%3E"),linear-gradient(90deg,var(--o-st2),var(--o-st1) 30%,var(--o-st0) 46%,var(--o-st1) 58%,var(--o-st2) 82%,var(--o-st3));box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
-.nd-other--error .er-doors>i:first-of-type{left:0}.nd-other--error .er-doors>i:last-of-type{right:0}
-.nd-other--error .er-doors>i::before{content:"";position:absolute;inset:22px 16px;border:1px solid rgba(0,0,0,.14);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 0 0 1px rgba(255,255,255,.22)}
-.nd-other--error .er-sign{position:relative;z-index:1;max-width:400px;margin:0 auto;padding:0 22px 22px;border-radius:9px;color:#17130a;transform:rotate(-1.4deg);transform-origin:50% -46px;
-  background:var(--o-grain),linear-gradient(170deg,#ffe04a,#f3bd12);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.18),0 0 0 1px #9a7400,10px 22px 24px -8px rgba(0,0,0,.55),3px 5px 6px rgba(0,0,0,.3);
-  animation:o-swing 1.5s cubic-bezier(.3,.6,.4,1) both}
-@keyframes o-swing{0%{transform:rotate(5deg)}30%{transform:rotate(-4.6deg)}55%{transform:rotate(1.6deg)}78%{transform:rotate(-2.2deg)}100%{transform:rotate(-1.4deg)}}
-.nd-other--error .er-sign::before{content:"";position:absolute;left:50%;top:-46px;width:150px;height:48px;margin-left:-75px;
-  background:linear-gradient(to top right,rgba(0,0,0,0) calc(50% - 1.2px),#2a2a2a calc(50% - 1.2px),#2a2a2a calc(50% + 1.2px),rgba(0,0,0,0) calc(50% + 1.2px)) left/50% 100% no-repeat,
-   linear-gradient(to top left,rgba(0,0,0,0) calc(50% - 1.2px),#2a2a2a calc(50% - 1.2px),#2a2a2a calc(50% + 1.2px),rgba(0,0,0,0) calc(50% + 1.2px)) right/50% 100% no-repeat}
-.nd-other--error .er-sign::after{content:"";position:absolute;left:50%;top:-56px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b9bec5 50%,#5d626a);box-shadow:0 3px 4px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.3)}
-.nd-other--error .er-stripes{height:22px;margin:0 -22px 18px;border-radius:9px 9px 0 0;background:repeating-linear-gradient(-45deg,#17130a 0 14px,#f6c520 14px 28px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.4)}
-.nd-other--error .er-sign h1{font:800 clamp(1.7rem,6.4vw,2.3rem)/1.1 Rubik,sans-serif;letter-spacing:0;color:#17130a}
-.nd-other--error .er-sign p{margin:12px 0 0;font-size:1.05rem;line-height:1.5;color:#17130a}
-.nd-other--error .er-sign .btn{width:100%;min-height:50px;color:#ffe04a;background:linear-gradient(#34302a,#17130a);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 0 #000,0 5px 7px -1px rgba(0,0,0,.4)}
-.nd-other--error .er-sign .btn.secondary{color:#17130a;background:linear-gradient(#fff6c9,#f5dc74);box-shadow:inset 0 1px 0 #fff,0 0 0 1.5px #17130a,0 2px 0 #17130a,0 5px 7px -1px rgba(0,0,0,.3)}
-.nd-other--error .er-sign :focus-visible{outline:3px solid #17130a;outline-offset:3px}
-.nd-other--error .o-floor{margin-top:0}
 
 /* =====================================================================================
    CHOOSING A BUILDING: a wooden key rack; each building is a key on a hook with a tag.
@@ -458,6 +370,8 @@ body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radiu
 .nd-other--costs .ac-print td{border-bottom:0}
 .nd-other--costs .page-head form{flex:0 1 320px}
 @media (max-width:719px){.nd-other--costs .ac-print{padding:16px 40px}.nd-other--costs .ac-print table.stack tr{padding:10px 8px;border-bottom:0}.nd-other--costs .ac-print tbody tr:nth-child(odd) td{background:none}}
+/* on a phone the printout is narrow: the row labels get more of the width so none is cut ("תשובות אוטומטיות") */
+@media (max-width:719px){.nd-other--costs .ac-print table.stack td.num{padding-right:56%}.nd-other--costs .ac-print table.stack td::before{width:54%}}
 
 /* registers kept in a ring binder: users, vendors, units, people */
 .nd-other .o-binder{padding-inline-start:58px;
@@ -468,6 +382,13 @@ body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radiu
    var(--o-grain),linear-gradient(175deg,var(--o-paper1),var(--o-paper2))}
 @media (max-width:719px){.nd-other .o-binder{padding-inline-start:46px;background-position:right 10px top 34px,right 10px top 50%,right 10px bottom 34px,right 36px top 0,0 0,0 0}}
 .nd-other--users td .actions form{display:inline-flex}
+/* a long register is read row by row: on a wide screen the two actions stay on one line, so a row is one line high */
+@media (min-width:1200px){
+  .nd-other--users td .actions{flex-wrap:nowrap;gap:8px;justify-content:flex-end}
+  .nd-other--users td .btn.small{padding-inline:10px;white-space:nowrap}
+  .nd-other--users :is(th,td){padding-inline:7px}
+  .nd-other--users td.lead{white-space:nowrap}
+}
 
 /* leads: index cards in a box */
 .nd-other--leads .al-box{padding:0;background:none;box-shadow:none}
@@ -519,8 +440,4 @@ body.nd-other{margin:0;min-height:100vh;min-height:100dvh;padding:0;border-radiu
   .nd-other--owner-home>.grid{grid-row:2/span 2;grid-template-columns:1fr;padding:10px}
   .nd-other--owner-home>section{grid-column:2}
 }
-@media (prefers-color-scheme:dark){
-:root:not([data-theme="light"]) .nd-other .o-floor{filter:brightness(.55)}
-}
-:root[data-theme="dark"] .nd-other .o-floor{filter:brightness(.55)}
 
