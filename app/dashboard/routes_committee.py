@@ -156,13 +156,20 @@ def case_of(db: Session, case_id: int, building_id: int) -> DebtCase:
     return own(db, DebtCase, case_id, building_id, "תיק החוב")
 
 
+MAX_TYPED_AGOROT = 1_000_000_000          # 10,000,000 ₪: more than that in one form field is a typing mistake
+
+
 def parse_amount(text: str) -> int:
+    """Shekels typed in a form -> agorot, more than zero. Only plain digits with an optional decimal
+    point pass (common.to_agorot): "1e3", "1_000", "٣", "NaN" and "Infinity" are refused."""
     try:
         amount = common.to_agorot(text)
     except (BillingError, ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail="הסכום אינו תקין. יש להקליד מספר, למשל 350 או 350.50.") from exc
     if amount <= 0:
         raise HTTPException(status_code=422, detail="הסכום חייב להיות גדול מאפס.")
+    if amount > MAX_TYPED_AGOROT:
+        raise HTTPException(status_code=422, detail="הסכום גדול מדי. יש לבדוק את המספר שהוקלד.")
     return amount
 
 
@@ -428,11 +435,9 @@ def record_manual_payment(request: Request, building_id: int, unit_id: int = For
     screen that is not accepted comes back open, with what was typed and the reason."""
     target = url(building_id, f"/units/{unit_id}" if back == "unit" else "/billing")
 
-    def fail(message: str, exc: HTTPException | None = None) -> Response:
+    def fail(message: str) -> Response:
         db.rollback()
-        if back == "unit":                     # the form on the unit page keeps its own answer
-            if exc is not None:
-                raise exc
+        if back == "unit":                     # the form on the unit page: back to it with the reason, nothing recorded
             return redirect(target, err=message)
         return billing_page(request, building, user, db, view or None, status=422, form=pad_form(
             "payment", message, unit_id=str(unit_id), amount=amount, method=method, received_on=received_on))
@@ -443,7 +448,7 @@ def record_manual_payment(request: Request, building_id: int, unit_id: int = For
         agorot = parse_amount(amount)
         day = parse_date(received_on) if received_on.strip() else local_today()
     except HTTPException as exc:
-        return fail(str(exc.detail), exc)
+        return fail(str(exc.detail))
     if day > local_today():
         return fail("תאריך התשלום אינו יכול להיות בעתיד.")
     lock(db)

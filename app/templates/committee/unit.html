@@ -22,6 +22,67 @@
   </header>
   <p class="confidential u-conf">חסוי: כרטסת הדירה מיועדת לחברי הנציגות ולבעל הדירה בלבד.</p>
 
+  <div class="u-cq">
+  <div class="u-two">
+  <div class="u-ledgerbox">
+    <section class="u-ledger u-{{ unit_state }}" aria-labelledby="st-h">
+      <i class="u-clip" aria-hidden="true"></i>
+      <div class="u-page">
+        <div class="u-lh">
+          <div><h2 id="st-h">כרטסת · דירה <span class="num">{{ unit.number }}</span></h2>
+            <p>{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span> · {% endif %}{% if unit.area_sqm %}<span class="num">{{ unit.area_sqm|round|int }}</span> מ"ר · {% endif %}תשלום חודשי <span class="num">{{ unit.monthly_fee_agorot|ils }} ₪</span></p></div>
+          <div class="u-bal">
+            <span class="u-ballabel">יתרה</span>
+            <b class="num">{{ bal|abs|ils }} ₪</b>
+            <span>{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}{% if case %} · בטיפול: {{ case.stage|debt_stage }}{% endif %}</span>
+            <strong class="u-stamp">{% if bal > 0 %}{{ 'חוב בפיגור' if overdue > 0 else 'חוב, טרם בפיגור' }}{% elif bal < 0 %}זכות{% else %}מאוזן{% endif %}</strong>
+          </div>
+        </div>
+
+        <div class="u-who">
+          <h3>מי בדירה</h3>
+          <ul>
+            {% for p in people %}<li><strong>{{ p.name }}</strong> <span class="u-mut">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span> <span class="num">{{ p.phone|phone }}</span></li>{% else %}<li class="u-empty">לא רשומים אנשים לדירה.</li>{% endfor %}
+          </ul>
+        </div>
+
+        {% for msg in messages %}
+        <p class="u-note"><small>מחכה לתשובה מאז {{ msg.opened_at|dt }} · {{ msg.topic|handoff_topic }}</small>{{ msg.name }}{% if msg.summary %}: ״{{ msg.summary|truncate(300) }}״{% endif %}{% if msg.can_open %} <a href="/admin/handoff/{{ msg.conversation_id }}">לשיחה</a>{% endif %}</p>
+        {% endfor %}
+
+        <p class="u-sum">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></p>
+        <table class="u-stt">
+          <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="u-n">חיוב</th><th class="u-n">תשלום</th><th class="u-n">יתרה</th></tr></thead>
+          <tbody>
+          {% for line in unit_statement.lines %}
+          <tr>
+            <td class="u-d num">{{ line.date|d }}</td>
+            <td class="u-what{% if line.credit_agorot %} u-pay{% endif %}">{{ line.description }}{% if line.reference %}<small class="u-refm"> · {{ line.reference }}</small>{% endif %}</td>
+            <td class="u-ref">{{ line.reference }}</td>
+            <td class="u-n">{% if line.debit_agorot %}<span class="num">{{ line.debit_agorot|ils }}</span>{% endif %}</td>
+            <td class="u-n u-pay">{% if line.credit_agorot %}<span class="num">{{ line.credit_agorot|ils }}</span>{% endif %}</td>
+            <td class="u-n u-run"><span class="num">{{ line.balance_agorot|ils }}</span></td>
+          </tr>
+          {% else %}<tr><td class="u-empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+
+        <h3 class="u-yearh">שנת <span class="num">{{ today.year }}</span>, חודש אחר חודש</h3>
+        <ol class="u-year">
+          {% for cell in year %}<li class="{{ {'paid': 'u-paid', 'part': 'u-due', 'debt': 'u-debt', 'wait': 'u-wait', 'open': 'u-held', 'none': 'u-future'}[cell.state] }}"><span aria-hidden="true">{{ cell.label }}</span><span class="sr-only">{{ cell.label }}: {{ cell.state_he }}{% if cell.charged %}, שולמו {{ cell.paid|ils }} מתוך {{ cell.charged|ils }} שקלים{% endif %}</span></li>{% endfor %}
+        </ol>
+        <p class="u-yearcap">חותמת ירוקה: החיוב של החודש שולם. כתומה: שולם חלק. אדומה: לא שולם והמועד עבר. מסגרת מקווקוות: המועד עוד לא הגיע. עיגול כתום ריק: חיוב ריבית פתוח שאינו נספר כחוב בפיגור. ריק: אין חיוב לחודש הזה.</p>
+
+        <div class="u-acts">
+          <a class="u-main" href="#pay-h">רישום תשלום</a>
+          <a href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת להדפסה (PDF)</a>
+          <a href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="u-level" aria-label="הקומה והבניין">
   <p class="u-place">הקומה</p>
   <div class="u-floorhead">
     <div class="u-fsign"><span class="u-fnum num" aria-hidden="true">{{ unit.floor if unit.floor is not none else '?' }}</span>
@@ -37,9 +98,6 @@
     </nav>
     {% endif %}
   </div>
-
-  <div class="u-cq">
-  <section class="u-level" aria-label="הקומה והבניין">
     <div class="u-stage">
       <div class="u-corr" tabindex="0" role="group" aria-label="המסדרון: {{ here.units|length }} דירות{% if unit.floor is not none %} בקומה {{ unit.floor }}{% endif %}">
         <div class="u-hall">
@@ -94,63 +152,6 @@
     </div>
   </section>
   </div>
-
-  <div class="u-ledgerbox">
-    <section class="u-ledger u-{{ unit_state }}" aria-labelledby="st-h">
-      <i class="u-clip" aria-hidden="true"></i>
-      <div class="u-page">
-        <div class="u-lh">
-          <div><h2 id="st-h">כרטסת · דירה <span class="num">{{ unit.number }}</span></h2>
-            <p>{% if unit.floor is not none %}קומה <span class="num">{{ unit.floor }}</span> · {% endif %}{% if unit.area_sqm %}<span class="num">{{ unit.area_sqm|round|int }}</span> מ"ר · {% endif %}תשלום חודשי <span class="num">{{ unit.monthly_fee_agorot|ils }} ₪</span></p></div>
-          <div class="u-bal">
-            <span class="u-ballabel">יתרה</span>
-            <b class="num" data-count="{{ bal|abs }}">{{ bal|abs|ils }} ₪</b>
-            <span>{% if overdue > 0 %}מזה בפיגור: <span class="num">{{ overdue|ils }} ₪</span>{% else %}אין חוב בפיגור{% endif %}{% if case %} · בטיפול: {{ case.stage|debt_stage }}{% endif %}</span>
-            <strong class="u-stamp">{% if bal > 0 %}{{ 'חוב בפיגור' if overdue > 0 else 'חוב, טרם בפיגור' }}{% elif bal < 0 %}זכות{% else %}מאוזן{% endif %}</strong>
-          </div>
-        </div>
-
-        <div class="u-who">
-          <h3>מי בדירה</h3>
-          <ul>
-            {% for p in people %}<li><strong>{{ p.name }}</strong> <span class="u-mut">{{ p.role|unit_role }}{% if p.is_payer %}, משלם/ת{% endif %}</span> <span class="num">{{ p.phone|phone }}</span></li>{% else %}<li class="u-empty">לא רשומים אנשים לדירה.</li>{% endfor %}
-          </ul>
-        </div>
-
-        {% for msg in messages %}
-        <p class="u-note"><small>מחכה לתשובה מאז {{ msg.opened_at|dt }} · {{ msg.topic|handoff_topic }}</small>{{ msg.name }}{% if msg.summary %}: ״{{ msg.summary|truncate(300) }}״{% endif %}{% if msg.can_open %} <a href="/admin/handoff/{{ msg.conversation_id }}">לשיחה</a>{% endif %}</p>
-        {% endfor %}
-
-        <p class="u-sum">חיובים: <span class="num">{{ unit_statement.charged_agorot|ils }} ₪</span> · תשלומים: <span class="num">{{ unit_statement.paid_agorot|ils }} ₪</span></p>
-        <table class="u-stt">
-          <thead><tr><th>תאריך</th><th>פירוט</th><th>אסמכתה</th><th class="u-n">חיוב</th><th class="u-n">תשלום</th><th class="u-n">יתרה</th></tr></thead>
-          <tbody>
-          {% for line in unit_statement.lines %}
-          <tr>
-            <td class="u-d num">{{ line.date|d }}</td>
-            <td class="u-what{% if line.credit_agorot %} u-pay{% endif %}">{{ line.description }}{% if line.reference %}<small class="u-refm"> · {{ line.reference }}</small>{% endif %}</td>
-            <td class="u-ref">{{ line.reference }}</td>
-            <td class="u-n">{% if line.debit_agorot %}<span class="num">{{ line.debit_agorot|ils }}</span>{% endif %}</td>
-            <td class="u-n u-pay">{% if line.credit_agorot %}<span class="num">{{ line.credit_agorot|ils }}</span>{% endif %}</td>
-            <td class="u-n u-run"><span class="num">{{ line.balance_agorot|ils }}</span></td>
-          </tr>
-          {% else %}<tr><td class="u-empty" colspan="6">אין עדיין חיובים או תשלומים.</td></tr>{% endfor %}
-          </tbody>
-        </table>
-
-        <h3 class="u-yearh">שנת <span class="num">{{ today.year }}</span>, חודש אחר חודש</h3>
-        <ol class="u-year">
-          {% for cell in year %}<li class="{{ {'paid': 'u-paid', 'part': 'u-due', 'debt': 'u-debt', 'wait': 'u-wait', 'none': 'u-future'}[cell.state] }}"><span aria-hidden="true">{{ cell.label }}</span><span class="sr-only">{{ cell.label }}: {{ cell.state_he }}{% if cell.charged %}, שולמו {{ cell.paid|ils }} מתוך {{ cell.charged|ils }} שקלים{% endif %}</span></li>{% endfor %}
-        </ol>
-        <p class="u-yearcap">חותמת ירוקה: החיוב של החודש שולם. כתומה: שולם חלק. אדומה: לא שולם והמועד עבר. מסגרת מקווקוות: המועד עוד לא הגיע. ריק: אין חיוב לחודש הזה.</p>
-
-        <div class="u-acts">
-          <a class="u-main" href="#pay-h">רישום תשלום</a>
-          <a href="{{ base }}/units/{{ unit.id }}/statement.pdf">כרטסת להדפסה (PDF)</a>
-          <a href="{{ base }}/units/{{ unit.id }}/statement.csv">כרטסת ב-CSV</a>
-        </div>
-      </div>
-    </section>
   </div>
 
   <div class="u-cq">

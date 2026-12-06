@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.billing import expenses
 from app.core import models as m
@@ -317,13 +317,14 @@ def test_refused_billing_forms_come_back_open_on_the_month_that_was_shown(client
 
 
 def test_the_payment_form_of_the_unit_page_keeps_its_own_answer(client, db, world):  # noqa: F811
-    """The same handler serves the form on the unit page (another area): a bad amount there is
-    still the 422 error page, and a refusal still returns to the unit."""
+    """The same handler serves the form on the unit page (another area): what is refused there goes
+    back to the unit with the reason (never the billing screen, never a bare error page)."""
     building, base = world["building"], world["base"]
     login(client, phone_of(world["chair"]))
     unit = db.scalars(select(m.Unit).where(m.Unit.building_id == building.id).order_by(m.Unit.id)).first()
     bad = post(client, f"{base}/billing/payments", {"unit_id": unit.id, "amount": "abc", "method": "cheque", "back": "unit"})
-    assert bad.status_code == 422 and "nd-rest--billing" not in bad.text
+    assert bad.status_code == 303 and bad.headers["location"] == f"{base}/units/{unit.id}"
+    assert db.scalar(select(func.count()).select_from(m.Payment).where(m.Payment.unit_id == unit.id)) == 0
     late = post(client, f"{base}/billing/payments", {"unit_id": unit.id, "amount": "10", "method": "cheque", "back": "unit",
                                                      "received_on": "2027-02-01"})
     assert late.status_code == 303 and late.headers["location"] == f"{base}/units/{unit.id}"

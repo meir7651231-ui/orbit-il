@@ -1,6 +1,7 @@
 /* Units area. Does nothing unless a .nd-units element is on the page. The pages work fully
    without this file; it adds the continuous reflection on the steel wall, the lift ride to the
-   floor, the door that opens, the counting balance and the intercom's "later" button. */
+   floor, the door that opens and the intercom's "later" button. Money is never animated: every
+   amount is on the page in full from the first paint. */
 (function () {
   "use strict";
   var RM = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -8,7 +9,6 @@
 
   function load(key) { try { return JSON.parse(window.sessionStorage.getItem(STORE + key) || "null"); } catch (e) { return null; } }
   function save(key, value) { try { window.sessionStorage.setItem(STORE + key, JSON.stringify(value)); } catch (e) { /* private mode */ } }
-  function ils(agorot) { return (agorot / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function alive(root) { return document.body.contains(root); }
   function later(root, ms, fn) { window.setTimeout(function () { if (alive(root)) fn(); }, ms); }
 
@@ -71,19 +71,6 @@
   }
 
   /* ---- one unit ---- */
-  function countUp(root) {
-    var el = root.querySelector(".u-bal [data-count]");
-    var total = el ? parseInt(el.dataset.count, 10) : 0;
-    if (!el || !total || RM.matches) return;
-    var t0 = window.performance.now();
-    (function tick(now) {
-      if (!alive(root)) return;
-      var q = Math.min(1, (now - t0) / 900), ease = 1 - Math.pow(1 - q, 3);
-      el.textContent = ils(q < 1 ? Math.round(total * ease) : total) + " ₪";
-      if (q < 1) window.requestAnimationFrame(tick);
-    })(t0);
-  }
-
   function trail(root, upTo) {
     [].forEach.call(root.querySelectorAll(".u-trail li"), function (li, i) { li.classList.toggle("u-on", i <= upTo); });
   }
@@ -164,18 +151,18 @@
       });
     }
 
-    var arriving = was.unit !== unit && !window.location.hash && !RM.matches;
-    if (!arriving) { countUp(root); return; }
-    var frame = root.querySelector(".u-frame.u-sel"), ledger = root.querySelector(".u-ledgerbox");
+    /* The ride to the floor and the door are scenery beside the ledger. They play once per unit in
+       a session and never touch the ledger: it is in full view from the first paint. On a repeat
+       visit, with a #target, or when motion is reduced, nothing moves at all. */
+    var seen = load("seen:" + building) || [];
+    var first = seen.indexOf(unit) < 0;
+    if (first) { seen.push(unit); save("seen:" + building, seen.slice(-400)); }
+    if (!first || was.unit === unit || window.location.hash || RM.matches) return;
+    root.classList.add("u-fresh");
+    var frame = root.querySelector(".u-frame.u-sel");
     if (frame) frame.classList.remove("u-open");
-    if (ledger) ledger.classList.add("u-away");
     trail(root, 0);
-    function arrive() {
-      openDoor(root, function () {
-        if (ledger) ledger.classList.remove("u-away");
-        countUp(root);
-      });
-    }
+    function arrive() { openDoor(root); }
     if (floor !== null && typeof was.floor === "number" && was.floor !== floor) ride(root, was.floor, floor, arrive);
     else { trail(root, 1); later(root, 200, arrive); }
   }
