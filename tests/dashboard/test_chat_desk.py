@@ -181,3 +181,104 @@ def test_the_desk_is_for_the_admin_only(client, db, desk_world):
         assert client.get(path, headers=HTML).status_code == 401
         response = client.get(path, headers={**auth_headers(committee), **HTML})
         assert response.status_code == 403 and "אני רוצה לדבר עם נציג" not in response.text
+
+
+def _flash(client, response, headers) -> str:
+    """The page (with its flash message) that the redirect of a POST leads to."""
+    assert response.status_code == 303
+    return client.get(response.headers["location"], headers=headers).text
+
+
+def _handoff_audit(db, conversation_id: int) -> list[str]:
+    rows = db.query(m.AuditLog).filter(m.AuditLog.entity == "conversations", m.AuditLog.entity_id == conversation_id)
+    return [row.action for row in rows.order_by(m.AuditLog.id)]
+
+
+def test_a_stale_take_does_not_silence_the_assistant_on_a_closed_handoff(client, db, desk_world):
+    """The take button of a page printed before the hand-off was closed: refused, nothing changes."""
+    waiting, headers = desk_world["waiting"], desk_world["headers"]
+    assert client.post(f"/admin/handoff/{waiting.id}/resolve", data={"note": "טופל בטלפון"}, headers=headers,
+                       follow_redirects=False).status_code == 303
+    fresh(db)
+    before = db.get(m.Conversation, waiting.id)
+    state_before, audit_before = dict(before.state_json or {}), _handoff_audit(db, waiting.id)
+    assert before.handoff_status.value == "none"
+
+    response = client.post(f"/admin/handoff/{waiting.id}/take", headers=headers, follow_redirects=False)
+    assert response.headers["location"].startswith(f"/admin/handoff/{waiting.id}")
+    page = _flash(client, response, headers)
+    assert "הפנייה הזאת כבר נסגרה" in page and "השיחה אצלך" not in page
+    fresh(db)
+    after = db.get(m.Conversation, waiting.id)
+    assert after.handoff_status.value == "none" and dict(after.state_json or {}) == state_before   # the assistant still answers
+    assert _handoff_audit(db, waiting.id) == audit_before and "handoff_taken" not in audit_before
+    assert 'data-state="none-open"' in page and "העוזר האוטומטי עונה בשיחה הזו" in page
+
+
+def test_take_on_a_conversation_that_never_had_a_handoff_is_refused(client, db, desk_world):
+    calm, headers = desk_world["calm"], desk_world["headers"]
+    page = _flash(client, client.post(f"/admin/handoff/{calm.id}/take", headers=headers, follow_redirects=False), headers)
+    assert "לא נלקחה שיחה" in page
+    fresh(db)
+    assert db.get(m.Conversation, calm.id).handoff_status.value == "none" and _handoff_audit(db, calm.id) == []
+    assert client.post("/admin/handoff/999999/take", headers=headers, follow_redirects=False).status_code == 404
+
+
+def test_take_of_a_conversation_somebody_already_took_keeps_its_owner(client, db, desk_world):
+    waiting, headers = desk_world["waiting"], desk_world["headers"]
+    second = make_user(db, "admin", None, "מנהלת שנייה")
+    db.commit()
+    first_id, second_id = desk_world["admin"].person_id, second.person_id
+    first_name = db.get(m.Person, first_id).full_name
+
+    page = _flash(client, client.post(f"/admin/handoff/{waiting.id}/take", headers=headers, follow_redirects=False), headers)
+    assert "השיחה אצלך" in page
+    fresh(db)
+    record = db.get(m.Conversation, waiting.id).state_json["handoff"]
+    assert record["taken_by_person_id"] == first_id
+    taken_at = record["taken_at"]
+
+    # the other admin presses the button of an old page: told who holds it, and the record is not rewritten
+    timeutil.set_clock(lambda: NOW + timedelta(minutes=5))
+    second_headers = {**auth_headers(second), **HTML}
+    page = _flash(client, client.post(f"/admin/handoff/{waiting.id}/take", headers=second_headers, follow_redirects=False),
+                  second_headers)
+    assert f"השיחה כבר נלקחה על ידי {first_name}" in page and "השיחה אצלך" not in page
+    # the same admin pressing twice (a double click, a second tab) is not an error and changes nothing either
+    headers = {**auth_headers(desk_world["admin"]), **HTML}
+    page = _flash(client, client.post(f"/admin/handoff/{waiting.id}/take", headers=headers, follow_redirects=False), headers)
+    assert "השיחה כבר אצלך." in page
+    fresh(db)
+    conversation = db.get(m.Conversation, waiting.id)
+    record = conversation.state_json["handoff"]
+    assert conversation.handoff_status.value == "taken"
+    assert (record["taken_by_person_id"], record["taken_at"]) == (first_id, taken_at) and second_id != first_id
+    assert _handoff_audit(db, waiting.id).count("handoff_taken") == 1
+    # the hand-off can still be closed, and a take after that is the stale case above
+    assert client.post(f"/admin/handoff/{waiting.id}/resolve", data={"note": ""}, headers=second_headers,
+                       follow_redirects=False).status_code == 303
+    fresh(db)
+    assert db.get(m.Conversation, waiting.id).handoff_status.value == "none"
+
+
+def test_one_mark_per_waiting_conversation_however_many_wait(client, db, desk_world):
+    """Many conversations waiting: the tape marks one line of each (its last), never every line."""
+    building, headers = desk_world["building"], desk_world["headers"]
+    for number in (1, 3, 5, 6):
+        person = unit_by_number(db, building, number).unit_persons[0].person
+        conversation = m.Conversation(person_id=person.id, phone_e164=person.phone_e164, building_id=building.id,
+                                      handoff_status="pending", last_inbound_at=NOW,
+                                      state_json={"handoff": {"opened_at": NOW.isoformat(), "reason": "tool", "topic": "other"}})
+        db.add(conversation)
+        db.flush()
+        for text in ("שלום", "יש לי בקשה חריגה", "אפשר לדבר עם מישהו?"):
+            db.add(m.Message(conversation_id=conversation.id, direction="in", body=text, sent_at=NOW))
+    db.commit()
+    from app.agent import handoff
+    desk = routes_admin._desk(db, handoff.pending(db))
+    assert len(desk["waiting"]) == 5 and len(desk["tape"]) == 16
+    marked = [line for line in desk["tape"] if line["waiting"]]
+    assert len(marked) == 5 and len({line["conversation_id"] for line in marked}) == 5
+    assert all(line["text"] in ("אפשר לדבר עם מישהו?", "העברתי את הפנייה לנציג אנושי") for line in marked)
+    html = client.get("/admin/handoff", headers=headers).text
+    assert len([line for line in lines(html) if " need" in line.split(">")[0]]) == 5 and html.count("(מחכה לאדם)") == 5

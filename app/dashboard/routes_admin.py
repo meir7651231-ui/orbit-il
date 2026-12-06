@@ -27,6 +27,7 @@ from app.core.models import (
     BuildingStatus,
     BuildingVendor,
     Conversation,
+    HandoffStatus,
     Job,
     JobStatus,
     Lead,
@@ -250,10 +251,23 @@ def handoff_conversation(request: Request, conversation_id: int, user: CurrentUs
 
 @router.post("/handoff/{conversation_id}/take")
 def handoff_take(conversation_id: int, user: CurrentUser = Depends(require_admin), db: Session = Depends(get_db)) -> Response:
-    _conversation(db, conversation_id)
+    """Only a conversation that still waits can be taken. The button may be pressed on a page that is no longer
+    true (another tab, another admin, the 20-second refresh not yet in): a hand-off that was closed in the
+    meantime must not silence the assistant again, and one that somebody already took keeps its owner."""
+    conversation = _conversation(db, conversation_id)
+    target = f"/admin/handoff/{conversation_id}"
+    if conversation.handoff_status == HandoffStatus.NONE:
+        return redirect(target, err="הפנייה הזאת כבר נסגרה, והעוזר האוטומטי חזר לענות בשיחה. לא נלקחה שיחה.")
+    if conversation.handoff_status == HandoffStatus.TAKEN:
+        taken_by = ((conversation.state_json or {}).get("handoff") or {}).get("taken_by_person_id")
+        if taken_by == user.person_id:
+            return redirect(target, ok="השיחה כבר אצלך.")
+        other = db.get(Person, taken_by) if taken_by else None
+        who = f"על ידי {other.full_name}" if other else "על ידי נציג אחר"
+        return redirect(target, err=f"השיחה כבר נלקחה {who}. היא נשארת בטיפולו.")
     handoff.take(db, conversation_id, user.person_id)
     db.commit()
-    return redirect(f"/admin/handoff/{conversation_id}", ok="השיחה אצלך. העוזר האוטומטי לא יענה בה עד שתסומן כסגורה.")
+    return redirect(target, ok="השיחה אצלך. העוזר האוטומטי לא יענה בה עד שתסומן כסגורה.")
 
 
 @router.post("/handoff/{conversation_id}/reply")
