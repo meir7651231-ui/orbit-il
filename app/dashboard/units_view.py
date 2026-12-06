@@ -74,8 +74,14 @@ def lobby(rows: list[dict]) -> dict:
 def waiting_messages(db: Session, building_id: int, user: CurrentUser) -> list[dict]:
     """Residents of the building whose conversation waits for a person and nobody took it yet
     (conversations.handoff_status = pending), oldest first, each with the unit it belongs to.
-    A committee member sees the ones the resident was told the committee will answer; the company
-    owner, who answers the rest in the handoff queue, sees all of them. Empty when there are none."""
+
+    Only the company owner sees them. Every handoff lands in the owner's queue (/admin/handoff), and
+    that queue is the only place the system has ever shown what a resident wrote to the assistant.
+    A committee member gets nothing here, also for a request the resident was told goes to the
+    committee: the owner brings those to them (app/agent/texts.py, handoff_ack), and such a request
+    may be a complaint about a neighbour who sits on the committee. Empty when there are none."""
+    if not user.is_admin:
+        return []
     today = local_today()
     out = []
     for conversation in db.scalars(select(Conversation).where(Conversation.building_id == building_id,
@@ -83,8 +89,6 @@ def waiting_messages(db: Session, building_id: int, user: CurrentUser) -> list[d
                                                               Conversation.person_id.is_not(None))
                                    .order_by(Conversation.id)):
         record = (conversation.state_json or {}).get("handoff") or {}
-        if not user.is_admin and record.get("target") != "committee":
-            continue
         link = db.execute(select(UnitPerson, Unit).join(Unit, Unit.id == UnitPerson.unit_id)
                           .where(UnitPerson.person_id == conversation.person_id, Unit.building_id == building_id)
                           .order_by(UnitPerson.id)).all()
@@ -95,7 +99,7 @@ def waiting_messages(db: Session, building_id: int, user: CurrentUser) -> list[d
         out.append({"conversation_id": conversation.id, "unit_id": unit.id, "unit_number": unit.number,
                     "name": unit_person.person.full_name, "topic": record.get("topic") or "other",
                     "summary": (record.get("summary") or "").strip(), "opened_at": record.get("opened_at"),
-                    "can_open": user.is_admin})
+                    "can_open": True})
     out.sort(key=lambda row: row["opened_at"] or "")
     return out
 
