@@ -1,0 +1,1 @@
+var e=`maor_fs_longpoll`;function t(){try{return localStorage.getItem(e)===`1`}catch{return!1}}function n(t){try{t?localStorage.setItem(e,`1`):localStorage.removeItem(e)}catch{}}var r=`maor_fs_longpoll_auto`;function i(e,t){return!e&&!t?`arm`:`skip`}export{n as i,t as n,i as r,r as t};

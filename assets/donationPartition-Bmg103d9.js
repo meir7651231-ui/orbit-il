@@ -1,0 +1,1 @@
+import{i as e}from"./cloud-C93pSv4o.js";export{e as donationPartitionDiff};
