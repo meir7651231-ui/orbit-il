@@ -1,0 +1,94 @@
+/* רישום שטח. מידות ב-rem, כדי שהכול יקטן יחד במסך צר. בלי gap ובלי grid, בשביל דפדפנים ישנים. */
+html { font-size: 16px; height: 100%; }
+@media (max-width: 720px) { html { font-size: 14px; } }
+@media (max-width: 480px) { html { font-size: 11.5px; } }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100%; background: #fff; color: #000; font-family: Roboto, "Noto Sans Hebrew", Arial, sans-serif; font-size: 1.375rem; line-height: 1.35; -webkit-text-size-adjust: 100%; }
+#app { height: 100%; display: flex; flex-direction: column; }
+.loading, noscript { display: block; padding: 2rem; font-size: 1.5rem; }
+[hidden] { display: none !important; }
+
+button { font: inherit; font-weight: bold; min-height: 4rem; padding: .5rem; margin: 0; border: 2px solid #000; border-radius: .5rem; background: #fff; color: #000; cursor: pointer; min-width: 0; -webkit-tap-highlight-color: rgba(136, 136, 136, .4); touch-action: manipulation; overflow-wrap: break-word; word-wrap: break-word; }
+button:disabled { opacity: .35; }
+button:focus, input:focus { outline: 3px solid #f9a825; outline-offset: 1px; }
+.on, .black { background: #000; color: #fff; }
+.head-c { background: #1b4d2e; border-color: #1b4d2e; color: #fff; }
+.t1 { background: #0b4a8f; border-color: #0b4a8f; color: #fff; }
+.t2 { background: #b00020; border-color: #b00020; color: #fff; }
+.t3 { background: #12602b; border-color: #12602b; color: #fff; }
+.red { border-color: #b00020; color: #b00020; }
+.green { border-color: #12602b; color: #12602b; }
+
+.head { flex: none; background: #1b4d2e; padding: .625rem; }
+.head button { font-size: 1.75rem; min-height: 4.375rem; border-color: #fff; background: #1b4d2e; color: #fff; }
+.head button.on { background: #fff; color: #1b4d2e; }
+.content { flex: 1 1 0%; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.page { padding: 1rem; max-width: 80rem; margin: 0 auto; }
+
+/* שורה אופקית: הרווח בין הפריטים הוא margin מימין לכל פריט חוץ מהראשון */
+.bar { display: flex; align-items: stretch; }
+.bar > * { flex: 1 1 0%; margin-right: .5rem; }
+.bar > *:first-child { margin-right: 0; }
+.bar > .w2 { flex-grow: 2; }
+.bar > .w3 { flex-grow: 3; }
+.bar > .w4 { flex-grow: 4; }
+.below { margin-top: 1rem; }
+.near { margin-top: .5rem; }
+
+.big button { font-size: 1.75rem; min-height: 6.5rem; }
+.filter button { font-size: 1.25rem; }
+@media (max-width: 480px) {
+  .filter { flex-wrap: wrap; }
+  .filter > * { margin-top: .5rem; }
+  .filter > .w4 { order: -1; flex-basis: 100%; margin-right: 0; }
+  .filter > .w4 + * { margin-right: .5rem; }
+}
+.export button { font-size: 1.5rem; }
+.note { font-size: 1.125rem; margin: .5rem 0 0; }
+.empty { margin: 1rem 0; }
+
+.row { display: flex; align-items: center; border: 1px solid #b8b8b4; border-radius: .5rem; padding: .625rem; margin-top: .5rem; }
+.row .texts { flex: 1 1 0%; min-width: 0; overflow-wrap: break-word; word-wrap: break-word; }
+.row button { flex: none; width: 6.25rem; margin-right: .5rem; }
+.row .check { width: 7rem; margin-right: 0; margin-left: .625rem; }
+.row.e1 { background: #eaf1fa; } .row.e2 { background: #fbeeec; } .row.e3 { background: #eaf5ec; }
+.row.task { background: #fbf6e3; } .row.shop { background: #eaf1fa; }
+.row.done { background: #f1f1ef; }
+.row.late { background: #fbeeec; border: 3px solid #b00020; }
+.kind { font-size: 1.25rem; font-weight: bold; }
+.e1 .kind { color: #0b4a8f; } .e2 .kind, .latemark { color: #b00020; } .e3 .kind { color: #12602b; }
+.main { font-size: 1.625rem; font-weight: bold; }
+.done .main { text-decoration: line-through; color: #555; }
+.latemark { font-weight: bold; }
+.missing { display: inline-block; background: #ffd54f; font-size: 1.5rem; font-weight: bold; border-radius: .5rem; padding: 0 .625rem; margin: .25rem 0; }
+
+h1, h2 { font-size: 1.875rem; line-height: 1.25; margin: 0; }
+h1.c1 { color: #0b4a8f; } h1.c2 { color: #b00020; } h1.c3 { color: #12602b; }
+.label { display: block; font-weight: bold; margin: .875rem 0 .25rem; }
+input { font: inherit; font-size: 1.625rem; width: 100%; min-height: 4rem; padding: .5rem .875rem; border: 2px solid #000; border-radius: .5rem; background: #fff; color: #000; }
+input::placeholder { color: #666; }
+.pick { font-size: 1.625rem; }
+.choice button { font-size: 1.5rem; }
+.total { font-size: 1.625rem; font-weight: bold; margin-top: .5rem; }
+.error { color: #b00020; font-size: 1.5rem; font-weight: bold; margin-top: 1rem; }
+.save button { font-size: 1.625rem; min-height: 5rem; }
+
+.shade { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, .6); display: flex; padding: .75rem; overflow-y: auto; z-index: 2; }
+.dialog { background: #fff; border-radius: .75rem; padding: 1.5rem; margin: auto; width: 100%; max-width: 40rem; outline: none; }
+.dialog h2 { font-size: 1.75rem; }
+.dialog p { font-size: 1.5rem; margin: .625rem 0 0; white-space: pre-line; overflow-wrap: break-word; word-wrap: break-word; }
+.dialog .extra { margin-top: .75rem; }
+.dialog .foot { margin-top: 1.5rem; }
+.dialog .foot button, .options button { font-size: 1.625rem; }
+.options button { display: block; width: 100%; margin-top: .5rem; }
+.cells > * { margin-right: .25rem; }
+.cells { margin-top: .25rem; }
+.cells button { font-size: 1.5rem; min-height: 3.4rem; padding: 0; }
+.cells span { text-align: center; font-weight: bold; }
+.cells .blank { visibility: hidden; }
+.month { text-align: center; font-size: 1.625rem; font-weight: bold; align-self: center; }
+.clock { text-align: center; font-size: 2.5rem; font-weight: bold; line-height: 1; }
+.toast { position: fixed; bottom: 2rem; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); background: #000; color: #fff; font-size: 1.5rem; font-weight: bold; border-radius: 2rem; padding: .75rem 2rem; z-index: 3; }
+.copybox { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; }
+.retry { margin: 0 2rem; padding: 0 2rem; font-size: 1.5rem; flex: none; }
+.settling * { pointer-events: none; }
